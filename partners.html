@@ -386,7 +386,17 @@ function render() {
   ]);
   if (S.view === 'refer') Object.keys(keep).forEach((id) => { const n = document.getElementById(id); if (n && !n.value) n.value = keep[id]; });
 }
-S.token = stash('sml_pp_token'); if (S.token) { try { const c = sessionStorage.getItem('sml_pp_boot'); if (c) S.B = JSON.parse(c); } catch (e) { /* ignore */ } } render(); if (S.token) load(); else S.loading = false;
+const AS = (function () { try { return new URLSearchParams(location.search).get('as'); } catch (e) { return null; } })();
+async function trustedOpen() {
+  let key = null, dev = null; try { key = localStorage.getItem('sml_pd_trust'); dev = localStorage.getItem('sml_pd_device'); } catch (e) { /* blocked */ }
+  if (!key || !dev) return false;
+  S.loading = true; render(); const r = await call('trustIn', key, dev, { partner: AS });
+  try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+  if (!r.ok) { S.loading = false; S.login.err = r.error; render(); return true; }
+  S.token = r.token; stash('sml_pp_token', r.token); try { sessionStorage.removeItem('sml_pp_boot'); } catch (e) { /* ignore */ } S.B = null; load(); return true;
+}
+if (AS) { trustedOpen().then((done) => { if (!done) boot0(); }); } else boot0();
+function boot0() { S.token = stash('sml_pp_token'); if (S.token) { try { const c = sessionStorage.getItem('sml_pp_boot'); if (c) S.B = JSON.parse(c); } catch (e) { /* ignore */ } } render(); if (S.token) load(); else S.loading = false; }
 setInterval(() => { if (S.token && S.B && !S.busy && document.visibilityState === 'visible' && S.view !== 'refer') load(); }, 120000);
 </script>
 </body>
