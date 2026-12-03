@@ -588,7 +588,7 @@ function makeCore(store, clock) {
       const l = mine(u, a.id); const s = S(); const p = l.partner;
       const chart = a.chart || s.stdChart, cur = a.cur || 'INR', final = a.kind === 'final';
       if (!chartRates(chart)) fail('Unknown commission chart.');
-      if (chart !== s.stdChart && l.perm.chart !== chart) fail('Chart ' + chart + ' needs approval for this consultancy.');
+      if (chart !== s.stdChart && l.perm.chart !== chart && !isMgr(u)) fail('Chart ' + chart + ' needs approval for this consultancy.');
       if (cur !== 'INR') { if (l.perm.cur !== cur) fail('A ' + cur + ' contract needs approval for this consultancy.'); if (!(s.fx[cur] && s.fx[cur].rate > 0)) fail('No exchange rate is set for ' + cur + '. Ask a manager to add it in Setup.'); }
       const to = String(a.to || p.email || '').trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) fail('Add the partner\'s email address.');
@@ -1223,7 +1223,7 @@ function onboardCard(l) {
 }
 function quoteCard(l, d) {
   const b = S.boot, q = d.q, fx = b.settings.fx;
-  const charts = [b.settings.stdChart]; if (l.perm.chart && !charts.includes(l.perm.chart)) charts.push(l.perm.chart);
+  const charts = isMgr() ? ['A', 'B', 'C', 'D', 'E'] : [b.settings.stdChart]; if (l.perm.chart && !charts.includes(l.perm.chart)) charts.push(l.perm.chart);
   const curs = ['INR']; if (l.perm.cur && fx[l.perm.cur]) curs.push(l.perm.cur);
   if (!charts.includes(q.chart)) q.chart = charts[0]; if (!curs.includes(q.cur)) q.cur = 'INR';
   const foreign = q.cur !== 'INR'; if (foreign) q.gst = 'ex';
@@ -1237,7 +1237,7 @@ function quoteCard(l, d) {
       field('Tenancy', select('qband', BANDS.map((x, i) => [i, x[0]]), q.band, (e) => { q.band = +e.target.value; re(); })),
       field('GST', select('qgst', foreign ? [['ex', 'Not applicable']] : [['ex', 'Excluding'], ['in', 'Including'], ['both', 'Show both']], q.gst, (e) => { q.gst = e.target.value; re(); })),
       field('Currency', select('qcur', curs, q.cur, (e) => { q.cur = e.target.value; re(); })),
-      charts.length > 1 ? field('Chart', select('qchart', charts.map((c) => [c, c === b.settings.stdChart ? 'Standard' : 'Chart ' + c]), q.chart, (e) => { q.chart = e.target.value; re(); })) : null),
+      charts.length > 1 ? field('Chart', select('qchart', charts.map((c) => [c, planLabel(c)]), q.chart, (e) => { q.chart = e.target.value; re(); })) : null),
     table, foreign ? el('p', { class: 'tiny muted', style: { marginTop: '6px' }, text: 'Converted at ' + q.cur + ' 1 = INR ' + fx[q.cur].rate + (fx[q.cur].date ? ' (' + fx[q.cur].date + ')' : '') + ', rounded up to the next 5.' }) : null,
     el('div', { class: 'row', style: { marginTop: '12px' } }, btn('Copy quote as message', async () => { try { await navigator.clipboard.writeText(text()); api('event', { a: 'quote', lead: l.id }, true); toast('Quote copied.'); } catch (e) { modal('Quote text', () => el('textarea', { class: 'in', rows: 9, value: text(), readonly: true })); } }, 'sm', 'copy'),
       btn('Ask for another chart', () => requestModal(l, 'chart'), 'sm'), btn('Ask for foreign currency', () => requestModal(l, 'currency'), 'sm')));
@@ -1274,6 +1274,7 @@ function requestModal(l, type) {
     el('div', { style: { marginTop: '12px' } }, field('Why?', el('textarea', { class: 'in', id: 'rq_d', rows: 3, required: true }))), el('div', { class: 'row', style: { marginTop: '14px' } }, el('button', { class: 'btn primary', type: 'submit', text: 'Send request' }))));
 }
 function fileB64(f) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('That file could not be read.')); r.readAsDataURL(f); }); }
+function planLabel(c) { return 'Plan ' + c + ' (' + CHART_NOTE[c] + ')'; }
 function signedModal(l) { modal('Mark ' + l.name + ' as signed', (close) => el('form', { onsubmit: async (e) => { e.preventDefault(); const f = document.getElementById('sg_f').files[0]; if (LIVE) { if (!f) return toast('Choose the signed copy first.', true); if (f.size > 9e6) return toast('Keep the file under 9 MB.', true); let data; try { data = await fileB64(f); } catch (x) { return toast(x.message, true); } if (await act('signedUpload', { id: l.id, name: f.name, mime: f.type, data }, 'Signed copy filed. This partner now stays with you.')) close(); return; } if (await act('markSigned', { id: l.id, file: f ? f.name : '' }, 'Signed. This partner now stays with you.')) close(); } },
   el('p', { class: 'small muted', style: { marginBottom: '12px' }, text: LIVE ? 'Choose the signed copy you received. It is stored in the Drive folder for signed copies.' : 'Choose the signed copy you received. In the team version the file is stored in the shared Drive folder next to the final contract.' }), field('Signed copy (PDF or photo)', input({ id: 'sg_f', type: 'file', accept: '.pdf,image/*' })), el('div', { class: 'row', style: { marginTop: '14px' } }, el('button', { class: 'btn teal', type: 'submit', text: 'Confirm signed' })))); }
 
@@ -1291,7 +1292,7 @@ async function downloadContract(l, rec) {
 }
 function contractModal(l, kind) {
   const b = S.boot, s = b.settings; const o = { msg: 'Hello,\n\nPlease find attached the ' + (kind === 'final' ? 'final' : 'draft') + ' Referral Partnership Agreement between ' + l.name + ' and Sort My Living.\n\n' + (kind === 'final' ? 'Please sign and stamp the last page and send the signed copy back to us.' : 'Please review it and reply with any questions or changes.') + '\n\nRegards,\n' + b.me.name.split(' (')[0] + '\nSort My Living', chart: l.perm.chart || s.stdChart, cur: 'INR', gstTable: false, date: dayKey(T()), to: l.partner.email || (l.contacts.find((c) => c.primary) || l.contacts[0] || {}).email || '' };
-  const charts = [s.stdChart]; if (l.perm.chart && l.perm.chart !== s.stdChart) charts.push(l.perm.chart);
+  const charts = isMgr() ? ['A', 'B', 'C', 'D', 'E'] : [s.stdChart]; if (l.perm.chart && !charts.includes(l.perm.chart)) charts.push(l.perm.chart);
   const curs = ['INR']; if (l.perm.cur && s.fx[l.perm.cur]) curs.push(l.perm.cur);
   modal((kind === 'final' ? 'Final contract' : 'Draft contract') + ' for ' + l.name, (close) => {
     const holder = el('div');
@@ -1299,7 +1300,7 @@ function contractModal(l, kind) {
     paint();
     return [
       el('div', { class: 'form-grid' }, field('Send to', input({ id: 'ct_to', type: 'email', value: o.to, oninput: (e) => { o.to = e.target.value; } })), field('Effective date', input({ id: 'ct_d', type: 'date', value: o.date, oninput: (e) => { o.date = e.target.value; paint(); } })),
-        field('Commission chart', select('ct_c', charts.map((c) => [c, c === s.stdChart ? 'Standard' : 'Chart ' + c + ' (approved)']), o.chart, (e) => { o.chart = e.target.value; paint(); })), field('Currency', select('ct_k', curs, o.cur, (e) => { o.cur = e.target.value; paint(); }))),
+        field('Commission plan', select('ct_c', charts.map((c) => [c, planLabel(c) + (!isMgr() && c !== s.stdChart ? ', approved' : '')]), o.chart, (e) => { o.chart = e.target.value; paint(); })), field('Currency', select('ct_k', curs, o.cur, (e) => { o.cur = e.target.value; paint(); }))),
       el('label', { class: 'row small' }, el('input', { type: 'checkbox', id: 'ct_g', onchange: (e) => { o.gstTable = e.target.checked; paint(); } }), 'Add a reference table showing the rates including GST at ' + s.gst + '%'),
       o.cur !== 'INR' || curs.length > 1 ? el('p', { class: 'small', style: { color: 'var(--warn)' }, text: 'Foreign-currency wording (currency, exchange basis, bank charges) is new text. Have your lawyer approve it before the first one goes out.' }) : null,
       LIVE ? field('Message to the partner', el('textarea', { class: 'in', id: 'ct_m', rows: 6, value: o.msg, oninput: (e) => { o.msg = e.target.value; } })) : null,
