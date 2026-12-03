@@ -255,7 +255,7 @@ function vLogin() {
     L.err ? el('div', { class: 'err', role: 'alert', text: L.err }) : null,
     L.step === 'email' ? el('form', { onsubmit: start, style: { display: 'grid', gap: '12px', marginTop: '12px' } }, field('Email', input({ id: 'lg_e', type: 'email', required: true, autocomplete: 'email', value: L.email })), el('button', { class: 'btn primary', type: 'submit', text: 'Email me a sign-in code' }))
       : el('form', { onsubmit: verify, style: { display: 'grid', gap: '12px', marginTop: '12px' } }, field('6-digit code', input({ id: 'lg_c', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, required: true, style: { letterSpacing: '.4em', fontSize: '22px', textAlign: 'center' } })), el('button', { class: 'btn primary', type: 'submit', text: 'Sign in' }), btn('Use a different email', () => { S.login = { step: 'email', email: '', msg: '', err: '' }; render(); })),
-    el('p', { class: 'tiny muted', style: { marginTop: '14px' }, text: 'Trouble signing in? Write to partnerships@sortmyliving.com.' })));
+    el('p', { class: 'tiny muted', style: { marginTop: '14px' }, text: 'Trouble signing in? Write to partnerships@sortmyliving.com.' }), trustedBox()));
 }
 function chartTable(rows) {
   return el('div', { class: 'table-wrap' }, el('table', { class: 'genrates' }, el('thead', null,
@@ -387,17 +387,25 @@ function render() {
   if (S.view === 'refer') Object.keys(keep).forEach((id) => { const n = document.getElementById(id); if (n && !n.value) n.value = keep[id]; });
 }
 const AS = (function () { try { return new URLSearchParams(location.search).get('as'); } catch (e) { return null; } })();
-async function trustedOpen() {
+async function trustedOpen(id) {
   let key = null, dev = null; try { key = localStorage.getItem('sml_pd_trust'); dev = localStorage.getItem('sml_pd_device'); } catch (e) { /* blocked */ }
   if (!key || !dev) return false;
-  S.loading = true; render(); const r = await call('trustIn', key, dev, { partner: AS });
+  S.loading = true; render(); const r = await call('trustIn', key, dev, { partner: id || AS });
   try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
   if (!r.ok) { S.loading = false; S.login.err = r.error; render(); return true; }
   S.token = r.token; stash('sml_pp_token', r.token); try { sessionStorage.removeItem('sml_pp_boot'); } catch (e) { /* ignore */ } S.B = null; load(); return true;
 }
-if (AS) { trustedOpen().then((done) => { if (!done) boot0(); }); } else boot0();
-function boot0() { S.token = stash('sml_pp_token'); if (S.token) { try { const c = sessionStorage.getItem('sml_pp_boot'); if (c) S.B = JSON.parse(c); } catch (e) { /* ignore */ } } render(); if (S.token) load(); else S.loading = false; }
+const TR = { list: null };
+async function trustedList() { let key = null, dev = null; try { key = localStorage.getItem('sml_pd_trust'); dev = localStorage.getItem('sml_pd_device'); } catch (e) { /* blocked */ } if (!key || !dev) return; const r = await call('trustIn', key, dev, { list: true }); if (r.ok) { TR.list = r.partners; if (!S.token) render(); } }
+function trustedBox() {
+  if (!TR.list) return null;
+  if (!TR.list.length) return el('p', { class: 'muted small', style: { marginTop: '14px' }, text: 'Trusted device: no partners have been added yet. Add one in Partner Desk, under Partner enquiries.' });
+  const sel = el('select', { class: 'in', id: 'tr_p', 'aria-label': 'Partner' }, TR.list.map((p) => el('option', { value: p.id, text: p.name })));
+  return el('div', { style: { marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--line-2)' } }, el('p', { class: 'muted small', style: { marginBottom: '8px' }, text: 'Trusted device: open a partner\'s portal without a code.' }), sel, el('button', { class: 'btn', type: 'button', style: { width: '100%', marginTop: '8px' }, onclick: () => trustedOpen(document.getElementById('tr_p').value), text: 'Open this partner\'s portal' }));
+}
+function boot0() { if (!stash('sml_pp_token')) trustedList(); S.token = stash('sml_pp_token'); if (S.token) { try { const c = sessionStorage.getItem('sml_pp_boot'); if (c) S.B = JSON.parse(c); } catch (e) { /* ignore */ } } render(); if (S.token) load(); else S.loading = false; }
 setInterval(() => { if (S.token && S.B && !S.busy && document.visibilityState === 'visible' && S.view !== 'refer') load(); }, 120000);
+if (AS) { trustedOpen().then((done) => { if (!done) boot0(); }); } else boot0();
 </script>
 </body>
 </html>
