@@ -354,7 +354,8 @@ const REGIONS = [
   ['London; Ireland (incl. Dublin); New York / Boston', 'hi'], ['Rest of UK (except London)', 'mid'],
   ['Australia & New Zealand (all cities)', 'mid'], ['Rest of USA (except New York and Boston)', 'mid'],
   ['Canada (all cities)', 'hi'], ['EU Tier A — Netherlands, France, Switzerland, Belgium, Nordics', 'mid'],
-  ['EU Tier B — Germany, Spain, Italy, Portugal, Poland, Eastern Europe', 'low']
+  ['EU Tier B — Germany, Spain, Italy, Portugal, Poland, Eastern Europe', 'low'],
+  ['Rest of the world — any other city or country', 'low']
 ];
 const CHART_NOTE = { A: '15% below B', B: '15% below C', C: 'Standard', D: '10% above C', E: '10% above D' };
 function chartRates(letter) {
@@ -671,6 +672,7 @@ function makeCore(store, clock) {
       const open = leads.filter((l) => l.state === 'pool');
       const contracts = []; st.leads.forEach((l) => l.contracts.forEach((c) => contracts.push(Object.assign({}, c, { lead: l.id, leadName: l.name, signed: l.stage === 'signed' && c.kind === 'final' }))));
       const alerts = [];
+      (st.partners || []).filter((p) => p.active !== false && !p.contract).forEach((p) => alerts.push({ sev: 'warn', who: null, text: 'Pending task: ' + p.name + ' has portal access but no signed contract is uploaded. Add it under Partner enquiries.' }));
       users.forEach((x) => {
         const copies = stat(x.id, k, 'copy_blocked'), opens = stat(x.id, k, 'open'), calls = stat(x.id, k, 'call'), blocked = stat(x.id, k, 'device_blocked');
         if (blocked) alerts.push({ sev: 'crit', who: x.id, text: 'had ' + blocked + ' sign-in attempt' + (blocked > 1 ? 's' : '') + ' refused from an unregistered device today.' });
@@ -848,11 +850,11 @@ var PORTAL = (function () {
   function scale(a, f) { return a.map(function (v) { return r100(v * f); }); }
   function mk(f) { return { hi: f(BASE.hi), mid: f(BASE.mid), low: f(BASE.low) }; }
   var CH = {}; CH.C = mk(function (a) { return a.slice(); }); CH.B = mk(function (a) { return scale(a, 0.85); }); CH.A = { hi: scale(CH.B.hi, 0.85), mid: scale(CH.B.mid, 0.85), low: scale(CH.B.low, 0.85) }; CH.D = mk(function (a) { return scale(a, 1.10); }); CH.E = { hi: scale(CH.D.hi, 1.10), mid: scale(CH.D.mid, 1.10), low: scale(CH.D.low, 1.10) };
-  var REGIONS = [['London; Ireland (incl. Dublin); New York / Boston', 'hi'], ['Rest of UK (except London)', 'mid'], ['Australia & New Zealand (all cities)', 'mid'], ['Rest of USA (except New York and Boston)', 'mid'], ['Canada (all cities)', 'hi'], ['EU Tier A — Netherlands, France, Switzerland, Belgium, Nordics', 'mid'], ['EU Tier B — Germany, Spain, Italy, Portugal, Poland, Eastern Europe', 'low']];
+  var REGIONS = [['London; Ireland (incl. Dublin); New York / Boston', 'hi'], ['Rest of UK (except London)', 'mid'], ['Australia & New Zealand (all cities)', 'mid'], ['Rest of USA (except New York and Boston)', 'mid'], ['Canada (all cities)', 'hi'], ['EU Tier A — Netherlands, France, Switzerland, Belgium, Nordics', 'mid'], ['EU Tier B — Germany, Spain, Italy, Portugal, Poland, Eastern Europe', 'low'], ['Rest of the world — any other city or country', 'low']];
   var BANDS = [['3–6 months', '14–26 weeks'], ['7–10 months', '27–43 weeks'], ['11+ months', '44 weeks and above']];
   var RENT = ['Below £200', '£200–£299', '£300–£399', '£400+'];
   var EU_A = ['Netherlands', 'France', 'Switzerland', 'Belgium', 'Sweden', 'Norway', 'Denmark', 'Finland'], EU_B = ['Germany', 'Spain', 'Italy', 'Portugal', 'Poland'];
-  function regionOf(country, city) { var c = ' ' + String(city || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim() + ' '; if (country === 'UK') return c.indexOf(' london ') >= 0 ? 0 : 1; if (country === 'Ireland') return 0; if (country === 'USA') return c.indexOf(' new york ') >= 0 || c.indexOf(' nyc ') >= 0 || c.indexOf(' manhattan ') >= 0 || c.indexOf(' brooklyn ') >= 0 || c.indexOf(' boston ') >= 0 ? 0 : 3; if (country === 'Australia' || country === 'New Zealand') return 2; if (country === 'Canada') return 4; if (EU_A.indexOf(country) >= 0) return 5; if (EU_B.indexOf(country) >= 0) return 6; return -1; }
+  function regionOf(country, city) { var c = ' ' + String(city || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim() + ' '; if (country === 'UK') return c.indexOf(' london ') >= 0 ? 0 : 1; if (country === 'Ireland') return 0; if (country === 'USA') return c.indexOf(' new york ') >= 0 || c.indexOf(' nyc ') >= 0 || c.indexOf(' manhattan ') >= 0 || c.indexOf(' brooklyn ') >= 0 || c.indexOf(' boston ') >= 0 ? 0 : 3; if (country === 'Australia' || country === 'New Zealand') return 2; if (country === 'Canada') return 4; if (EU_A.indexOf(country) >= 0) return 5; if (EU_B.indexOf(country) >= 0) return 6; return 7; }
   function commission(plan, country, city, weeks, rent) { var r = regionOf(country, city); if (!CH[plan] || r < 0 || !(weeks >= 14) || !(rent > 0)) return null; var band = weeks <= 26 ? 0 : weeks <= 43 ? 1 : 2, col = rent < 200 ? 0 : rent < 300 ? 1 : rent < 400 ? 2 : 3; return { amount: CH[plan][REGIONS[r][1]][band * 4 + col], region: REGIONS[r][0], band: BANDS[band][0], rentBand: RENT[col] }; }
   function chartRows(plan) { return REGIONS.map(function (r) { return { name: r[0], values: CH[plan][r[1]] }; }); }
 
@@ -878,7 +880,7 @@ var PORTAL = (function () {
 
   /* what a partner may see of one enquiry: no student phone or email, no internal next step, remarks or shortlist */
   function forPartner(st, e) { var c = comm(st, e); return { id: e.id, received: e.received, counsellor: e.counsellor, student: e.student, country: e.country, city: e.city, uni: e.uni, intake: e.intake, movein: e.movein, status: e.status, lost: e.lost, handler: e.handler, updates: e.updates, revisit: e.revisit || '', query: e.query ? { open: !!e.query.open, t: e.query.t } : null, booking: e.booking ? { property: e.booking.property, date: e.booking.date, weeks: e.booking.weeks, rent: e.booking.rent, rentUnit: e.booking.rentUnit || 'week', rentEntered: e.booking.rentEntered || e.booking.rent, value: e.booking.value || e.booking.weeks * e.booking.rent, paid: !!e.booking.paid, paidAt: e.booking.paidAt || null, docs: (e.booking.docs || []).map(function (d) { return { id: d.id, name: d.name, at: d.at }; }) } : null, commission: c }; }
-  function cleanPartner(p) { return { id: p.id, name: p.name, city: p.city, login: p.login, plan: p.plan, contractNo: p.contractNo, signedOn: p.signedOn, poc: p.poc, smlPoc: p.smlPoc, counsellors: p.counsellors || [], active: p.active !== false, lastSeen: p.lastSeen || null }; }
+  function cleanPartner(p) { return { id: p.id, name: p.name, city: p.city, login: p.login, plan: p.plan, contractNo: p.contractNo, signedOn: p.signedOn, poc: p.poc, smlPoc: p.smlPoc, counsellors: p.counsellors || [], active: p.active !== false, lastSeen: p.lastSeen || null, contract: p.contract ? { name: p.contract.name, link: p.contract.link, at: p.contract.at, by: p.contract.by } : null }; }
 
   /* ---- calls made by a signed-in partner ---- */
   function partnerCall(st, p, name, a, h) {
@@ -952,6 +954,7 @@ var PORTAL = (function () {
       h.log(u.id, 'p_update', null, e.id + ' → ' + e.status);
       return { data: { id: e.id }, mails: mails };
     }
+    if (name === 'p_contractAdd') { if (!mgr) fail('Only an admin or team lead can file a partner\'s contract.'); var pc = partner(a.id); pc.contract = { name: str(a.name, 120), link: str(a.link, 300), fileId: str(a.fileId, 80), at: h.now(), by: u.name }; h.log(u.id, 'p_partner', null, 'Signed contract filed for ' + pc.name); return { data: { id: pc.id }, mails: [] }; }
     if (name === 'p_docAdd') { var ed = enq(a.id); if (!ed.booking) fail('Record the booking before adding its documents.'); ed.booking.docs = ed.booking.docs || []; if (ed.booking.docs.length >= 6) fail('This booking already has 6 documents.'); ed.booking.docs.push({ id: 'D' + h.now().toString(36), name: str(a.name, 120), link: str(a.link, 300), fileId: str(a.fileId, 80), at: h.now(), by: u.name }); h.log(u.id, 'p_update', null, ed.id + ' booking document added'); return { data: { id: ed.id }, mails: [] }; }
     if (name === 'p_docRemove') { if (!mgr) fail('Only an admin or team lead can remove a booking document.'); var er = enq(a.id); if (er.booking) er.booking.docs = (er.booking.docs || []).filter(function (d) { return d.id !== a.docId; }); return { data: { id: er.id }, mails: [] }; }
     if (name === 'p_paid') { if (!mgr) fail('Only an admin or team lead can mark commission as paid.'); var e3 = enq(a.id); if (!e3.booking) fail('There is no booking on this enquiry.'); e3.booking.paid = a.paid !== false; e3.booking.paidAt = e3.booking.paid ? h.now() : null; h.log(u.id, 'p_paid', null, e3.id + (e3.booking.paid ? ' commission paid' : ' commission marked unpaid')); return { data: { id: e3.id }, mails: [] }; }
@@ -1103,10 +1106,11 @@ function vPartners() {
   return [
     el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Partner enquiries' }), el('div', { class: 'sub', text: d.wide ? 'Students referred by signed partners. Whatever you write under "Update for partner" is what the consultancy sees in their portal.' : 'Student enquiries assigned to you. Whatever you write under "Update for partner" is what the consultancy sees.' })),
       el('div', { class: 'row' }, btn('Refresh', () => ppLoad(), 'sm'), d.canManage ? btn('Add a partner', () => { PP.pform = { plan: 'C', active: true }; render(); }, 'sm', 'plus') : null, d.partners.length ? btn(PP.add ? 'Cancel' : 'Add an enquiry', () => { PP.add = !PP.add; render(); }, PP.add ? 'sm' : 'primary sm', PP.add ? null : 'plus') : null)),
+    (() => { const miss = d.wide ? d.partners.filter((p) => p.active && !p.contract) : []; return miss.length ? el('div', { class: 'banner warn', style: { borderRadius: '10px' } }, el('b', { text: 'Pending task:' }), el('span', { text: ' ' + miss.length + (miss.length === 1 ? ' partner has' : ' partners have') + ' portal access but no signed contract uploaded: ' + miss.map((p) => p.name).join(', ') + '.' })) : null; })(),
     PP.pform ? ppPartnerForm() : null,
     !d.partners.length ? el('section', { class: 'card' }, el('div', { class: 'empty', text: d.canManage ? 'No partners yet. Add a signed consultancy with the one email address it will sign in with, and its plan from the agreement.' : 'No partners have been set up yet.' })) : null,
-    d.wide && d.partners.length ? el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, el('div', { class: 'table-wrap guard' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Partner', 'Portal login', 'Plan', 'Enquiries', 'Open', 'Booked', 'Lost', 'Conversion', 'Commission payable', 'Not updated 7+ days', ''].map((h) => el('th', { text: h })))),
-      el('tbody', null, sum.map((r) => el('tr', null, el('td', null, el('b', { text: r.p.name }), r.p.active ? null : el('span', null, ' ', pill('Off', 'crit'))), el('td', { class: 'small', text: r.p.login }), el('td', { text: r.p.plan }), el('td', { class: 'n', text: r.n }), el('td', { class: 'n', text: r.open }), el('td', { class: 'n', text: r.booked }), el('td', { class: 'n', text: r.lost }), el('td', { class: 'n', text: r.conv }), el('td', { class: 'n', text: ppInr(r.pay) }), el('td', { class: 'n' }, r.stale ? pill(String(r.stale), 'crit') : '0'),
+    d.wide && d.partners.length ? el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, el('div', { class: 'table-wrap guard' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Partner', 'Portal login', 'Plan', 'Signed contract', 'Enquiries', 'Open', 'Booked', 'Lost', 'Conversion', 'Commission payable', 'Not updated 7+ days', ''].map((h) => el('th', { text: h })))),
+      el('tbody', null, sum.map((r) => el('tr', null, el('td', null, el('b', { text: r.p.name }), r.p.active ? null : el('span', null, ' ', pill('Off', 'crit'))), el('td', { class: 'small', text: r.p.login }), el('td', { text: r.p.plan }), el('td', null, ppContractCell(r.p, d.canManage)), el('td', { class: 'n', text: r.n }), el('td', { class: 'n', text: r.open }), el('td', { class: 'n', text: r.booked }), el('td', { class: 'n', text: r.lost }), el('td', { class: 'n', text: r.conv }), el('td', { class: 'n', text: ppInr(r.pay) }), el('td', { class: 'n' }, r.stale ? pill(String(r.stale), 'crit') : '0'),
         el('td', null, LIVE && stash('sml_pd_trust') && S.boot.me.role === 'admin' && r.p.active ? el('a', { class: 'btn sm', href: 'partners.html?as=' + encodeURIComponent(r.p.id), target: '_blank', rel: 'noopener', text: 'Open portal' }) : null, ' ', d.canManage ? btn('Edit', () => { PP.pform = Object.assign({}, r.p, { counsellors: (r.p.counsellors || []).join(', ') }); render(); window.scrollTo(0, 0); }, 'sm') : null))))))) : null,
     d.partners.length ? el('div', { class: 'row', style: { justifyContent: 'space-between' } }, el('h2', { text: 'Enquiries' }), d.wide ? select('pp_partner', [['all', 'All partners']].concat(d.partners.map((p) => [p.id, p.name])), PP.partner, (e) => { PP.partner = e.target.value; PP.open = null; PP.status = null; render(); }) : null) : null,
     PP.add ? ppAddForm() : null,
@@ -1163,6 +1167,11 @@ function ppDetail(e) {
     el('label', { class: 'f', style: { marginTop: '12px' } }, el('span', { text: 'Update for partner (they will see this)' }), el('textarea', { class: 'in', id: 'pd_update', rows: 3, placeholder: 'What happened, in words the consultancy can pass on to the student\'s family' })),
     el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Save and show to partner', save, 'primary')),
     el('h3', { text: 'What the partner has been told', style: { marginTop: '14px' } }), el('ol', { class: 'pp-tl' }, e.updates.slice().reverse().map((u) => el('li', null, el('div', { class: 'tiny muted', text: ppDate(u.t) + ' · ' + u.by + (u.from === 'partner' ? ' (partner)' : '') }), el('div', { text: u.text })))));
+}
+
+function ppContractCell(p, can) {
+  const up = can ? el('label', { class: 'btn sm', style: { display: 'inline-flex', alignItems: 'center', cursor: 'pointer', marginLeft: '6px' } }, p.contract ? 'Replace' : 'Upload', el('input', { type: 'file', accept: '.pdf,image/*', 'aria-label': 'Signed contract for ' + p.name, style: { position: 'absolute', opacity: 0, width: '1px', height: '1px' }, onchange: async (ev) => { const f = ev.target.files[0]; if (!f) return; if (f.size > 9e6) return toast('Keep the file under 9 MB.', true); if (!LIVE) { toast('Preview only: in the live version the signed contract is stored in Drive.'); return; } let data; try { data = await fileB64(f); } catch (x) { return toast(x.message, true); } ppDo('p_contract', { id: p.id, name: f.name, mime: f.type, data }, 'Signed contract filed for ' + p.name + '.'); } })) : null;
+  return el('div', { style: { whiteSpace: 'nowrap' } }, p.contract ? (p.contract.link ? el('a', { href: p.contract.link, target: '_blank', rel: 'noopener', text: 'On file' }) : 'On file') : pill('Pending', 'crit'), up);
 }
 
 /* ---------- tiny DOM helpers ---------- */
@@ -1796,7 +1805,7 @@ function vSetup() {
 }
 
 /* ---------- guards + boot ---------- */
-['copy', 'cut'].forEach((ev) => document.addEventListener(ev, (e) => { const t = e.target; if (t && t.closest && t.closest('input,textarea')) return; if (S.boot && S.boot.me.role === 'admin') return; e.preventDefault(); api('event', { a: 'copy_blocked', lead: S.view === 'lead' ? S.leadId : null, d: S.view }, true); toast('Copying is switched off, and this attempt was logged.', true); }));
+['copy', 'cut'].forEach((ev) => document.addEventListener(ev, (e) => { const t = e.target; if (t && t.closest && t.closest('input,textarea')) return; if (S.boot && S.boot.me.role === 'admin') return; e.preventDefault(); api('event', { a: 'copy_blocked', lead: S.view === 'lead' ? S.leadId : null, d: S.view }, true); toast('Copy blocked. This attempt is recorded against your name and reported to the admin.', true); }));
 document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.guard') && S.boot && S.boot.me.role !== 'admin') e.preventDefault(); });
 window.addEventListener('beforeprint', () => { api('event', { a: 'print_blocked', d: S.view }, true); });
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && v !== S.view) { S.view = v; render(); } });
