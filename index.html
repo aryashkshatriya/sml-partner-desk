@@ -1042,7 +1042,7 @@ async function refresh() {
   const b = await api('boot', {}, !!S.boot);
   if (!b) { if (!S.boot) render(); return; }
   if (b.gate === 'terms') { S.gate = b; S.boot = null; S.admin = null; render(); return; }
-  S.gate = null; S.boot = b; S.admin = isMgr() ? await api('admin', {}, true) : null; render();
+  S.gate = null; S.boot = b; if (b.adminData) { S.admin = b.adminData; delete b.adminData; } else S.admin = isMgr() ? await api('admin', {}, true) : null; render();
 }
 async function act(name, args, okMsg) { const r = await api(name, args); if (r) { if (okMsg) toast(okMsg); await refresh(); } return r; }
 function toast(msg, bad) { const t = el('div', { class: 'toast' + (bad ? ' bad' : ''), role: 'status', text: msg }); document.getElementById('toasts').append(t); setTimeout(() => t.remove(), bad ? 6000 : 3200); }
@@ -1500,6 +1500,7 @@ function start() {
   const v = location.hash.slice(1); if (v && v !== 'lead') S.view = v;
   if (LIVE && !framedOk()) { document.getElementById('app').append(el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('h1', { text: 'Open Partner Desk from its own address' }), el('p', { class: 'muted', text: 'This page is being shown inside a website that is not allowed to display it. Close it and use the address your admin gave you.' })))); return; }
   if (LIVE) { S.device = stash('sml_pd_device'); if (!S.device) { S.device = newDeviceId(); stash('sml_pd_device', S.device); if (stash('sml_pd_device') !== S.device) S.loginMsg = 'This browser is blocking site storage. Allow cookies and site data for this page, or sign-in will be refused as a new device each time.'; } S.token = stash('sml_pd_token'); }
+  if (LIVE) render(); /* show the sign-in or loading screen at once; the data follows */
   refresh();
   setInterval(() => { if (S.boot && !document.querySelector('.modal-back') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) refresh(); }, LIVE ? 300000 : 120000);
 }
