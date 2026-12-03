@@ -115,7 +115,7 @@ var PORTAL = (function () {
   var BANDS = [['3–6 months', '14–26 weeks'], ['7–10 months', '27–43 weeks'], ['11+ months', '44 weeks and above']];
   var RENT = ['Below £200', '£200–£299', '£300–£399', '£400+'];
   var EU_A = ['Netherlands', 'France', 'Switzerland', 'Belgium', 'Sweden', 'Norway', 'Denmark', 'Finland'], EU_B = ['Germany', 'Spain', 'Italy', 'Portugal', 'Poland'];
-  function regionOf(country, city) { var c = String(city || '').toLowerCase().trim(); if (country === 'UK') return c === 'london' ? 0 : 1; if (country === 'Ireland') return 0; if (country === 'USA') return c === 'new york' || c === 'boston' ? 0 : 3; if (country === 'Australia' || country === 'New Zealand') return 2; if (country === 'Canada') return 4; if (EU_A.indexOf(country) >= 0) return 5; if (EU_B.indexOf(country) >= 0) return 6; return -1; }
+  function regionOf(country, city) { var c = ' ' + String(city || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim() + ' '; if (country === 'UK') return c.indexOf(' london ') >= 0 ? 0 : 1; if (country === 'Ireland') return 0; if (country === 'USA') return c.indexOf(' new york ') >= 0 || c.indexOf(' nyc ') >= 0 || c.indexOf(' manhattan ') >= 0 || c.indexOf(' brooklyn ') >= 0 || c.indexOf(' boston ') >= 0 ? 0 : 3; if (country === 'Australia' || country === 'New Zealand') return 2; if (country === 'Canada') return 4; if (EU_A.indexOf(country) >= 0) return 5; if (EU_B.indexOf(country) >= 0) return 6; return -1; }
   function commission(plan, country, city, weeks, rent) { var r = regionOf(country, city); if (!CH[plan] || r < 0 || !(weeks >= 14) || !(rent > 0)) return null; var band = weeks <= 26 ? 0 : weeks <= 43 ? 1 : 2, col = rent < 200 ? 0 : rent < 300 ? 1 : rent < 400 ? 2 : 3; return { amount: CH[plan][REGIONS[r][1]][band * 4 + col], region: REGIONS[r][0], band: BANDS[band][0], rentBand: RENT[col] }; }
   function chartRows(plan) { return REGIONS.map(function (r) { return { name: r[0], values: CH[plan][r[1]] }; }); }
 
@@ -124,13 +124,15 @@ var PORTAL = (function () {
   function emailOk(e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); }
   function group(e) { return e.status === 'Booking Confirmed' ? 'booked' : e.status === 'Lost' ? 'lost' : e.status === 'On Hold' ? 'hold' : 'progress'; }
   function ensure(st) { st.partners = st.partners || []; st.enquiries = st.enquiries || []; st.seq = st.seq || {}; st.seq.enq = st.seq.enq || 0; st.seq.partner = st.seq.partner || 0; }
-  function comm(st, e) { if (!e.booking) return null; var p = st.partners.filter(function (x) { return x.id === e.partner; })[0]; return p ? commission(p.plan, e.country, e.city, e.booking.weeks, e.booking.rent) : null; }
+  /* commission is fixed on the day the booking is recorded: later changes to the partner's plan or the student's city do not move it */
+  function comm(st, e) { if (!e.booking) return null; if ('amount' in e.booking) return e.booking.amount == null ? null : { amount: e.booking.amount, region: e.booking.region, band: e.booking.band, rentBand: e.booking.rentBand, plan: e.booking.plan }; var p = st.partners.filter(function (x) { return x.id === e.partner; })[0]; return p ? commission(p.plan, e.country, e.city, e.booking.weeks, e.booking.rent) : null; }
   function newEnquiry(st, p, a, now, byName, source) {
     var student = str(a.student, 80), phone = str(a.phone, 30); if (!student || phone.replace(/\D/g, '').length < 7) fail('Add the student\'s name and a phone number.');
     var country = COUNTRIES.indexOf(a.country) >= 0 ? a.country : 'Other', email = str(a.email, 120).toLowerCase(); if (email && !emailOk(email)) fail('That student email does not look right.');
+    var digits = phone.replace(/\D/g, '').slice(-9), twins = st.enquiries.filter(function (x) { return String(x.phone).replace(/\D/g, '').slice(-9) === digits; }).map(function (x) { return x.id; });
     st.seq.enq++;
     var e = { id: 'ENQ-' + ('000' + st.seq.enq).slice(-Math.max(3, String(st.seq.enq).length)), partner: p.id, received: now, counsellor: str(a.counsellor, 60), student: student, phone: phone, email: email, country: country, city: str(a.city, 60), uni: str(a.uni, 120), intake: str(a.intake, 30), movein: /^\d{4}-\d{2}-\d{2}$/.test(a.movein || '') ? a.movein : '', room: ROOMS.indexOf(a.room) >= 0 ? a.room : '', budget: str(a.budget, 40),
-      status: 'New', lost: '', handlerId: a.handlerId || '', handler: str(a.handler, 60), nextAction: 'First call to the student', shared: '', remarks: str(a.remarks, 400), source: source, booking: null,
+      status: 'New', lost: '', dupOf: twins.slice(0, 5), handlerId: a.handlerId || '', handler: str(a.handler, 60), nextAction: 'First call to the student', shared: '', remarks: str(a.remarks, 400), source: source, booking: null,
       updates: [{ t: now, by: byName, text: 'Enquiry received. Our team will call the student within one working day.' }] };
     st.enquiries.push(e); return e;
   }
@@ -146,6 +148,7 @@ var PORTAL = (function () {
     ensure(st); a = a || {};
     if (name === 'boot') { p.lastSeen = h.now(); return { data: { partner: cleanPartner(p), enquiries: st.enquiries.filter(function (e) { return e.partner === p.id; }).sort(function (x, y) { return y.received - x.received; }).map(function (e) { return forPartner(st, e); }), chart: chartRows(p.plan), lists: { countries: COUNTRIES, rooms: ROOMS } }, mails: [] }; }
     if (name === 'refer') {
+      var dayAgo = h.now() - 864e5; if (st.enquiries.filter(function (x) { return x.partner === p.id && x.source === 'portal' && x.received > dayAgo; }).length >= 30) fail('You have reached today\'s limit of 30 referrals through the portal. Please send any more to your Sort My Living contact.');
       var e = newEnquiry(st, p, a, h.now(), p.name, 'portal'); h.log('system', 'p_refer', null, p.name + ' referred ' + e.id);
       var admins = st.users.filter(function (u) { return u.role === 'admin' && u.active; }).map(function (u) { return u.email; });
       var mails = [mailNew(p, e)]; if (admins.length) mails.push({ to: admins.join(','), subject: 'Partner Desk: ' + p.name + ' referred a student (' + e.id + ')', body: p.name + ' has referred ' + e.student + ' (' + [e.city, e.country].filter(Boolean).join(', ') + ') through the partner portal.\n\nOpen Partner enquiries in the Partner Desk to assign it and make the first call.' });
@@ -162,7 +165,7 @@ var PORTAL = (function () {
     var enq = function (id) { var e = st.enquiries.filter(function (x) { return x.id === id; })[0]; if (!e || !canSee(e)) fail('That enquiry was not found.'); return e; };
     if (name === 'p_list') {
       var es = st.enquiries.filter(canSee).sort(function (x, y) { return y.received - x.received; }).map(function (e) { var o = JSON.parse(JSON.stringify(e)); o.commission = comm(st, e); return o; });
-      return { data: { partners: st.partners.map(cleanPartner), enquiries: es, team: st.users.filter(function (x) { return x.active; }).map(function (x) { return { id: x.id, name: x.name }; }), canManage: mgr, wide: wide, lists: { statuses: STATUSES, lost: LOST, countries: COUNTRIES, rooms: ROOMS } }, mails: [] };
+      return { data: { partners: st.partners.map(function (x) { var c = cleanPartner(x); return wide ? c : { id: c.id, name: c.name, plan: c.plan, active: c.active, counsellors: c.counsellors }; }), enquiries: es, team: st.users.filter(function (x) { return x.active; }).map(function (x) { return { id: x.id, name: x.name }; }), canManage: mgr, wide: wide, lists: { statuses: STATUSES, lost: LOST, countries: COUNTRIES, rooms: ROOMS } }, mails: [] };
     }
     if (name === 'p_savePartner') {
       if (!mgr) fail('Only an admin or team lead can add or change partners.');
@@ -191,9 +194,11 @@ var PORTAL = (function () {
       if (a.status === 'Booking Confirmed' && !e.booking) {
         var w = Math.round(Number(a.weeks)), r = Math.round(Number(a.rent)), prop = str(a.property, 160);
         if (!prop || !(w > 0 && w < 200) || !(r > 0 && r < 5000)) fail('Add the property, the tenancy in weeks and the weekly rent in pounds to confirm a booking.');
-        e.booking = { property: prop, date: h.now(), weeks: w, rent: r, paid: false, by: u.id }; mails.push(mailBooked(p2, e, comm(st, e)));
+        var bd = /^\d{4}-\d{2}-\d{2}$/.test(a.bookedOn || '') ? new Date(a.bookedOn + 'T12:00:00').getTime() : h.now(); if (!(bd <= h.now() + 864e5)) fail('The booking date cannot be in the future.');
+        var cm = commission(p2.plan, e.country, e.city, w, r);
+        e.booking = { property: prop, date: bd, weeks: w, rent: r, paid: false, by: u.id, plan: p2.plan, amount: cm ? cm.amount : null, region: cm ? cm.region : '', band: cm ? cm.band : '', rentBand: cm ? cm.rentBand : '' }; mails.push(mailBooked(p2, e, comm(st, e)));
       }
-      if (a.status !== 'Booking Confirmed' && e.booking && mgr) e.booking = null;
+      if (a.status !== 'Booking Confirmed' && e.booking) { if (e.booking.paid) fail('Commission on this booking is marked as paid. Mark it as not paid before changing the status.'); e.updates.push({ t: h.now(), by: u.name, text: 'The booking at ' + e.booking.property + ' was cancelled.' }); h.log(u.id, 'p_update', null, e.id + ' booking cancelled'); e.booking = null; }
       e.lost = a.status === 'Lost' ? (LOST.indexOf(a.lost) >= 0 ? a.lost : 'Other') : '';
       var hu2 = st.users.filter(function (x) { return x.id === a.handlerId && x.active; })[0]; if (hu2) { e.handlerId = hu2.id; e.handler = hu2.name; }
       e.status = a.status; e.nextAction = str(a.nextAction, 200); if (a.shared != null) e.shared = str(a.shared, 300); if (a.remarks != null) e.remarks = str(a.remarks, 400);
