@@ -252,6 +252,14 @@ body.busy .btn{pointer-events:none;opacity:.7}
 .terms{max-height:48vh;overflow-y:auto;border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;background:var(--sunk);display:flex;flex-direction:column;gap:9px;font-size:14.500px}
 .terms h2{font-size:16px}.terms h3{font-size:14px;margin-top:8px}
 
+/* plan picker (same five choices as the contract generator) and country tabs */
+.plans{display:flex;gap:8px;flex-wrap:wrap}
+.plan{display:grid;place-items:center;gap:2px;min-width:58px;min-height:48px;padding:6px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);cursor:pointer;font:inherit}
+.plan b{font:600 16px var(--font-display)} .plan small{font-size:11px;color:var(--ink-2)}
+.plan.wide{min-width:0;padding:8px 14px} .plan.wide b{font-size:14px}
+.plan:hover{border-color:var(--brand)} .plan:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.plan.on{border-color:var(--brand);background:var(--brand-soft)} .plan.on b,.plan.on small{color:var(--brand-deep)}
+
 </style>
 </head>
 <body>
@@ -328,7 +336,7 @@ const REGIONS = [
   ['Canada (all cities)', 'hi'], ['EU Tier A — Netherlands, France, Switzerland, Belgium, Nordics', 'mid'],
   ['EU Tier B — Germany, Spain, Italy, Portugal, Poland, Eastern Europe', 'low']
 ];
-const CHART_NOTE = { A: '15% below B', B: '15% below standard', C: 'Standard', D: '10% above standard', E: '10% above D' };
+const CHART_NOTE = { A: '15% below B', B: '15% below C', C: 'Standard', D: '10% above C', E: '10% above D' };
 function chartRates(letter) {
   const r100 = (v) => Math.round(v / 100) * 100;
   const sc = (a, f) => a.map((v) => r100(v * f));
@@ -440,12 +448,21 @@ function makeCore(store, clock) {
     if (activeCount(u.id) >= limits(u).cap) fail('You already have ' + limits(u).cap + ' active consultancies. Work or close some first.');
     if (todays(u.id, 'claim') >= limits(u).daily) fail('You have taken today\'s ' + limits(u).daily + ' consultancies.');
     l.owner = u.id; l.state = 'owned'; l.dealtAt = now(); l.stage = 'new';
-    tl(l, u.id, 'sys', 'Taken from the directory.'); log(u.id, 'claim', l.id, 'directory');
+    tl(l, u.id, 'sys', 'Added to ' + u.name + '\'s list.'); log(u.id, 'claim', l.id, 'directory or search');
   }
   function offeredTo(lead, u) {
     if (lead.tier !== 'A') return true;
     const w = workers(); if (!w.length) return true;
     return w[(hashStr(lead.id) + Math.floor(now() / DAY)) % w.length].id === u.id;
+  }
+  /* Same order all day for one person, a new order tomorrow, never alphabetical. About 9 in 10 from India, 1 in 10 from abroad. */
+  function mixKey(seed, id) { let h = 2166136261; const x = seed + '|' + id; for (let i = 0; i < x.length; i++) { h ^= x.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function dailyMix(list, seed, size) {
+    const shuf = (a) => a.map((l) => [mixKey(seed, l.id), l]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+    const home = shuf(list.filter((l) => !l.country || l.country === 'India')), away = shuf(list.filter((l) => l.country && l.country !== 'India'));
+    let nAway = Math.min(away.length, Math.round(size * 0.1)), nHome = Math.min(home.length, size - nAway);
+    if (nHome + nAway < size) nAway = Math.min(away.length, size - nHome);
+    return shuf(home.slice(0, nHome).concat(away.slice(0, nAway)));
   }
   function eligible(lead, u) {
     if (lead.state !== 'pool') return false;
@@ -496,9 +513,7 @@ function makeCore(store, clock) {
       sweep(); u.lastSeen = now();
       if (!todays(u.id, 'login')) log(u.id, 'login');
       const leads = st.leads.filter((l) => l.owner === u.id && l.state === 'owned').map((l) => Object.assign({}, l, { expiry: leadExpiry(l, S()) }));
-      const pool = st.leads.filter((l) => eligible(l, u))
-        .sort((a, b) => (a.tier < b.tier ? -1 : a.tier > b.tier ? 1 : (a.recycled - b.recycled) || (a.createdAt - b.createdAt)))
-        .slice(0, S().poolWindow)
+      const pool = dailyMix(st.leads.filter((l) => eligible(l, u)), u.id + '|' + dayKey(now()), S().poolWindow)
         .map((l) => ({ id: l.id, city: l.city, region: l.region, country: l.country, tier: l.tier, dest: l.dest, recycled: l.recycled, contacts: l.contacts.filter((c) => c.status === 'ok').length }));
       const reps = workers(); const all = reps.map((r) => statsFor(r.id));
       const avg = (f) => all.length ? Math.round(all.reduce((a, s) => a + f(s), 0) / all.length * 10) / 10 : 0;
@@ -588,7 +603,6 @@ function makeCore(store, clock) {
       const l = mine(u, a.id); const s = S(); const p = l.partner;
       const chart = a.chart || s.stdChart, cur = a.cur || 'INR', final = a.kind === 'final';
       if (!chartRates(chart)) fail('Unknown commission chart.');
-      if (chart !== s.stdChart && l.perm.chart !== chart && !isMgr(u)) fail('Chart ' + chart + ' needs approval for this consultancy.');
       if (cur !== 'INR') { if (l.perm.cur !== cur) fail('A ' + cur + ' contract needs approval for this consultancy.'); if (!(s.fx[cur] && s.fx[cur].rate > 0)) fail('No exchange rate is set for ' + cur + '. Ask a manager to add it in Setup.'); }
       const to = String(a.to || p.email || '').trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) fail('Add the partner\'s email address.');
@@ -680,6 +694,14 @@ function makeCore(store, clock) {
       if (lim) return { city: a.city, page, hasNext: page < pages - 1, rows, lock: page >= pages - 1 ? lock : null };
       return { city: a.city, total: all.length, page, pages, size, hasNext: page < pages - 1, rows };
     },
+    search(u, a) {
+      const q = normText(a.q); if (q.replace(/\s/g, '').length < 3) fail('Type at least 3 letters of the name.');
+      sweep(); log(u.id, 'search', null, String(a.q).slice(0, 60));
+      const hits = st.leads.filter((l) => normText(l.name).includes(q)).sort((x, y) => (x.name < y.name ? -1 : 1));
+      return { more: hits.length > 15, rows: hits.slice(0, 15).map((l) => ({ id: l.id, name: l.name, city: l.city, country: l.country,
+        status: l.owner === u.id && l.state === 'owned' ? 'mine' : l.state === 'pool' ? (l.prevOwners.some((p) => p.id === u.id && p.until > now()) ? 'cooling' : 'free') : l.state === 'owned' ? 'taken' : 'closed' })) };
+    },
+    claimFound(u, a) { sweep(); const l = find(a.id); takeOne(u, l); return { id: l.id }; },
     take(u, a) {
       if (!canBrowse(u)) fail('You don\'t have access to the directory.');
       sweep();
@@ -1126,7 +1148,7 @@ function slot(l, timeLabel, late, sub) {
   const c = l.contacts.find((x) => x.primary && x.status === 'ok') || l.contacts.find((x) => x.status === 'ok') || {};
   return el('button', { class: 'slot guard', type: 'button', onclick: () => openLead(l.id) },
     el('div', { class: 'slot-time' + (late ? ' late' : '') }, timeLabel, sub ? el('small', { text: sub }) : null),
-    el('div', null, el('div', { class: 'slot-name' }, el('span', { class: 'tier ' + l.tier, text: l.tier }), l.name, stagePill(l.stage), l.wantsContract ? pill('Wants contract', 'teal') : null),
+    el('div', null, el('div', { class: 'slot-name' }, tierMark(l.tier), l.name, stagePill(l.stage), l.wantsContract ? pill('Wants contract', 'teal') : null),
       el('div', { class: 'slot-meta', text: [l.city, l.dest.join(', '), c.name ? c.name + (c.role ? ' (' + c.role + ')' : '') : null, l.next && l.next.note].filter(Boolean).join(' · ') }), fuseBar(l)),
     el('span', { class: 'btn sm go' }, icon('phone'), 'Open'));
 }
@@ -1167,13 +1189,14 @@ function vPool() {
   return [
     el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Pool' }), el('div', { class: 'sub', text: b.poolOpen + ' consultancies waiting. Names and contacts appear after you claim one.' })),
       el('div', { class: 'row' }, pill(left + ' claims left today', left ? 'blue' : 'crit'), pill(room + ' places in your list', room ? 'blue' : 'crit'))),
+    findCard(),
     b.pool.length ? el('div', { class: 'tiles', style: { gridTemplateColumns: 'repeat(auto-fill,minmax(230px,1fr))' } }, b.pool.map((p) => el('div', { class: 'tile' },
-      el('div', { class: 'row', style: { justifyContent: 'space-between' } }, el('span', { class: 'tier ' + p.tier, text: p.tier }), p.recycled ? pill('Worked before', 'warn') : pill('Fresh', 'good')),
-      el('div', { style: { font: '600 17px var(--font-display)', marginTop: '10px' }, text: p.city + (p.region && p.region !== p.city ? ', ' + p.region : '') }),
+      el('div', { class: 'row', style: { justifyContent: 'space-between' } }, tierMark(p.tier), p.recycled ? pill('Worked before', 'warn') : pill('Fresh', 'good')),
+      el('div', { style: { font: '600 17px var(--font-display)', marginTop: '10px' }, text: (p.city || 'City not recorded') + (p.region && p.region !== p.city ? ', ' + p.region : '') + (p.country && p.country !== 'India' ? ', ' + p.country : '') }),
       el('div', { class: 'small muted', text: 'Sends to ' + (p.dest.join(', ') || 'not recorded') }), el('div', { class: 'small muted', text: p.contacts + ' contact' + (p.contacts === 1 ? '' : 's') + ' on file' }),
       el('div', { style: { marginTop: '12px' } }, btn('Claim', async () => { const r = await act('claim', { id: p.id }, 'Claimed. It is now in your list.'); if (r) openLead(r.id); }, 'primary sm' + (left && room ? '' : ' disabled')))))) :
       el('div', { class: 'card empty' }, el('b', { text: 'Nothing to claim right now' }), 'The pool is empty for you. New uploads and released consultancies appear here.'),
-    el('p', { class: 'small muted', text: 'You see a rotating selection. Tier A consultancies are offered to one person at a time, so everyone gets a fair share.' })
+    el('p', { class: 'small muted', text: 'You see a fresh random mix every day: about 9 in 10 from India and 1 in 10 from abroad. To pick a specific consultancy, search for it by name above.' })
   ];
 }
 
@@ -1220,7 +1243,7 @@ function vLead() {
     el('div', null, el('div', { class: 'when', text: fmtDT(e.t) + ' · ' + nameOf(e.by) + (e.outcome ? ' · ' + (OUTCOMES.find((o) => o.id === e.outcome) || {}).label : '') + (e.contact ? ' · ' + e.contact : '') }), el('div', { class: 'what', text: e.text || '(no notes)' }))))));
   return [
     el('div', null, btn('Back', () => go(S.boot.leads.length ? 'leads' : 'today'), 'ghost sm', 'back')),
-    el('div', { class: 'head guard' }, el('div', null, el('h1', null, l.name), el('div', { class: 'sub', text: [l.city, l.region !== l.city ? l.region : null, l.country, 'Tier ' + l.tier, l.dest.length ? 'sends to ' + l.dest.join(', ') : null, l.website].filter(Boolean).join(' · ') })),
+    el('div', { class: 'head guard' }, el('div', null, el('h1', null, l.name), el('div', { class: 'sub', text: [l.city, l.region !== l.city ? l.region : null, l.country, l.dest.length ? 'sends to ' + l.dest.join(', ') : null, l.website].filter(Boolean).join(' · ') })),
       el('div', { class: 'row' }, stagePill(l.stage), f ? pill(f.text + ' before it returns to the pool', f.cls || 'good') : null, l.snoozeUntil && l.snoozeUntil > T() ? pill('Snoozed to ' + fmtDay(l.snoozeUntil), 'warn') : null, l.next ? pill('Next: ' + fmtDT(l.next.at), l.next.at < T() ? 'crit' : 'blue') : null)),
     el('div', { class: 'cols' }, el('div', { class: 'main' }, contacts, signed ? onboardCard(l) : null, callCard, history), el('div', { class: 'side' }, quoteCard(l, d), contractCard(l)))
   ];
@@ -1231,7 +1254,7 @@ function onboardCard(l) {
 }
 function quoteCard(l, d) {
   const b = S.boot, q = d.q, fx = b.settings.fx;
-  const charts = isMgr() ? ['A', 'B', 'C', 'D', 'E'] : [b.settings.stdChart]; if (l.perm.chart && !charts.includes(l.perm.chart)) charts.push(l.perm.chart);
+  const charts = ['A', 'B', 'C', 'D', 'E'];
   const curs = ['INR']; if (l.perm.cur && fx[l.perm.cur]) curs.push(l.perm.cur);
   if (!charts.includes(q.chart)) q.chart = charts[0]; if (!curs.includes(q.cur)) q.cur = 'INR';
   const foreign = q.cur !== 'INR'; if (foreign) q.gst = 'ex';
@@ -1283,6 +1306,20 @@ function requestModal(l, type) {
 }
 function fileB64(f) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('That file could not be read.')); r.readAsDataURL(f); }); }
 function planLabel(c) { return 'Plan ' + c + ' (' + CHART_NOTE[c] + ')'; }
+function planPicker(cur, onPick) { return el('div', { class: 'plans', role: 'radiogroup', 'aria-label': 'Commission plan' }, ['A', 'B', 'C', 'D', 'E'].map((c) => el('button', { type: 'button', class: 'plan' + (c === cur ? ' on' : ''), role: 'radio', 'aria-checked': String(c === cur), title: CHART_NOTE[c], onclick: () => onPick(c) }, el('b', { text: c }), el('small', { text: c === 'C' ? 'Current' : c < 'C' ? 'Lower' : 'Higher' })))); }
+function tierMark(t) { return t === 'A' ? el('span', { class: 'tier A', title: 'Priority consultancy', text: 'A' }) : null; }
+const FIND_STATUS = { free: ['Available', 'good'], mine: ['In your list', 'blue'], taken: ['Already in contact', 'warn'], closed: ['Closed', ''], cooling: ['You worked this recently', ''] };
+function findCard() {
+  const F = S.find || (S.find = { q: '', res: null });
+  const run = async () => { const q = F.q.trim(); if (q.length < 3) return toast('Type at least 3 letters of the name.', true); F.res = await api('search', { q }); render(); const n = document.getElementById('find_q'); if (n) n.focus(); };
+  return el('section', { class: 'card' }, el('h2', { text: 'Find a consultancy' }),
+    el('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); run(); } }, el('input', { class: 'in', id: 'find_q', type: 'search', placeholder: 'Type a consultancy name', value: F.q, style: { flex: '1', minWidth: '180px' }, oninput: (e) => { F.q = e.target.value; } }), el('button', { class: 'btn primary', type: 'submit', text: 'Search' })),
+    F.res ? (F.res.rows.length ? el('div', { class: 'guard', style: { marginTop: '10px' } }, F.res.rows.map((r) => el('div', { class: 'pick-row', style: { justifyContent: 'space-between', gap: '10px', padding: '8px 0', borderTop: '1px solid var(--line)' } },
+      el('span', { style: { minWidth: 0 } }, el('b', { text: r.name }), el('span', { class: 'small muted', text: '  ' + [r.city, r.country].filter(Boolean).join(', ') })),
+      el('span', { class: 'row', style: { flex: 'none' } }, pill(FIND_STATUS[r.status][0], FIND_STATUS[r.status][1]),
+        r.status === 'free' ? btn('Add to my list', async () => { const x = await act('claimFound', { id: r.id }, 'Added to your list. Nobody else can take it now.'); if (x) { F.res = null; openLead(x.id); } }, 'primary sm', 'plus') : r.status === 'mine' ? btn('Open', () => openLead(r.id), 'sm') : null))),
+      F.res.more ? el('p', { class: 'small muted', text: 'More than 15 match. Type more of the name.' }) : null) : el('div', { class: 'empty', text: 'No consultancy with that name. You can add it from Today.' })) : null);
+}
 function signedModal(l) { modal('Mark ' + l.name + ' as signed', (close) => el('form', { onsubmit: async (e) => { e.preventDefault(); const f = document.getElementById('sg_f').files[0]; if (LIVE) { if (!f) return toast('Choose the signed copy first.', true); if (f.size > 9e6) return toast('Keep the file under 9 MB.', true); let data; try { data = await fileB64(f); } catch (x) { return toast(x.message, true); } if (await act('signedUpload', { id: l.id, name: f.name, mime: f.type, data }, 'Signed copy filed. This partner now stays with you.')) close(); return; } if (await act('markSigned', { id: l.id, file: f ? f.name : '' }, 'Signed. This partner now stays with you.')) close(); } },
   el('p', { class: 'small muted', style: { marginBottom: '12px' }, text: LIVE ? 'Choose the signed copy you received. It is stored in the Drive folder for signed copies.' : 'Choose the signed copy you received. In the team version the file is stored in the shared Drive folder next to the final contract.' }), field('Signed copy (PDF or photo)', input({ id: 'sg_f', type: 'file', accept: '.pdf,image/*' })), el('div', { class: 'row', style: { marginTop: '14px' } }, el('button', { class: 'btn teal', type: 'submit', text: 'Confirm signed' })))); }
 
@@ -1300,7 +1337,7 @@ async function downloadContract(l, rec) {
 }
 function contractModal(l, kind) {
   const b = S.boot, s = b.settings; const o = { msg: 'Hello,\n\nPlease find attached the ' + (kind === 'final' ? 'final' : 'draft') + ' Referral Partnership Agreement between ' + l.name + ' and Sort My Living.\n\n' + (kind === 'final' ? 'Please sign and stamp the last page and send the signed copy back to us.' : 'Please review it and reply with any questions or changes.') + '\n\nRegards,\n' + b.me.name.split(' (')[0] + '\nSort My Living', chart: l.perm.chart || s.stdChart, cur: 'INR', gstTable: false, date: dayKey(T()), to: l.partner.email || (l.contacts.find((c) => c.primary) || l.contacts[0] || {}).email || '' };
-  const charts = isMgr() ? ['A', 'B', 'C', 'D', 'E'] : [s.stdChart]; if (l.perm.chart && !charts.includes(l.perm.chart)) charts.push(l.perm.chart);
+  const charts = ['A', 'B', 'C', 'D', 'E'];
   const curs = ['INR']; if (l.perm.cur && s.fx[l.perm.cur]) curs.push(l.perm.cur);
   modal((kind === 'final' ? 'Final contract' : 'Draft contract') + ' for ' + l.name, (close) => {
     const holder = el('div');
@@ -1308,7 +1345,7 @@ function contractModal(l, kind) {
     paint();
     return [
       el('div', { class: 'form-grid' }, field('Send to', input({ id: 'ct_to', type: 'email', value: o.to, oninput: (e) => { o.to = e.target.value; } })), field('Effective date', input({ id: 'ct_d', type: 'date', value: o.date, oninput: (e) => { o.date = e.target.value; paint(); } })),
-        field('Commission plan', select('ct_c', charts.map((c) => [c, planLabel(c) + (!isMgr() && c !== s.stdChart ? ', approved' : '')]), o.chart, (e) => { o.chart = e.target.value; paint(); })), field('Currency', select('ct_k', curs, o.cur, (e) => { o.cur = e.target.value; paint(); }))),
+        el('div', { class: 'field' }, el('span', { class: 'label', text: 'Commission plan' }), el('div', { id: 'ct_plans' }, planPicker(o.chart, function pick(c) { o.chart = c; paint(); const h = document.getElementById('ct_plans'); h.textContent = ''; h.append(planPicker(o.chart, pick)); }))), field('Currency', select('ct_k', curs, o.cur, (e) => { o.cur = e.target.value; paint(); }))),
       el('label', { class: 'row small' }, el('input', { type: 'checkbox', id: 'ct_g', onchange: (e) => { o.gstTable = e.target.checked; paint(); } }), 'Add a reference table showing the rates including GST at ' + s.gst + '%'),
       o.cur !== 'INR' || curs.length > 1 ? el('p', { class: 'small', style: { color: 'var(--warn)' }, text: 'Foreign-currency wording (currency, exchange basis, bank charges) is new text. Have your lawyer approve it before the first one goes out.' }) : null,
       LIVE ? field('Message to the partner', el('textarea', { class: 'in', id: 'ct_m', rows: 6, value: o.msg, oninput: (e) => { o.msg = e.target.value; } })) : null,
@@ -1371,7 +1408,10 @@ function vDirectory() {
   const D = S.dir;
   if (!D.top) { if (!D.loading) { D.loading = true; api('directory', {}, true).then((t) => { D.loading = false; D.top = t || { cities: [] }; if (S.view === 'directory') render(); }); } return el('div', { class: 'card empty', text: 'Loading the directory…' }); }
   const top = D.top, full = top.total != null;
-  const cq = D.cq.toLowerCase(), cities = top.cities.filter((c) => !cq || c.city.toLowerCase().includes(cq));
+  const countries = Array.from(new Set(top.cities.map((c) => c.country || 'India'))).sort((x, y) => (x === 'India' ? -1 : y === 'India' ? 1 : x < y ? -1 : 1));
+  if (!D.country || !countries.includes(D.country)) D.country = countries[0] || 'India';
+  const cq = D.cq.toLowerCase(), cities = top.cities.filter((c) => (c.country || 'India') === D.country && (!cq || c.city.toLowerCase().includes(cq)));
+  const countryTabs = el('div', { class: 'plans', role: 'tablist', 'aria-label': 'Country', style: { marginBottom: '12px' } }, countries.map((c) => el('button', { type: 'button', class: 'plan wide' + (c === D.country ? ' on' : ''), role: 'tab', 'aria-selected': String(c === D.country), onclick: () => { D.country = c; D.city = null; D.list = null; D.listKey = null; D.listWant = null; D.id = null; D.lead = null; D.sel = {}; D.cq = ''; render(); } }, el('b', { text: c }))));
   const want = D.city ? D.city + '|' + D.page + '|' + D.q : '';
   if (D.city && D.listKey !== want && D.listWant !== want) { D.listWant = want; api('directory', { city: D.city, page: D.page, q: D.q }, true).then((r) => { if (D.listWant !== want) return; D.list = r; D.listKey = want; if (S.view === 'directory') { render(); const n = document.getElementById('dirq'); if (n && D.q) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } }); }
   const list = D.city && D.listKey === want ? D.list : (D.city && D.list && D.list.city === D.city ? D.list : null);
@@ -1384,13 +1424,13 @@ function vDirectory() {
     free.length ? el('div', { class: 'bulk' }, el('label', { class: 'row small', style: { gap: '8px', cursor: 'pointer' } }, el('input', { type: 'checkbox', id: 'dir_all', class: 'tick', checked: free.every((r) => D.sel[r.id]), onchange: (e) => { free.forEach((r) => { if (e.target.checked) D.sel[r.id] = 1; else delete D.sel[r.id]; }); render(); } }), 'Select all unassigned on this page'),
       btn(picked.length ? 'Add ' + picked.length + ' to my list' : 'Add to my list', async () => { const r = await api('takeMany', { ids: picked }); if (!r) return; D.sel = {}; D.id = null; D.lead = null; D.listKey = null; D.listWant = null; toast(r.added.length + ' added to your list.' + (r.skipped.length ? ' ' + r.skipped.length + ' skipped: ' + r.skipped[0].why : ''), !r.added.length); refresh(); }, 'primary sm' + (picked.length ? '' : ' disabled'), 'plus')) : null,
     list.rows.length ? el('div', { class: 'guard', style: { marginTop: '8px' } }, list.rows.map((r) => el('div', { class: 'pick-row' }, r.state === 'pool' ? el('input', { type: 'checkbox', class: 'tick', id: 'tk_' + r.id, 'aria-label': 'Select ' + r.name, checked: !!D.sel[r.id], onchange: (e) => { if (e.target.checked) D.sel[r.id] = 1; else delete D.sel[r.id]; render(); } }) : el('span', { class: 'tick-gap' }),
-      el('button', { class: 'pick', type: 'button', 'aria-pressed': String(D.id === r.id), onclick: async () => { D.id = r.id; D.lead = await api('dirLead', { id: r.id }); render(); } }, el('span', { style: { display: 'flex', gap: '8px', alignItems: 'center', minWidth: 0 } }, el('span', { class: 'tier ' + r.tier, text: r.tier }), el('b', { text: r.name, style: { overflow: 'hidden', textOverflow: 'ellipsis' } })), status(r))))) : el('div', { class: 'empty', text: 'No consultancy matches.' }),
+      el('button', { class: 'pick', type: 'button', 'aria-pressed': String(D.id === r.id), onclick: async () => { D.id = r.id; D.lead = await api('dirLead', { id: r.id }); render(); } }, el('span', { style: { display: 'flex', gap: '8px', alignItems: 'center', minWidth: 0 } }, tierMark(r.tier), el('b', { text: r.name, style: { overflow: 'hidden', textOverflow: 'ellipsis' } })), status(r))))) : el('div', { class: 'empty', text: 'No consultancy matches.' }),
     list.lock ? el('div', { class: 'banner info', style: { marginTop: '12px' } }, el('b', { text: 'More names are locked.' }), el('span', { text: ' Call ' + list.lock.need + ' more consultanc' + (list.lock.need === 1 ? 'y' : 'ies') + ' from this city and log the call to open the next 20.' })) : null,
     el('div', { class: 'row', style: { justifyContent: 'space-between', marginTop: '12px' } }, btn('Previous', () => { D.page--; D.id = null; D.lead = null; D.sel = {}; render(); }, 'sm' + (list.page > 0 ? '' : ' disabled')), el('span', { class: 'small muted num', text: full ? (list.total ? list.page * list.size + 1 : 0) + '–' + Math.min(list.total, (list.page + 1) * list.size) + ' of ' + list.total : 'Page ' + (list.page + 1) }), btn('Next', () => { D.page++; D.id = null; D.lead = null; D.sel = {}; render(); }, 'sm' + (list.hasNext ? '' : ' disabled')))
   ];
   const l = D.lead, nm = (id) => (l && l.names && l.names[id]) || 'A colleague';
   const detail = !l ? el('div', { class: 'empty' }, el('b', { text: 'Pick a consultancy' }), 'Contacts, owner and history open here. Each one you open is logged.') : [
-    el('div', { class: 'guard' }, el('h2', { text: l.name }), el('div', { class: 'small muted', style: { margin: '4px 0 10px' }, text: [l.city, l.country, 'Tier ' + l.tier, l.dest.length ? 'sends to ' + l.dest.join(', ') : null, l.website].filter(Boolean).join(' · ') }),
+    el('div', { class: 'guard' }, el('h2', { text: l.name }), el('div', { class: 'small muted', style: { margin: '4px 0 10px' }, text: [l.city, l.country, l.dest.length ? 'sends to ' + l.dest.join(', ') : null, l.website].filter(Boolean).join(' · ') }),
       el('div', { class: 'row', style: { marginBottom: '10px' } }, l.state === 'owned' ? stagePill(l.stage) : pill({ pool: 'Unassigned', closed: 'Closed', dead: 'Exhausted' }[l.state], 'blue'), el('span', { class: 'small', text: l.owner ? 'With ' + nm(l.owner) : 'Nobody is working this yet' }), l.contractNo ? pill(l.contractNo, 'teal') : null),
       l.contacts.map((c) => el('div', { class: 'kv' }, el('span', null, el('b', { text: c.name }), el('span', { class: 'muted', text: (c.role ? ' · ' + c.role : '') + (c.status !== 'ok' ? ' · ' + c.status : '') }), c.email ? el('div', { class: 'small muted', text: c.email }) : null), el('span', { class: 'phone', text: c.phone || '' }))),
       l.state === 'closed' ? el('p', { class: 'small', style: { marginTop: '8px' }, text: 'Closed: ' + (l.closedReason || '') }) : null),
@@ -1400,8 +1440,10 @@ function vDirectory() {
   ];
   return [
     el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Directory' }), el('div', { class: 'sub', text: (S.boot.me.role === 'founder' ? 'You can add ' + Math.max(0, S.boot.limits.daily - S.boot.stats.claimsToday) + ' more today. ' : '') + (full ? top.total + ' consultancies in ' + top.cities.length + ' cities. Choose a city, then a name.' : 'Choose a city, then a name.') }))),
+    findCard(),
+    countryTabs,
     el('div', { class: 'dir' },
-      el('section', { class: 'card' }, el('h2', { text: 'Cities' }), input({ id: 'cityq', type: 'search', placeholder: 'Find a city', value: D.cq, oninput: (e) => { D.cq = e.target.value; render(); keep('cityq'); } }), el('div', { class: 'picks', style: { marginTop: '8px' } }, cities.length ? cities.map(cityBtn) : el('div', { class: 'empty', text: 'No city matches.' }))),
+      el('section', { class: 'card' }, el('h2', { text: 'Cities in ' + D.country }), input({ id: 'cityq', type: 'search', placeholder: 'Find a city', value: D.cq, oninput: (e) => { D.cq = e.target.value; render(); keep('cityq'); } }), el('div', { class: 'picks', style: { marginTop: '8px' } }, cities.length ? cities.map(cityBtn) : el('div', { class: 'empty', text: 'No city matches.' }))),
       el('section', { class: 'card' }, el('h2', { text: D.city || 'Consultancies' }), names),
       el('section', { class: 'card' }, detail))
   ];
@@ -1416,14 +1458,14 @@ function vRecords() {
     el('div', { class: 'row' }, el('div', { class: 'chips' }, chip('all', 'All', a.leads.length), chip('pool', 'In pool', a.counts.pool), chip('owned', 'Being worked', a.counts.owned), chip('signed', 'Signed', a.counts.signed), chip('closed', 'Closed', a.counts.closed), chip('dead', 'Exhausted', a.counts.dead)), el('div', { class: 'grow' }),
       input({ id: 'recq', type: 'search', placeholder: 'Search name, city, owner, phone', value: S.recQ, style: { maxWidth: '300px' }, oninput: (e) => { S.recQ = e.target.value; const p = e.target.selectionStart; render(); const n = document.getElementById('recq'); n.focus(); n.setSelectionRange(p, p); } })),
     el('section', { class: 'card' }, el('div', { class: 'table-wrap' }, el('table', { class: 't guard' }, el('thead', null, el('tr', null, ['', 'Consultancy', 'City', 'Status', 'Owner', 'Last activity', 'Returns to pool', 'Times recycled'].map((h) => el('th', { text: h })))),
-      el('tbody', null, rows.map((l) => el('tr', { class: 'click', tabindex: 0, onclick: () => recordModal(l.id), onkeydown: (e) => { if (e.key === 'Enter') recordModal(l.id); } }, el('td', null, el('span', { class: 'tier ' + l.tier, text: l.tier })), el('td', null, el('b', { text: l.name }), l.sample ? el('span', { class: 'tiny muted', text: '  sample' }) : null), el('td', { text: l.city }),
+      el('tbody', null, rows.map((l) => el('tr', { class: 'click', tabindex: 0, onclick: () => recordModal(l.id), onkeydown: (e) => { if (e.key === 'Enter') recordModal(l.id); } }, el('td', null, tierMark(l.tier)), el('td', null, el('b', { text: l.name }), l.sample ? el('span', { class: 'tiny muted', text: '  sample' }) : null), el('td', { text: l.city }),
         el('td', null, l.state === 'owned' ? stagePill(l.stage) : pill({ pool: 'In pool', closed: 'Closed', dead: 'Exhausted' }[l.state], l.state === 'pool' ? 'blue' : '')), el('td', { text: l.owner ? nameOf(l.owner) : '–' }), el('td', { text: l.last ? ago(l.last) : '–' }), el('td', { text: l.expiry ? fmtDay(l.expiry) : '–' }), el('td', { class: 'n', text: l.recycled })))))), total > rows.length ? el('p', { class: 'small muted', style: { marginTop: '10px' }, text: 'Showing 150 of ' + total + '. Search to narrow down.' }) : null)
   ];
 }
 async function recordModal(id) {
   const l = await api('leadFull', { id }); if (!l) return; const a = S.admin;
   modal(l.name, (close) => [
-    el('div', { class: 'row' }, el('span', { class: 'tier ' + l.tier, text: l.tier }), l.state === 'owned' ? stagePill(l.stage) : pill(l.state), el('span', { class: 'small muted', text: [l.city, l.country, l.owner ? 'owner: ' + nameOf(l.owner) : 'no owner', l.contractNo].filter(Boolean).join(' · ') })),
+    el('div', { class: 'row' }, tierMark(l.tier), l.state === 'owned' ? stagePill(l.stage) : pill(l.state), el('span', { class: 'small muted', text: [l.city, l.country, l.owner ? 'owner: ' + nameOf(l.owner) : 'no owner', l.contractNo].filter(Boolean).join(' · ') })),
     el('div', { class: 'guard' }, l.contacts.map((c) => el('div', { class: 'kv' }, el('span', { text: c.name + (c.role ? ' (' + c.role + ')' : '') + (c.status !== 'ok' ? ' · ' + c.status : '') }), el('span', { class: 'phone', text: c.phone || c.email })))),
     l.state === 'closed' ? el('p', { class: 'small', text: 'Closed: ' + (l.closedReason || '') }) : null,
     el('div', { class: 'timeline guard', style: { maxHeight: '240px', overflow: 'auto' } }, l.timeline.slice().reverse().map((e) => el('div', { class: 'tl' }, el('span', { class: 'dot ' + (e.type === 'call' ? '' : 'sys') }), el('div', null, el('div', { class: 'when', text: fmtDT(e.t) + ' · ' + nameOf(e.by) }), el('div', { class: 'what', text: e.text || '(no notes)' }))))),
@@ -1468,7 +1510,7 @@ function vApprovals() {
     done.length ? el('section', { class: 'card' }, el('h2', { text: 'Recently decided' }), done.map((r) => el('div', { class: 'kv' }, el('span', { text: reqLabel(r) + ' · ' + r.leadName + ' · ' + nameOf(r.by) }), el('span', null, pill(r.status, r.status === 'approved' ? 'good' : 'crit'), el('span', { class: 'tiny muted', text: '  by ' + nameOf(r.decidedBy) }))))) : null
   ];
 }
-const ACT_LABEL = { login: 'Signed in', open: 'Opened a record', claim: 'Claimed', directory: 'Browsed a city', signin: 'Signed in on a device', signout: 'Signed out', device_added: 'Registered a device', device_blocked: 'Sign-in refused: unregistered device', terms: 'Accepted the terms', call: 'Logged a call', contact_add: 'Added a contact', contact_edit: 'Changed a contact', followup: 'Set a follow-up', snooze: 'Snoozed', details: 'Edited details', lead_add: 'Added a consultancy', request: 'Asked for approval', contract_draft: 'Prepared a draft contract', contract_final: 'Issued a final contract', contract_out: 'Contract delivered', signed: 'Marked signed', released: 'Lost to the pool', decide: 'Decided a request', reassign: 'Reassigned', user_change: 'Changed a person', import: 'Uploaded a database', settings: 'Changed setup', export: 'Exported a backup', copy_blocked: 'Copy attempt blocked', quote: 'Copied a quote', print_blocked: 'Print attempt' };
+const ACT_LABEL = { search: 'Searched by name', login: 'Signed in', open: 'Opened a record', claim: 'Claimed', directory: 'Browsed a city', signin: 'Signed in on a device', signout: 'Signed out', device_added: 'Registered a device', device_blocked: 'Sign-in refused: unregistered device', terms: 'Accepted the terms', call: 'Logged a call', contact_add: 'Added a contact', contact_edit: 'Changed a contact', followup: 'Set a follow-up', snooze: 'Snoozed', details: 'Edited details', lead_add: 'Added a consultancy', request: 'Asked for approval', contract_draft: 'Prepared a draft contract', contract_final: 'Issued a final contract', contract_out: 'Contract delivered', signed: 'Marked signed', released: 'Lost to the pool', decide: 'Decided a request', reassign: 'Reassigned', user_change: 'Changed a person', import: 'Uploaded a database', settings: 'Changed setup', export: 'Exported a backup', copy_blocked: 'Copy attempt blocked', quote: 'Copied a quote', print_blocked: 'Print attempt' };
 function vActivity() {
   const a = S.admin; const leadName = (id) => (a.leads.find((l) => l.id === id) || {}).name || '';
   const rows = a.log.filter((e) => (S.logWho === 'all' || e.by === S.logWho) && (S.logAct === 'all' || e.a === S.logAct));
