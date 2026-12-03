@@ -260,6 +260,17 @@ body.busy .btn{pointer-events:none;opacity:.7}
 .plan:hover{border-color:var(--brand)} .plan:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .plan.on{border-color:var(--brand);background:var(--brand-soft)} .plan.on b,.plan.on small{color:var(--brand-deep)}
 
+/* commission chart: same layout as the contract generator */
+table.genrates{width:100%;min-width:680px;border-collapse:collapse;margin:6px 0 10px;font-family:Poppins,Arial,sans-serif;color:#1F2933;background:#fff}
+table.genrates th,table.genrates td{font-size:11px;text-align:center;padding:5px 3px;line-height:1.25;white-space:nowrap}
+table.genrates thead th{color:#fff;font-weight:500;border:0}
+table.genrates thead th small{display:block;font-size:9.5px;font-weight:400;opacity:.92}
+table.genrates th.reg{text-align:left;padding-left:8px}
+table.genrates td.r{text-align:left;padding-left:8px;white-space:normal;min-width:150px;background:#fff}
+table.genrates tbody tr{border-bottom:1px solid #D5D8DC}
+.paper table.genrates th,.paper table.genrates td{font-size:9.5px;padding:4px 2px}
+.paper table.genrates thead th small{font-size:8px}
+
 </style>
 </head>
 <body>
@@ -824,6 +835,16 @@ const SML_ADDR = 'Office No. 13, SNY Heights, Opposite Sant Eknath Rangmandir, U
 const SML_CONTACT = ['Office No. 13, SNY Heights, Opp. Sant Eknath Rangmandir,', 'Usmanpura, Chhatrapati Sambhajinagar – 431001, MH, India', 'partnerships@sortmyliving.com  ·  +91 80555 33318', 'www.sortmyliving.com'];
 const BANDS = [['3–6 months', '14–26 weeks'], ['7–10 months', '27–43 weeks'], ['11+ months', '44 weeks and above']];
 const RENTS = ['Below £200', '£200–£299', '£300–£399', '£400+'];
+/* The commission chart, drawn exactly as the contract generator draws it: one table, dark region column, three coloured tenancy bands, four rent columns under each. Used on screen everywhere a chart appears. */
+const BAND_COL = ['#28A1B8', '#0066CC', '#3E8FD6'], BAND_TINT = ['#EEF8FA', '#EBF3FC', '#EEF5FC'], RENT_HEAD = [['Below', '£200'], ['£200–', '£299'], ['£300–', '£399'], ['£400', '+']];
+function chartTable(rows, cell) {
+  const two = (a, b) => [a, el('br'), b];
+  const head1 = el('tr', null, el('th', { rowSpan: 2, class: 'reg', style: { background: '#2C3E50' } }, 'REGION / CITY', el('small', { text: 'Weekly rent (GBP)' })),
+    BANDS.map((b, i) => el('th', { colSpan: 4, style: { background: BAND_COL[i] } }, b[0].toUpperCase(), el('small', { text: b[1] }))));
+  const head2 = el('tr', null, [0, 1, 2].map((i) => RENT_HEAD.map((r) => el('th', { style: { background: BAND_COL[i] } }, two(r[0], r[1])))));
+  return el('div', { class: 'table-wrap' }, el('table', { class: 'genrates' }, el('thead', null, head1, head2),
+    el('tbody', null, rows.map((r) => el('tr', null, el('td', { class: 'r', text: r.name }), r.values.map((v, i) => el('td', { style: { background: BAND_TINT[Math.floor(i / 4)] }, text: cell(v) })))))));
+}
 function fmtMoney(v, cur) { return Number(v).toLocaleString(cur === 'INR' ? 'en-IN' : 'en-GB'); }
 function longDate(key) { if (!key) return ''; const d = new Date(key + 'T00:00:00'); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); }
 
@@ -861,9 +882,7 @@ function contractModel(lead, rec, sml) {
 function contractPreview(m) {
   const segs = (s) => s.map(([t, b]) => b ? el('b', { text: t }) : document.createTextNode(t));
   const rates = (t, caption) => {
-    const head1 = el('tr', null, el('th', { rowSpan: 2, text: 'Region / city · weekly rent (GBP)' }), BANDS.map((b) => el('th', { colSpan: 4, text: b[0] + ' · ' + b[1] })));
-    const head2 = el('tr', null, [0, 1, 2].map(() => RENTS.map((r) => el('th', { text: r }))));
-    return [caption ? el('div', { class: 'grp', text: caption }) : null, el('table', null, el('thead', null, head1, head2), el('tbody', null, t.rows.map((r) => el('tr', null, el('td', { text: r.name }), r.values.map((v) => el('td', { text: fmtMoney(v, t.cur) }))))))];
+    return [caption ? el('div', { class: 'grp', text: caption }) : null, chartTable(t.rows, (v) => fmtMoney(v, t.cur))];
   };
   const card = (tag, name, rows) => el('div', { class: 'pc' }, el('div', { class: 'tiny', text: tag, style: { fontWeight: 700, color: '#0066CC' } }), el('div', { text: name, style: { font: '700 14px Poppins,Arial,sans-serif', margin: '2px 0 6px' } }), rows.map(([k, v]) => el('div', { style: { marginBottom: '4px' } }, el('span', { text: k + ': ', style: { color: '#646870' } }), v)));
   return el('div', { class: 'paper guard' },
@@ -892,7 +911,7 @@ function contractPdf(m) {
   const rates = (t) => {
     const h1 = [{ text: 'REGION / CITY\nWeekly rent (GBP)', rowSpan: 2, fillColor: '#2C3E50', color: '#fff', bold: true, alignment: 'left' }];
     BANDS.forEach((b, i) => { h1.push({ text: b[0].toUpperCase() + '\n' + b[1], colSpan: 4, fillColor: bandFill[i], color: '#fff', bold: true }, {}, {}, {}); });
-    const h2 = [{}]; [0, 1, 2].forEach((i) => RENTS.forEach((r) => h2.push({ text: r, fillColor: bandFill[i], color: '#fff' })));
+    const h2 = [{}]; [0, 1, 2].forEach((i) => RENT_HEAD.forEach((r) => h2.push({ text: r[0] + '\n' + r[1], fillColor: bandFill[i], color: '#fff' })));
     const body = t.rows.map((r) => [{ text: r.name, alignment: 'left' }].concat(r.values.map((v, i) => ({ text: fmtMoney(v, t.cur), fillColor: tint[Math.floor(i / 4)] }))));
     return { margin: [0, 4, 0, 8], fontSize: 6.2, alignment: 'center', unbreakable: true, table: { headerRows: 2, dontBreakRows: true, widths: [108].concat(Array(12).fill('*')), body: [h1, h2].concat(body) }, layout: { hLineWidth: () => 0.4, vLineWidth: () => 0, hLineColor: () => '#D5D8DC', paddingLeft: () => 2, paddingRight: () => 2, paddingTop: () => 3, paddingBottom: () => 3 } };
   };
@@ -1260,18 +1279,17 @@ function quoteCard(l, d) {
   const foreign = q.cur !== 'INR'; if (foreign) q.gst = 'ex';
   const rows = rateTable(q.chart, { rate: foreign ? fx[q.cur].rate : 0 }), g = b.settings.gst;
   const cell = (v) => q.gst === 'in' ? fmtMoney(withGst(v, g), q.cur) : q.gst === 'both' ? fmtMoney(v, q.cur) + ' / ' + fmtMoney(withGst(v, g), q.cur) : fmtMoney(v, q.cur);
-  const table = el('div', { class: 'table-wrap guard' }, el('table', { class: 't rates', style: { minWidth: '360px' } }, el('thead', null, el('tr', null, el('th', { text: BANDS[q.band][0] + ' (' + BANDS[q.band][1] + ')' }), RENTS.map((r) => el('th', { class: 'n', text: r })))), el('tbody', null, rows.map((r) => el('tr', null, el('td', { text: r.name }), r.values.slice(q.band * 4, q.band * 4 + 4).map((v) => el('td', { class: 'n', text: cell(v) })))))));
+  const table = el('div', { class: 'guard' }, chartTable(rows, cell));
   const re = () => render();
-  const text = () => 'Sort My Living referral commission (' + q.cur + (q.gst === 'in' ? ', including GST at ' + g + '%' : q.gst === 'both' ? ', excluding / including GST at ' + g + '%' : foreign ? '' : ', excluding GST') + ') for tenancies of ' + BANDS[q.band][0] + ':\n' + rows.map((r) => r.name + ': ' + r.values.slice(q.band * 4, q.band * 4 + 4).map((v, i) => RENTS[i] + ' ' + cell(v)).join(', ')).join('\n') + '\nPer booking, by weekly rent in GBP. Full terms are in the agreement.';
-  return el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: 'Quote commission' }), pill(q.chart === b.settings.stdChart ? 'Standard chart' : 'Chart ' + q.chart + ' (approved)', q.chart === b.settings.stdChart ? '' : 'teal')),
+  const text = () => 'Sort My Living referral commission, Plan ' + q.chart + ' (' + q.cur + (q.gst === 'in' ? ', including GST at ' + g + '%' : q.gst === 'both' ? ', excluding / including GST at ' + g + '%' : foreign ? '' : ', excluding GST') + '), per booking by weekly rent in GBP:\n' + BANDS.map((bd, bi) => '\n' + bd[0].toUpperCase() + ' (' + bd[1] + ')\n' + rows.map((r) => r.name + ': ' + r.values.slice(bi * 4, bi * 4 + 4).map((v, k) => RENTS[k] + ' ' + cell(v)).join(', ')).join('\n')).join('\n') + '\nFull terms are in the agreement.';
+  return el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: 'Quote commission' }), pill(planLabel(q.chart), q.chart === 'C' ? '' : 'teal')),
     el('div', { class: 'form-grid', style: { gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', marginBottom: '12px' } },
-      field('Tenancy', select('qband', BANDS.map((x, i) => [i, x[0]]), q.band, (e) => { q.band = +e.target.value; re(); })),
       field('GST', select('qgst', foreign ? [['ex', 'Not applicable']] : [['ex', 'Excluding'], ['in', 'Including'], ['both', 'Show both']], q.gst, (e) => { q.gst = e.target.value; re(); })),
       field('Currency', select('qcur', curs, q.cur, (e) => { q.cur = e.target.value; re(); })),
-      charts.length > 1 ? field('Chart', select('qchart', charts.map((c) => [c, planLabel(c)]), q.chart, (e) => { q.chart = e.target.value; re(); })) : null),
+      el('div', { class: 'field' }, el('span', { class: 'label', text: 'Plan' }), planPicker(q.chart, (c) => { q.chart = c; re(); }))),
     table, foreign ? el('p', { class: 'tiny muted', style: { marginTop: '6px' }, text: 'Converted at ' + q.cur + ' 1 = INR ' + fx[q.cur].rate + (fx[q.cur].date ? ' (' + fx[q.cur].date + ')' : '') + ', rounded up to the next 5.' }) : null,
     el('div', { class: 'row', style: { marginTop: '12px' } }, btn('Copy quote as message', async () => { try { await navigator.clipboard.writeText(text()); api('event', { a: 'quote', lead: l.id }, true); toast('Quote copied.'); } catch (e) { modal('Quote text', () => el('textarea', { class: 'in', rows: 9, value: text(), readonly: true })); } }, 'sm', 'copy'),
-      btn('Ask for another chart', () => requestModal(l, 'chart'), 'sm'), btn('Ask for foreign currency', () => requestModal(l, 'currency'), 'sm')));
+      btn('Ask for foreign currency', () => requestModal(l, 'currency'), 'sm')));
 }
 function contractCard(l) {
   const p = l.partner, signed = l.stage === 'signed', hasFinal = l.contracts.some((c) => c.kind === 'final');
