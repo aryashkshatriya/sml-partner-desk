@@ -653,7 +653,23 @@ function makeCore(store, clock) {
       else if (!l.contracts.some((c) => c.kind === 'final')) fail('Issue the final contract before marking it signed.');
       l.stage = 'signed'; l.signedAt = now(); l.signedFile = String(a.file || '').slice(0, 200); l.signedLink = String(a.link || '').slice(0, 300); l.next = null; l.lastActivityAt = now();
       l.onboard = { counsellors: false, whatsapp: false, sheet: false };
-      tl(l, u.id, 'doc', (l.signedExternal ? 'Contract signed before this system: signed copy filed' : 'Signed contract received') + (l.signedFile ? ' (' + l.signedFile + ')' : '') + '. Partner onboarded.'); log(u.id, 'signed', l.id, l.contractNo); return {};
+      tl(l, u.id, 'doc', (l.signedExternal ? 'Contract signed before this system: signed copy filed' : 'Signed contract received') + (l.signedFile ? ' (' + l.signedFile + ')' : '') + '. Partner onboarded.'); log(u.id, 'signed', l.id, l.contractNo);
+      /* a signed consultancy gets its partner portal straight away; nothing is emailed to them from here */
+      let portal = 'none';
+      if (typeof PORTAL !== 'undefined') {
+        PORTAL.ensure(st);
+        const pc = l.contacts.find((c) => c.primary && c.email) || l.contacts.find((c) => c.email) || {};
+        const mail = String(l.partner.email || pc.email || '').toLowerCase().trim(), okMail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail);
+        let pp = st.partners.find((x) => x.leadId === l.id) || (okMail ? st.partners.find((x) => x.login === mail) : null);
+        if (!pp && okMail) {
+          const fin = l.contracts.filter((c) => c.kind === 'final').pop(), plan = (fin && fin.chart) || l.perm.chart || S().stdChart || 'C';
+          st.seq.partner++; pp = { id: 'P' + ('00' + st.seq.partner).slice(-3), sess: [], createdAt: now(), createdBy: u.id, name: l.name, login: mail, plan: ['A', 'B', 'C', 'D', 'E'].includes(plan) ? plan : 'C', city: l.city || '', contractNo: l.contractNo || '', signedOn: dayKey(now()), poc: (l.contacts.find((c) => c.primary) || {}).name || '', smlPoc: u.name, counsellors: [], active: true };
+          st.partners.push(pp); portal = 'created'; tl(l, 'system', 'sys', 'Partner portal created (login ' + mail + ', Plan ' + pp.plan + '). No email was sent to them.'); log(u.id, 'p_partner', l.id, 'Portal created on signing for ' + l.name);
+        } else if (pp) portal = 'linked';
+        if (pp) { pp.leadId = l.id; if (!pp.contract && (l.signedLink || l.signedFile)) pp.contract = { name: l.signedFile || 'Signed contract', link: l.signedLink || '', fileId: '', at: now(), by: u.name }; }
+        else { portal = 'no_email'; tl(l, 'system', 'sys', 'No partner portal was created because this record has no email address. Add one, then add them under Partner enquiries.'); }
+      }
+      return { portal };
     },
     setOnboard(u, a) { const l = mine(u, a.id); if (l.stage !== 'signed') fail('Not signed yet.'); l.onboard = Object.assign(l.onboard || {}, a.patch || {}); return {}; },
     acceptTerms(u, a) {
@@ -1579,7 +1595,8 @@ function findCard() {
         r.status === 'free' ? btn('Add to my list', async () => { const x = await act('claimFound', { id: r.id }, 'Added to your list. Nobody else can take it now.'); if (x) { F.res = null; openLead(x.id); } }, 'primary sm', 'plus') : r.status === 'mine' ? btn('Open', () => openLead(r.id), 'sm') : null))),
       F.res.more ? el('p', { class: 'small muted', text: 'More than 15 match. Type more of the name.' }) : null) : el('div', { class: 'empty', text: 'No consultancy with that name. You can add it from Today.' })) : null);
 }
-function signedModal(l, external) { modal('Mark ' + l.name + ' as signed', (close) => el('form', { onsubmit: async (e) => { e.preventDefault(); const f = document.getElementById('sg_f').files[0]; if (LIVE) { if (!f) return toast('Choose the signed copy first.', true); if (f.size > 9e6) return toast('Keep the file under 9 MB.', true); let data; try { data = await fileB64(f); } catch (x) { return toast(x.message, true); } if (await act('signedUpload', { id: l.id, name: f.name, mime: f.type, data, external: !!external }, 'Signed copy filed. This partner now stays with you.')) close(); return; } if (await act('markSigned', { id: l.id, file: f ? f.name : (external ? 'signed-copy.pdf' : ''), external: !!external }, 'Signed. This partner now stays with you.')) close(); } },
+function portalNote(r) { if (r.portal === 'created') toast('Their partner portal was created too. No email was sent to them; see Partner enquiries.'); else if (r.portal === 'no_email') toast('No partner portal was created: this record has no email address. Add them under Partner enquiries.', true); }
+function signedModal(l, external) { modal('Mark ' + l.name + ' as signed', (close) => el('form', { onsubmit: async (e) => { e.preventDefault(); const f = document.getElementById('sg_f').files[0]; if (LIVE) { if (!f) return toast('Choose the signed copy first.', true); if (f.size > 9e6) return toast('Keep the file under 9 MB.', true); let data; try { data = await fileB64(f); } catch (x) { return toast(x.message, true); } const r1 = await act('signedUpload', { id: l.id, name: f.name, mime: f.type, data, external: !!external }, 'Signed copy filed. This partner now stays with you.'); if (r1) { close(); portalNote(r1); } return; } const r2 = await act('markSigned', { id: l.id, file: f ? f.name : (external ? 'signed-copy.pdf' : ''), external: !!external }, 'Signed. This partner now stays with you.'); if (r2) { close(); portalNote(r2); } } },
   el('p', { class: 'small muted', style: { marginBottom: '12px' }, text: external ? 'For a contract that was signed before this system. Upload the signed copy: no new contract is created and nothing is sent to the partner.' : LIVE ? 'Choose the signed copy you received. It is stored in the Drive folder for signed copies.' : 'Choose the signed copy you received. In the team version the file is stored in the shared Drive folder next to the final contract.' }), field('Signed copy (PDF or photo)', input({ id: 'sg_f', type: 'file', accept: '.pdf,image/*' })), el('div', { class: 'row', style: { marginTop: '14px' } }, el('button', { class: 'btn teal', type: 'submit', text: 'Confirm signed' })))); }
 
 let pdfLib = null;
