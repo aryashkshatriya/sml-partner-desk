@@ -657,7 +657,7 @@ function makeCore(store, clock) {
     },
     directory(u, a) {
       if (!canBrowse(u)) fail('You don\'t have access to the directory.');
-      const size = 25, lim = u.role === 'founder';
+      const size = 20, lim = u.role === 'founder', UNLOCK = 5;
       if (!a.city) {
         const m = {};
         st.leads.forEach((l) => { const c = l.city || 'City not recorded'; const o = m[c] || (m[c] = { city: c, country: l.country, n: 0, pool: 0, worked: 0, signed: 0 }); o.n++; if (l.state === 'pool') o.pool++; else if (l.state === 'owned' && l.stage === 'signed') o.signed++; else if (l.state === 'owned') o.worked++; });
@@ -665,11 +665,19 @@ function makeCore(store, clock) {
         return { cities: Object.values(m).sort((x, y) => y.n - x.n || (x.city < y.city ? -1 : 1)), total: st.leads.length };
       }
       const q = normText(a.q);
-      const all = st.leads.filter((l) => (l.city || 'City not recorded') === a.city && (!q || normText(l.name).includes(q))).sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
+      let inCity = st.leads.filter((l) => (l.city || 'City not recorded') === a.city).sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
+      let lock = null;
+      if (lim) { /* co-founders: 20 names at a time; the next 20 in a city open only after 5 more consultancies from that city have been called by this person */
+        const called = inCity.filter((l) => (l.timeline || []).some((e) => e.type === 'call' && e.by === u.id)).length;
+        const open = size * (1 + Math.floor(called / UNLOCK));
+        if (inCity.length > open) lock = { need: UNLOCK - (called % UNLOCK), called };
+        inCity = inCity.slice(0, open);
+      }
+      const all = inCity.filter((l) => !q || normText(l.name).includes(q));
       const pages = Math.max(1, Math.ceil(all.length / size)), page = Math.min(Math.max(0, a.page | 0), pages - 1);
       log(u.id, 'directory', null, a.city + ' p' + (page + 1));
       const rows = all.slice(page * size, page * size + size).map((l) => ({ id: l.id, name: l.name, tier: l.tier, state: l.state, stage: l.stage }));
-      if (lim) return { city: a.city, page, hasNext: page < pages - 1, rows };
+      if (lim) return { city: a.city, page, hasNext: page < pages - 1, rows, lock: page >= pages - 1 ? lock : null };
       return { city: a.city, total: all.length, page, pages, size, hasNext: page < pages - 1, rows };
     },
     take(u, a) {
@@ -1371,12 +1379,13 @@ function vDirectory() {
   const cityBtn = (c) => el('button', { class: 'pick', type: 'button', 'aria-pressed': String(D.city === c.city), onclick: () => { D.city = c.city; D.page = 0; D.id = null; D.lead = null; D.q = ''; D.sel = {}; render(); } }, el('span', null, el('b', { text: c.city }), el('span', { class: 'tiny muted', text: '  ' + c.country })), full ? el('span', { class: 'count-pill num', text: c.n }) : null);
   const status = (r) => r.state === 'owned' ? stagePill(r.stage) : pill({ pool: 'Unassigned', closed: 'Closed', dead: 'Exhausted' }[r.state], r.state === 'pool' ? 'blue' : '');
   const free = list ? list.rows.filter((r) => r.state === 'pool') : [], picked = free.filter((r) => D.sel[r.id]).map((r) => r.id);
-  const names = !list ? (D.city ? el('div', { class: 'empty', text: 'Loading…' }) : el('div', { class: 'empty' }, el('b', { text: 'Pick a city' }), 'Its consultancies appear here, 25 at a time.')) : [
+  const names = !list ? (D.city ? el('div', { class: 'empty', text: 'Loading…' }) : el('div', { class: 'empty' }, el('b', { text: 'Pick a city' }), 'Its consultancies appear here, 20 at a time.')) : [
     input({ id: 'dirq', type: 'search', placeholder: 'Search in ' + list.city, value: D.q, oninput: (e) => { D.q = e.target.value; D.page = 0; D.sel = {}; render(); keep('dirq'); } }),
     free.length ? el('div', { class: 'bulk' }, el('label', { class: 'row small', style: { gap: '8px', cursor: 'pointer' } }, el('input', { type: 'checkbox', id: 'dir_all', class: 'tick', checked: free.every((r) => D.sel[r.id]), onchange: (e) => { free.forEach((r) => { if (e.target.checked) D.sel[r.id] = 1; else delete D.sel[r.id]; }); render(); } }), 'Select all unassigned on this page'),
       btn(picked.length ? 'Add ' + picked.length + ' to my list' : 'Add to my list', async () => { const r = await api('takeMany', { ids: picked }); if (!r) return; D.sel = {}; D.id = null; D.lead = null; D.listKey = null; D.listWant = null; toast(r.added.length + ' added to your list.' + (r.skipped.length ? ' ' + r.skipped.length + ' skipped: ' + r.skipped[0].why : ''), !r.added.length); refresh(); }, 'primary sm' + (picked.length ? '' : ' disabled'), 'plus')) : null,
     list.rows.length ? el('div', { class: 'guard', style: { marginTop: '8px' } }, list.rows.map((r) => el('div', { class: 'pick-row' }, r.state === 'pool' ? el('input', { type: 'checkbox', class: 'tick', id: 'tk_' + r.id, 'aria-label': 'Select ' + r.name, checked: !!D.sel[r.id], onchange: (e) => { if (e.target.checked) D.sel[r.id] = 1; else delete D.sel[r.id]; render(); } }) : el('span', { class: 'tick-gap' }),
       el('button', { class: 'pick', type: 'button', 'aria-pressed': String(D.id === r.id), onclick: async () => { D.id = r.id; D.lead = await api('dirLead', { id: r.id }); render(); } }, el('span', { style: { display: 'flex', gap: '8px', alignItems: 'center', minWidth: 0 } }, el('span', { class: 'tier ' + r.tier, text: r.tier }), el('b', { text: r.name, style: { overflow: 'hidden', textOverflow: 'ellipsis' } })), status(r))))) : el('div', { class: 'empty', text: 'No consultancy matches.' }),
+    list.lock ? el('div', { class: 'banner info', style: { marginTop: '12px' } }, el('b', { text: 'More names are locked.' }), el('span', { text: ' Call ' + list.lock.need + ' more consultanc' + (list.lock.need === 1 ? 'y' : 'ies') + ' from this city and log the call to open the next 20.' })) : null,
     el('div', { class: 'row', style: { justifyContent: 'space-between', marginTop: '12px' } }, btn('Previous', () => { D.page--; D.id = null; D.lead = null; D.sel = {}; render(); }, 'sm' + (list.page > 0 ? '' : ' disabled')), el('span', { class: 'small muted num', text: full ? (list.total ? list.page * list.size + 1 : 0) + '–' + Math.min(list.total, (list.page + 1) * list.size) + ' of ' + list.total : 'Page ' + (list.page + 1) }), btn('Next', () => { D.page++; D.id = null; D.lead = null; D.sel = {}; render(); }, 'sm' + (list.hasNext ? '' : ' disabled')))
   ];
   const l = D.lead, nm = (id) => (l && l.names && l.names[id]) || 'A colleague';
