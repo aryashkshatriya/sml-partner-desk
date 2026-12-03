@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Sort My Living Partner Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: light paper workspace, navy top bar; status colours carry the meaning of each enquiry. */
+  --paper:#F3F5F9; --surface:#FFFFFF; --sunk:#EAEEF4; --ink:#14202E; --ink-2:#4B5868; --line:#D9DFE8;
+  --rail:#10233A; --rail-ink:#DCE5F0; --brand:#0066CC; --brand-ink:#FFFFFF; --brand-soft:#E3EFFB; --brand-deep:#0B4A8F;
+  --teal:#0B7F93; --teal-soft:#DDF2F5; --good:#1F7A4D; --good-soft:#E1F3E9; --warn:#96590A; --warn-soft:#FBEED3; --crit:#B3261E; --crit-soft:#FBE4E2;
+  --font-display:"Poppins","Segoe UI",system-ui,sans-serif; --font-body:"Lato","Segoe UI",system-ui,sans-serif;
+  --r:10px; --shadow:0 1px 2px rgba(16,35,58,.06),0 6px 20px rgba(16,35,58,.06);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ color-scheme:dark;
+  --paper:#0D1622; --surface:#152232; --sunk:#0F1B29; --ink:#E8EEF5; --ink-2:#A3B1C2; --line:#27384C; --rail:#0A121C;
+  --brand:#4DA3FF; --brand-ink:#06203C; --brand-soft:#16324F; --brand-deep:#9CCBFF; --teal:#4CC3D6; --teal-soft:#123843;
+  --good:#5FD39A; --good-soft:#12382A; --warn:#F2B960; --warn-soft:#3D2E10; --crit:#FF8A80; --crit-soft:#45191A; --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.25); } }
+:root[data-theme="dark"]{ color-scheme:dark;
+  --paper:#0D1622; --surface:#152232; --sunk:#0F1B29; --ink:#E8EEF5; --ink-2:#A3B1C2; --line:#27384C; --rail:#0A121C;
+  --brand:#4DA3FF; --brand-ink:#06203C; --brand-soft:#16324F; --brand-deep:#9CCBFF; --teal:#4CC3D6; --teal-soft:#123843;
+  --good:#5FD39A; --good-soft:#12382A; --warn:#F2B960; --warn-soft:#3D2E10; --crit:#FF8A80; --crit-soft:#45191A; --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.25); }
+*{box-sizing:border-box} html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 var(--font-body);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:26px;line-height:1.2} h2{font-size:17px} h3{font-size:14px} p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+.num{font-variant-numeric:tabular-nums} .muted{color:var(--ink-2)} .small{font-size:13px} .tiny{font-size:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .between{justify-content:space-between}
+.previewbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 20px;background:var(--warn-soft);color:var(--warn);font-size:13px}
+.previewbar b{font-family:var(--font-display);font-weight:600}
+.seg{display:inline-flex;border:1px solid currentColor;border-radius:999px;overflow:hidden;margin-left:auto}
+.seg button{border:0;background:transparent;padding:6px 14px;cursor:pointer;color:inherit;font-weight:700;min-height:32px}
+.seg button.on{background:var(--warn);color:var(--surface)}
+.top{display:flex;gap:20px;align-items:center;flex-wrap:wrap;padding:12px 20px;background:var(--rail);color:var(--rail-ink)}
+.brand{display:flex;gap:10px;align-items:center} .brand b{font-family:var(--font-display);font-weight:600;color:#fff}
+.mark{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#0066CC;color:#fff;font:600 13px var(--font-display)}
+.navs{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.nav{border:0;background:transparent;color:var(--rail-ink);padding:8px 12px;border-radius:8px;cursor:pointer;min-height:40px}
+.nav:hover{background:rgba(255,255,255,.08)} .nav.on{background:#fff;color:#10233A;font-weight:700}
+.who{margin-left:auto;opacity:.85}
+.main{max-width:1180px;margin:0 auto;padding:24px 20px 60px;display:grid;gap:16px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap} .sub{color:var(--ink-2);margin-top:4px;max-width:70ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)} .card.flush{padding:0;overflow:hidden}
+.card h2{margin-bottom:10px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:9px 14px;cursor:pointer;font-weight:700;min-height:42px}
+.btn:hover{border-color:var(--brand)} .btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)} .btn.sm{padding:6px 10px;min-height:34px;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{display:grid;gap:2px;text-align:left;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--brand);border-radius:14px;padding:14px 16px;cursor:pointer;box-shadow:var(--shadow)}
+.stat b{font:600 30px/1.1 var(--font-display)} .stat span{color:var(--ink-2);font-size:13px}
+.stat.teal{border-left-color:var(--teal)} .stat.warn{border-left-color:var(--warn)} .stat.good{border-left-color:var(--good)} .stat.crit{border-left-color:var(--crit)}
+.stat:hover{border-color:var(--brand)}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start}
+.upd{display:grid;gap:4px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;padding:12px 0;cursor:pointer}
+.upd:first-of-type{border-top:0} .upd:hover b{color:var(--brand)}
+.money{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px} .money div{display:grid;background:var(--sunk);border-radius:12px;padding:12px 14px} .money b{font:600 24px var(--font-display)}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:var(--sunk);color:var(--ink-2);white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.crit{background:var(--crit-soft);color:var(--crit)} .pill.teal{background:var(--teal-soft);color:var(--teal)} .pill.blue{background:var(--brand-soft);color:var(--brand-deep)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 14px;cursor:pointer;min-height:38px} .chip.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-deep);font-weight:700}
+.table-wrap{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;min-width:720px}
+table.t th{text-align:left;font:600 12px var(--font-display);color:var(--ink-2);padding:10px 12px;background:var(--sunk);white-space:nowrap}
+table.t td{padding:11px 12px;border-top:1px solid var(--line);vertical-align:top}
+table.t tr.click{cursor:pointer} table.t tr.click:hover td{background:var(--sunk)} table.t tr.sel td{background:var(--brand-soft)}
+table.t tr.total td{background:var(--sunk);font-weight:700}
+.upd-cell{max-width:320px}
+.split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
+.detail{position:sticky;top:12px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0} .facts dt{color:var(--ink-2);font-size:13px} .facts dd{margin:0} .facts.wide{grid-template-columns:minmax(160px,auto) 1fr}
+.booked{background:var(--good-soft);color:var(--ink);border-left:4px solid var(--good);border-radius:10px;padding:10px 12px;margin-top:10px}
+.internal{background:var(--sunk);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;display:grid;gap:2px} .internal b{color:var(--crit);letter-spacing:.04em}
+.calc{background:var(--brand-soft);color:var(--brand-deep);border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:700}
+.tl{list-style:none;margin:8px 0 10px;padding:0 0 0 14px;border-left:2px solid var(--line);display:grid;gap:10px} .tl li{position:relative}
+.tl li::before{content:"";position:absolute;left:-20px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--brand)}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.field{display:grid;gap:4px} .label{font-size:13px;color:var(--ink-2);font-weight:700}
+.in{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:9px 11px;min-height:42px} textarea.in{resize:vertical}
+.in.mini{width:auto;min-height:32px;padding:4px 8px;font-size:13px}
+.empty{padding:28px;text-align:center;color:var(--ink-2)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--rail);color:#fff;padding:12px 18px;border-radius:12px;box-shadow:var(--shadow);max-width:90vw;z-index:10}
+table.genrates{width:100%;min-width:680px;border-collapse:collapse;margin:10px 0;font-family:Poppins,Arial,sans-serif;color:#1F2933;background:#fff}
+table.genrates th,table.genrates td{font-size:11px;text-align:center;padding:5px 3px;line-height:1.25;white-space:nowrap}
+table.genrates thead th{color:#fff;font-weight:500} table.genrates thead th small{display:block;font-size:9.5px;font-weight:400;opacity:.92}
+table.genrates th.reg{text-align:left;padding-left:8px} table.genrates td.r{text-align:left;padding-left:8px;white-space:normal;min-width:150px;background:#fff}
+table.genrates tbody tr{border-bottom:1px solid #D5D8DC}
+@media (max-width:820px){ .navs{order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px} .nav{white-space:nowrap;flex:none} .top{gap:10px} .two,.split{grid-template-columns:1fr} .detail{position:static} .who{display:none} .seg{margin-left:0} h1{font-size:22px} .main{padding:16px 12px 60px} }
+@media (prefers-reduced-motion:no-preference){ .btn,.chip,.nav,.stat{transition:border-color .15s,background .15s} }
+
+.gate{min-height:100vh;display:grid;place-items:center;padding:20px}.gate-card{max-width:420px;width:100%}.brand.dark b{color:var(--ink)}.err{background:var(--crit-soft);color:var(--crit);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}.linkbtn{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:4px}body.busy{cursor:progress}body.busy .btn.primary{opacity:.6;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>window.PD_API = "https://script.google.com/macros/s/AKfycbzT69k83cOVK3n_VNzrGXAftrfIX4hX2HTTlCWsIIpsgJBKm3hvPkZvqJp_v73DILiN/exec";</script>
+<script>
+/* ---------- Partner portal rules: student enquiries referred by signed partners, and their commission. Shared by the server and both pages. ---------- */
+var PORTAL = (function () {
+  var STATUSES = ['New', 'Contacted', 'Did Not Pickup', 'Options Shared', 'Property Shortlisted', 'Application Submitted', 'Booking Confirmed', 'Lost', 'On Hold'];
+  var LOST = ['Budget too low', 'Booked with another provider', 'Student not responding', 'Visa refused', 'Plans deferred to later intake', 'Chose university halls', 'No availability in preferred area', 'Duplicate enquiry', 'Other'];
+  var COUNTRIES = ['UK', 'Ireland', 'Australia', 'USA', 'Canada', 'New Zealand', 'Germany', 'France', 'Netherlands', 'UAE', 'Other'];
+  var ROOMS = ['Ensuite', 'Studio', 'Shared Apartment', 'Twin / Shared Room', 'Private Rental', 'Homestay'];
+  var BASE = { hi: [7000, 9000, 11000, 13000, 10000, 13000, 16000, 19000, 13000, 17000, 21000, 25000], mid: [5000, 6500, 8000, 9500, 7000, 9500, 11500, 13500, 9500, 12000, 15000, 17500], low: [4500, 5500, 7000, 8000, 6000, 8000, 10000, 11500, 8000, 10500, 13000, 15000] };
+  function r100(v) { return Math.round(v / 100) * 100; }
+  function scale(a, f) { return a.map(function (v) { return r100(v * f); }); }
+  function mk(f) { return { hi: f(BASE.hi), mid: f(BASE.mid), low: f(BASE.low) }; }
+  var CH = {}; CH.C = mk(function (a) { return a.slice(); }); CH.B = mk(function (a) { return scale(a, 0.85); }); CH.A = { hi: scale(CH.B.hi, 0.85), mid: scale(CH.B.mid, 0.85), low: scale(CH.B.low, 0.85) }; CH.D = mk(function (a) { return scale(a, 1.10); }); CH.E = { hi: scale(CH.D.hi, 1.10), mid: scale(CH.D.mid, 1.10), low: scale(CH.D.low, 1.10) };
+  var REGIONS = [['London; Ireland (incl. Dublin); New York / Boston', 'hi'], ['Rest of UK (except London)', 'mid'], ['Australia & New Zealand (all cities)', 'mid'], ['Rest of USA (except New York and Boston)', 'mid'], ['Canada (all cities)', 'hi'], ['EU Tier A — Netherlands, France, Switzerland, Belgium, Nordics', 'mid'], ['EU Tier B — Germany, Spain, Italy, Portugal, Poland, Eastern Europe', 'low']];
+  var BANDS = [['3–6 months', '14–26 weeks'], ['7–10 months', '27–43 weeks'], ['11+ months', '44 weeks and above']];
+  var RENT = ['Below £200', '£200–£299', '£300–£399', '£400+'];
+  var EU_A = ['Netherlands', 'France', 'Switzerland', 'Belgium', 'Sweden', 'Norway', 'Denmark', 'Finland'], EU_B = ['Germany', 'Spain', 'Italy', 'Portugal', 'Poland'];
+  function regionOf(country, city) { var c = String(city || '').toLowerCase().trim(); if (country === 'UK') return c === 'london' ? 0 : 1; if (country === 'Ireland') return 0; if (country === 'USA') return c === 'new york' || c === 'boston' ? 0 : 3; if (country === 'Australia' || country === 'New Zealand') return 2; if (country === 'Canada') return 4; if (EU_A.indexOf(country) >= 0) return 5; if (EU_B.indexOf(country) >= 0) return 6; return -1; }
+  function commission(plan, country, city, weeks, rent) { var r = regionOf(country, city); if (!CH[plan] || r < 0 || !(weeks >= 14) || !(rent > 0)) return null; var band = weeks <= 26 ? 0 : weeks <= 43 ? 1 : 2, col = rent < 200 ? 0 : rent < 300 ? 1 : rent < 400 ? 2 : 3; return { amount: CH[plan][REGIONS[r][1]][band * 4 + col], region: REGIONS[r][0], band: BANDS[band][0], rentBand: RENT[col] }; }
+  function chartRows(plan) { return REGIONS.map(function (r) { return { name: r[0], values: CH[plan][r[1]] }; }); }
+
+  function fail(m) { throw new Error(m); }
+  function str(v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 160); }
+  function emailOk(e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); }
+  function group(e) { return e.status === 'Booking Confirmed' ? 'booked' : e.status === 'Lost' ? 'lost' : e.status === 'On Hold' ? 'hold' : 'progress'; }
+  function ensure(st) { st.partners = st.partners || []; st.enquiries = st.enquiries || []; st.seq = st.seq || {}; st.seq.enq = st.seq.enq || 0; st.seq.partner = st.seq.partner || 0; }
+  function comm(st, e) { if (!e.booking) return null; var p = st.partners.filter(function (x) { return x.id === e.partner; })[0]; return p ? commission(p.plan, e.country, e.city, e.booking.weeks, e.booking.rent) : null; }
+  function newEnquiry(st, p, a, now, byName, source) {
+    var student = str(a.student, 80), phone = str(a.phone, 30); if (!student || phone.replace(/\D/g, '').length < 7) fail('Add the student\'s name and a phone number.');
+    var country = COUNTRIES.indexOf(a.country) >= 0 ? a.country : 'Other', email = str(a.email, 120).toLowerCase(); if (email && !emailOk(email)) fail('That student email does not look right.');
+    st.seq.enq++;
+    var e = { id: 'ENQ-' + ('000' + st.seq.enq).slice(-Math.max(3, String(st.seq.enq).length)), partner: p.id, received: now, counsellor: str(a.counsellor, 60), student: student, phone: phone, email: email, country: country, city: str(a.city, 60), uni: str(a.uni, 120), intake: str(a.intake, 30), movein: /^\d{4}-\d{2}-\d{2}$/.test(a.movein || '') ? a.movein : '', room: ROOMS.indexOf(a.room) >= 0 ? a.room : '', budget: str(a.budget, 40),
+      status: 'New', lost: '', handlerId: a.handlerId || '', handler: str(a.handler, 60), nextAction: 'First call to the student', shared: '', remarks: str(a.remarks, 400), source: source, booking: null,
+      updates: [{ t: now, by: byName, text: 'Enquiry received. Our team will call the student within one working day.' }] };
+    st.enquiries.push(e); return e;
+  }
+  function mailNew(p, e) { return { to: p.login, subject: 'New enquiry added: ' + e.student + ' (' + e.id + ')', body: 'Hello ' + (p.poc || p.name) + ',\n\nA new student enquiry is now with the Sort My Living team.\n\nEnquiry: ' + e.id + '\nStudent: ' + e.student + '\nGoing to: ' + [e.city, e.country].filter(Boolean).join(', ') + (e.uni ? '\nUniversity: ' + e.uni : '') + (e.counsellor ? '\nCounsellor: ' + e.counsellor : '') + '\n\nWe will call the student within one working day. You can follow every update in your partner portal.\n\nSort My Living Partnerships' }; }
+  function mailBooked(p, e, c) { return { to: p.login, subject: 'Booking confirmed: ' + e.student + ' (' + e.id + ')', body: 'Hello ' + (p.poc || p.name) + ',\n\nGood news: ' + e.student + ' has confirmed a booking.\n\nProperty: ' + e.booking.property + '\nTenancy: ' + e.booking.weeks + ' weeks at GBP ' + e.booking.rent + ' a week\n' + (c ? 'Your commission on Plan ' + p.plan + ': INR ' + c.amount.toLocaleString('en-IN') + ' (excluding GST), payable as set out in your agreement.' : 'Commission for this booking falls outside the rate chart and will be agreed with you separately.') + '\n\nDetails are in your partner portal.\n\nSort My Living Partnerships' }; }
+
+  /* what a partner may see of one enquiry: no student phone or email, no internal next step, remarks or shortlist */
+  function forPartner(st, e) { var c = comm(st, e); return { id: e.id, received: e.received, counsellor: e.counsellor, student: e.student, country: e.country, city: e.city, uni: e.uni, intake: e.intake, movein: e.movein, status: e.status, lost: e.lost, handler: e.handler, updates: e.updates, booking: e.booking ? { property: e.booking.property, date: e.booking.date, weeks: e.booking.weeks, rent: e.booking.rent, paid: !!e.booking.paid } : null, commission: c }; }
+  function cleanPartner(p) { return { id: p.id, name: p.name, city: p.city, login: p.login, plan: p.plan, contractNo: p.contractNo, signedOn: p.signedOn, poc: p.poc, smlPoc: p.smlPoc, counsellors: p.counsellors || [], active: p.active !== false, lastSeen: p.lastSeen || null }; }
+
+  /* ---- calls made by a signed-in partner ---- */
+  function partnerCall(st, p, name, a, h) {
+    ensure(st); a = a || {};
+    if (name === 'boot') { p.lastSeen = h.now(); return { data: { partner: cleanPartner(p), enquiries: st.enquiries.filter(function (e) { return e.partner === p.id; }).sort(function (x, y) { return y.received - x.received; }).map(function (e) { return forPartner(st, e); }), chart: chartRows(p.plan), lists: { countries: COUNTRIES, rooms: ROOMS } }, mails: [] }; }
+    if (name === 'refer') {
+      var e = newEnquiry(st, p, a, h.now(), p.name, 'portal'); h.log('system', 'p_refer', null, p.name + ' referred ' + e.id);
+      var admins = st.users.filter(function (u) { return u.role === 'admin' && u.active; }).map(function (u) { return u.email; });
+      var mails = [mailNew(p, e)]; if (admins.length) mails.push({ to: admins.join(','), subject: 'Partner Desk: ' + p.name + ' referred a student (' + e.id + ')', body: p.name + ' has referred ' + e.student + ' (' + [e.city, e.country].filter(Boolean).join(', ') + ') through the partner portal.\n\nOpen Partner enquiries in the Partner Desk to assign it and make the first call.' });
+      return { data: { id: e.id }, mails: mails };
+    }
+    fail('Unknown request.');
+  }
+  /* ---- calls made by the Sort My Living team ---- */
+  function teamCall(st, u, name, a, h) {
+    ensure(st); a = a || {};
+    var mgr = u.role === 'admin' || u.role === 'lead', wide = mgr || u.role === 'founder';
+    var canSee = function (e) { return wide || e.handlerId === u.id; };
+    var partner = function (id) { var p = st.partners.filter(function (x) { return x.id === id; })[0]; if (!p) fail('That partner was not found.'); return p; };
+    var enq = function (id) { var e = st.enquiries.filter(function (x) { return x.id === id; })[0]; if (!e || !canSee(e)) fail('That enquiry was not found.'); return e; };
+    if (name === 'p_list') {
+      var es = st.enquiries.filter(canSee).sort(function (x, y) { return y.received - x.received; }).map(function (e) { var o = JSON.parse(JSON.stringify(e)); o.commission = comm(st, e); return o; });
+      return { data: { partners: st.partners.map(cleanPartner), enquiries: es, team: st.users.filter(function (x) { return x.active; }).map(function (x) { return { id: x.id, name: x.name }; }), canManage: mgr, wide: wide, lists: { statuses: STATUSES, lost: LOST, countries: COUNTRIES, rooms: ROOMS } }, mails: [] };
+    }
+    if (name === 'p_savePartner') {
+      if (!mgr) fail('Only an admin or team lead can add or change partners.');
+      var nm = str(a.name, 100), login = str(a.login, 120).toLowerCase(); if (!nm) fail('Add the consultancy name.'); if (!emailOk(login)) fail('Add the one email address this partner will sign in with.');
+      if (!CH[a.plan]) fail('Choose the commission plan from their agreement.');
+      if (st.partners.some(function (x) { return x.login === login && x.id !== a.id; })) fail('Another partner already signs in with that email.');
+      var p = a.id ? partner(a.id) : null, isNew = !p;
+      if (!p) { st.seq.partner++; p = { id: 'P' + ('00' + st.seq.partner).slice(-3), sess: [], createdAt: h.now(), createdBy: u.id }; st.partners.push(p); }
+      if (p.login && p.login !== login) p.sess = [];
+      p.name = nm; p.login = login; p.plan = a.plan; p.city = str(a.city, 60); p.contractNo = str(a.contractNo, 40); p.signedOn = /^\d{4}-\d{2}-\d{2}$/.test(a.signedOn || '') ? a.signedOn : (p.signedOn || ''); p.poc = str(a.poc, 80); p.smlPoc = str(a.smlPoc, 80);
+      p.counsellors = String(a.counsellors || '').split(',').map(function (x) { return str(x, 40); }).filter(Boolean).slice(0, 30); p.active = a.active !== false; if (!p.active) p.sess = [];
+      h.log(u.id, 'p_partner', null, (isNew ? 'Added partner ' : 'Changed partner ') + p.name);
+      return { data: { id: p.id }, mails: [] };
+    }
+    if (name === 'p_addEnquiry') {
+      var pp = partner(a.partner); if (pp.active === false) fail('That partner is switched off.');
+      var hu = st.users.filter(function (x) { return x.id === a.handlerId && x.active; })[0] || u;
+      var e1 = newEnquiry(st, pp, Object.assign({}, a, { handlerId: hu.id, handler: hu.name, remarks: (a.source ? 'Received by ' + str(a.source, 20) + '. ' : '') + str(a.remarks, 300) }), h.now(), hu.name, 'team');
+      h.log(u.id, 'p_enquiry', null, e1.id + ' added for ' + pp.name);
+      return { data: { id: e1.id }, mails: [mailNew(pp, e1)] };
+    }
+    if (name === 'p_update') {
+      var e = enq(a.id), p2 = partner(e.partner), note = str(a.update, 600), mails = [];
+      if (STATUSES.indexOf(a.status) < 0) fail('Choose a status.'); if (!note) fail('Write the update the partner should see.');
+      if (e.booking && a.status !== 'Booking Confirmed' && !mgr) fail('This enquiry has a confirmed booking. Ask an admin or team lead to change its status.');
+      if (a.status === 'Booking Confirmed' && !e.booking) {
+        var w = Math.round(Number(a.weeks)), r = Math.round(Number(a.rent)), prop = str(a.property, 160);
+        if (!prop || !(w > 0 && w < 200) || !(r > 0 && r < 5000)) fail('Add the property, the tenancy in weeks and the weekly rent in pounds to confirm a booking.');
+        e.booking = { property: prop, date: h.now(), weeks: w, rent: r, paid: false, by: u.id }; mails.push(mailBooked(p2, e, comm(st, e)));
+      }
+      if (a.status !== 'Booking Confirmed' && e.booking && mgr) e.booking = null;
+      e.lost = a.status === 'Lost' ? (LOST.indexOf(a.lost) >= 0 ? a.lost : 'Other') : '';
+      var hu2 = st.users.filter(function (x) { return x.id === a.handlerId && x.active; })[0]; if (hu2) { e.handlerId = hu2.id; e.handler = hu2.name; }
+      e.status = a.status; e.nextAction = str(a.nextAction, 200); if (a.shared != null) e.shared = str(a.shared, 300); if (a.remarks != null) e.remarks = str(a.remarks, 400);
+      e.updates.push({ t: h.now(), by: u.name, text: note }); if (e.updates.length > 60) e.updates.shift();
+      h.log(u.id, 'p_update', null, e.id + ' → ' + e.status);
+      return { data: { id: e.id }, mails: mails };
+    }
+    if (name === 'p_paid') { if (!mgr) fail('Only an admin or team lead can mark commission as paid.'); var e3 = enq(a.id); if (!e3.booking) fail('There is no booking on this enquiry.'); e3.booking.paid = a.paid !== false; e3.booking.paidAt = e3.booking.paid ? h.now() : null; h.log(u.id, 'p_paid', null, e3.id + (e3.booking.paid ? ' commission paid' : ' commission marked unpaid')); return { data: { id: e3.id }, mails: [] }; }
+    fail('Unknown request.');
+  }
+  return { STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, ROOMS: ROOMS, BANDS: BANDS, CH: CH, REGIONS: REGIONS, commission: commission, chartRows: chartRows, group: group, ensure: ensure, partnerCall: partnerCall, teamCall: teamCall };
+})();
+
+"use strict";
+/* Sort My Living partner portal: what a signed consultancy sees. One login per consultancy, by emailed code. */
+function el(tag, props) { const n = document.createElement(tag); if (props) for (const k in props) { const v = props[k]; if (v == null || v === false) continue; if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (k === 'style') Object.assign(n.style, v); else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), v); else if (['value', 'checked', 'disabled', 'selected', 'rowSpan', 'colSpan'].includes(k)) n[k] = v; else n.setAttribute(k, v === true ? '' : v); } for (let i = 2; i < arguments.length; i++) add(n, arguments[i]); return n; }
+function add(n, c) { if (c == null || c === false) return; if (Array.isArray(c)) c.forEach((x) => add(n, x)); else n.append(c.nodeType ? c : document.createTextNode(String(c))); }
+const API = window.PD_API;
+const BAND_COL = ['#28A1B8', '#0066CC', '#3E8FD6'], BAND_TINT = ['#EEF8FA', '#EBF3FC', '#EEF5FC'], RENT_HEAD = [['Below', '£200'], ['£200–', '£299'], ['£300–', '£399'], ['£400', '+']];
+const S = { token: null, B: null, view: 'overview', filter: 'All', open: null, login: { step: 'email', email: '', msg: '', err: '' }, busy: false, toast: '', loading: true };
+function stash(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } return null; }
+function call(fn) { const args = Array.prototype.slice.call(arguments, 1); return fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) }).then((r) => { if (!r.ok) throw new Error('x'); return r.json(); }).then((j) => { if (j && j.__error) return { ok: false, error: j.__error }; return j.result; }).catch(() => ({ ok: false, error: 'We could not reach the server. Check your connection and try again.' })); }
+async function papi(name, args) { S.busy = true; document.body.classList.add('busy'); const r = await call('pApi', S.token, name, args || {}); S.busy = false; document.body.classList.remove('busy'); if (!r.ok && r.gate === 'login') { S.token = null; stash('sml_pp_token', null); S.B = null; S.login = { step: 'email', email: '', msg: 'Your session has ended. Sign in again.', err: '' }; render(); return null; } if (!r.ok) { toast(r.error); return null; } return r.data; }
+async function load() { const b = await papi('boot'); S.loading = false; if (b) S.B = b; render(); }
+function toast(t) { S.toast = t; render(); setTimeout(() => { if (S.toast === t) { S.toast = ''; render(); } }, 3500); }
+const inr = (v) => '₹' + Number(v).toLocaleString('en-IN');
+const fmt = (t) => t ? new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+const last = (e) => e.updates[e.updates.length - 1];
+const group = (e) => e.status === 'Booking Confirmed' ? 'booked' : e.status === 'Lost' ? 'lost' : e.status === 'On Hold' ? 'hold' : 'progress';
+const tone = (s) => ({ 'Booking Confirmed': 'good', Lost: 'crit', 'On Hold': 'warn', New: 'blue' }[s] || 'teal');
+const pill = (t, k) => el('span', { class: 'pill ' + (k || ''), text: t });
+const btn = (t, fn, cls) => el('button', { class: 'btn ' + (cls || ''), type: 'button', onclick: fn, text: t });
+const field = (label, node) => el('label', { class: 'field' }, el('span', { class: 'label', text: label }), node);
+const input = (p) => el('input', Object.assign({ class: 'in' }, p));
+const select = (id, opts, val) => el('select', { class: 'in', id }, opts.map((o) => el('option', { value: o, selected: o === val, text: o })));
+const amt = (e) => (e.commission || {}).amount || 0;
+
+function vLogin() {
+  const L = S.login;
+  const start = async (ev) => { ev.preventDefault(); const email = document.getElementById('lg_e').value.trim(); L.err = ''; const r = await call('pAuthStart', email); if (!r.ok) { L.err = r.error; return render(); } L.email = email; L.step = 'code'; L.msg = r.message; render(); const c = document.getElementById('lg_c'); if (c) c.focus(); };
+  const verify = async (ev) => { ev.preventDefault(); L.err = ''; const r = await call('pAuthVerify', L.email, document.getElementById('lg_c').value); if (!r.ok) { L.err = r.error; return render(); } S.token = r.token; stash('sml_pp_token', r.token); S.loading = true; render(); load(); };
+  return el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('div', { class: 'brand dark' }, el('span', { class: 'mark', text: 'SML' }), el('div', null, el('b', { text: 'Partner Portal' }), el('div', { class: 'tiny muted', text: 'Sort My Living' }))),
+    el('h1', { text: 'Sign in', style: { margin: '14px 0 6px' } }), el('p', { class: 'muted small', text: L.step === 'email' ? 'Use the email address registered for your consultancy. We will send a 6-digit code to it.' : L.msg }),
+    L.err ? el('div', { class: 'err', role: 'alert', text: L.err }) : null,
+    L.step === 'email' ? el('form', { onsubmit: start, style: { display: 'grid', gap: '12px', marginTop: '12px' } }, field('Email', input({ id: 'lg_e', type: 'email', required: true, autocomplete: 'email', value: L.email })), el('button', { class: 'btn primary', type: 'submit', text: 'Email me a sign-in code' }))
+      : el('form', { onsubmit: verify, style: { display: 'grid', gap: '12px', marginTop: '12px' } }, field('6-digit code', input({ id: 'lg_c', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, required: true, style: { letterSpacing: '.4em', fontSize: '22px', textAlign: 'center' } })), el('button', { class: 'btn primary', type: 'submit', text: 'Sign in' }), btn('Use a different email', () => { S.login = { step: 'email', email: '', msg: '', err: '' }; render(); })),
+    el('p', { class: 'tiny muted', style: { marginTop: '14px' }, text: 'Trouble signing in? Write to partnerships@sortmyliving.com.' })));
+}
+function chartTable(rows) {
+  return el('div', { class: 'table-wrap' }, el('table', { class: 'genrates' }, el('thead', null,
+    el('tr', null, el('th', { rowSpan: 2, class: 'reg', style: { background: '#2C3E50' } }, 'REGION / CITY', el('small', { text: 'Weekly rent (GBP)' })), PORTAL.BANDS.map((b, i) => el('th', { colSpan: 4, style: { background: BAND_COL[i] } }, b[0].toUpperCase(), el('small', { text: b[1] })))),
+    el('tr', null, [0, 1, 2].map((i) => RENT_HEAD.map((r) => el('th', { style: { background: BAND_COL[i] } }, r[0], el('br'), r[1]))))),
+    el('tbody', null, rows.map((r) => el('tr', null, el('td', { class: 'r', text: r.name }), r.values.map((v, i) => el('td', { style: { background: BAND_TINT[Math.floor(i / 4)] }, text: v.toLocaleString('en-IN') })))))));
+}
+function stat(n, label, k, onclick) { return el('button', { class: 'stat ' + (k || ''), type: 'button', onclick }, el('b', { class: 'num', text: n }), el('span', { text: label })); }
+function pOverview() {
+  const p = S.B.partner, all = S.B.enquiries, c = { progress: 0, hold: 0, booked: 0, lost: 0 }; all.forEach((e) => c[group(e)]++);
+  const booked = all.filter((e) => e.booking), due = booked.filter((e) => !e.booking.paid).reduce((a, e) => a + amt(e), 0), paid = booked.filter((e) => e.booking.paid).reduce((a, e) => a + amt(e), 0);
+  const recent = all.map((e) => ({ e, u: last(e) })).sort((a, b) => b.u.t - a.u.t).slice(0, 6);
+  const go = (f) => () => { S.view = 'enquiries'; S.filter = f; render(); };
+  return [
+    el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Hello' + (p.poc ? ', ' + p.poc.split(' ')[0] : '') }), el('div', { class: 'sub', text: p.name + (p.smlPoc ? ' · your Sort My Living contact is ' + p.smlPoc : '') })), btn('Refer a student', () => { S.view = 'refer'; render(); }, 'primary')),
+    el('div', { class: 'stats' }, stat(all.length, 'Total enquiries', '', go('All')), stat(c.progress, 'In progress', 'teal', go('In progress')), stat(c.hold, 'On hold', 'warn', go('On hold')), stat(c.booked, 'Bookings confirmed', 'good', go('Booked')), stat(c.lost, 'Lost', 'crit', go('Lost'))),
+    el('div', { class: 'two' },
+      el('section', { class: 'card' }, el('h2', { text: 'Latest updates' }), recent.length ? recent.map((x) => el('button', { class: 'upd', type: 'button', onclick: () => { S.view = 'enquiries'; S.filter = 'All'; S.open = x.e.id; render(); } },
+        el('div', { class: 'row between' }, el('b', { text: x.e.student }), pill(x.e.status, tone(x.e.status))), el('div', { class: 'small', text: x.u.text }), el('div', { class: 'tiny muted', text: fmt(x.u.t) + ' · ' + [x.e.city, x.e.country].filter(Boolean).join(', ') }))) : el('div', { class: 'empty', text: 'Updates on your students will appear here. Refer your first student to get started.' })),
+      el('section', { class: 'card' }, el('h2', { text: 'Your commission' }),
+        el('div', { class: 'money' }, el('div', null, el('span', { class: 'tiny muted', text: 'Payable' }), el('b', { class: 'num', text: inr(due) })), el('div', null, el('span', { class: 'tiny muted', text: 'Paid so far' }), el('b', { class: 'num', text: inr(paid) }))),
+        el('p', { class: 'small muted', text: booked.length + ' confirmed booking' + (booked.length === 1 ? '' : 's') + ' on Plan ' + p.plan + ' of your agreement. Amounts exclude GST.' }),
+        el('div', { style: { marginTop: '12px' } }, btn('See how it is calculated', () => { S.view = 'commission'; render(); }, 'sm'))))
+  ];
+}
+function pEnquiries() {
+  const all = S.B.enquiries, f = S.filter, list = all.filter((e) => f === 'All' || { 'In progress': 'progress', 'On hold': 'hold', Booked: 'booked', Lost: 'lost' }[f] === group(e));
+  const open = S.open && all.find((e) => e.id === S.open);
+  return [
+    el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Student enquiries' }), el('div', { class: 'sub', text: 'Every student you have referred, with the latest update from our team.' })), btn('Refer a student', () => { S.view = 'refer'; render(); }, 'primary')),
+    el('div', { class: 'chips' }, ['All', 'In progress', 'On hold', 'Booked', 'Lost'].map((x) => el('button', { class: 'chip' + (x === f ? ' on' : ''), type: 'button', 'aria-pressed': String(x === f), onclick: () => { S.filter = x; S.open = null; render(); }, text: x }))),
+    el('div', { class: open ? 'split' : '' },
+      el('section', { class: 'card flush' }, list.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['ID', 'Shared on', 'Student', 'Going to', 'Counsellor', 'Status', 'Latest update'].map((h) => el('th', { text: h })))),
+        el('tbody', null, list.map((e) => el('tr', { class: 'click' + (S.open === e.id ? ' sel' : ''), tabindex: 0, onclick: () => { S.open = e.id; render(); }, onkeydown: (ev) => { if (ev.key === 'Enter') { S.open = e.id; render(); } } },
+          el('td', { class: 'num muted', text: e.id }), el('td', { class: 'num', text: fmt(e.received) }), el('td', null, el('b', { text: e.student }), el('div', { class: 'tiny muted', text: e.uni })), el('td', { text: [e.city, e.country].filter(Boolean).join(', ') }), el('td', { text: e.counsellor }), el('td', null, pill(e.status, tone(e.status))),
+          el('td', { class: 'upd-cell' }, el('div', { class: 'small', text: last(e).text }), el('div', { class: 'tiny muted', text: fmt(last(e).t) }))))))) : el('div', { class: 'empty', text: 'No enquiries here yet.' })),
+      open ? pDetail(open) : null)
+  ];
+}
+function pDetail(e) {
+  const c = e.commission, p = S.B.partner;
+  return el('section', { class: 'card detail' }, el('div', { class: 'row between' }, el('h2', { text: e.student }), btn('Close', () => { S.open = null; render(); }, 'sm')),
+    el('div', { class: 'small muted', text: e.id + (e.counsellor ? ' · referred by ' + e.counsellor : '') + ' on ' + fmt(e.received) }),
+    el('dl', { class: 'facts' }, [['Going to', [e.city, e.country].filter(Boolean).join(', ')], ['University', e.uni || 'Not given'], ['Intake', e.intake || 'Not given'], ['Move-in', e.movein ? fmt(new Date(e.movein).getTime()) : 'Not given'], ['Handled by', e.handler || 'Being assigned'], ['Status', e.status + (e.lost ? ' (' + e.lost + ')' : '')]].map(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])),
+    e.booking ? el('div', { class: 'booked' }, el('b', { text: 'Booked: ' + e.booking.property }), el('div', { class: 'small', text: fmt(e.booking.date) + ' · ' + e.booking.weeks + ' weeks at £' + e.booking.rent + ' a week' }), el('div', { class: 'small', style: { marginTop: '6px' } }, 'Your commission: ', el('b', { class: 'num', text: c ? inr(c.amount) : 'to be agreed' }), ' · ' + (e.booking.paid ? 'paid' : 'payable'))) : null,
+    el('h3', { text: 'Updates', style: { marginTop: '14px' } }), el('ol', { class: 'tl' }, e.updates.slice().reverse().map((u) => el('li', null, el('div', { class: 'tiny muted', text: fmt(u.t) + ' · ' + u.by }), el('div', { text: u.text })))),
+    el('p', { class: 'tiny muted', text: 'Need something on this student? Message ' + (e.handler || p.smlPoc || 'your Sort My Living contact') + ' and quote ' + e.id + '.' }));
+}
+function pRefer() {
+  const p = S.B.partner, L = S.B.lists, g = (id) => document.getElementById(id).value.trim();
+  const submit = async (ev) => { ev.preventDefault(); if (S.busy) return; const r = await papi('refer', { student: g('r_name'), phone: g('r_phone'), email: g('r_email'), counsellor: g('r_c'), country: g('r_country'), city: g('r_city'), uni: g('r_uni'), intake: g('r_intake'), movein: g('r_move'), room: g('r_room'), budget: g('r_budget'), remarks: g('r_notes') }); if (!r) return; S.view = 'enquiries'; S.filter = 'All'; S.open = r.id; await load(); toast('Sent. ' + r.id + ' is now with our team, and a confirmation email is on its way.'); };
+  return [
+    el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Refer a student' }), el('div', { class: 'sub', text: 'It reaches our team straight away and appears in your enquiries with its own ID.' }))),
+    el('form', { class: 'card', onsubmit: submit }, el('div', { class: 'form-grid' },
+      field('Student name', input({ id: 'r_name', autocomplete: 'off', required: true })), field('Student phone (WhatsApp)', input({ id: 'r_phone', inputmode: 'tel', required: true })), field('Student email', input({ id: 'r_email', type: 'email' })), field('Counsellor', p.counsellors.length ? select('r_c', p.counsellors, p.counsellors[0]) : input({ id: 'r_c' })),
+      field('Destination country', select('r_country', L.countries, 'UK')), field('Destination city', input({ id: 'r_city' })), field('University', input({ id: 'r_uni' })), field('Intake', input({ id: 'r_intake', placeholder: 'Jan 2027' })),
+      field('Move-in date', input({ id: 'r_move', type: 'date' })), field('Room type', select('r_room', ['No preference'].concat(L.rooms), 'No preference')), field('Budget per week', input({ id: 'r_budget', placeholder: '£180' })), field('Anything we should know', input({ id: 'r_notes' }))),
+      el('div', { class: 'row', style: { marginTop: '14px' } }, el('button', { class: 'btn primary', type: 'submit', text: 'Send to Sort My Living' }), btn('Cancel', () => { S.view = 'overview'; render(); })),
+      el('p', { class: 'tiny muted', style: { marginTop: '10px' }, text: 'Share a student\'s details only with their consent.' }))
+  ];
+}
+function pCommission() {
+  const p = S.B.partner, booked = S.B.enquiries.filter((e) => e.booking), tot = booked.reduce((a, e) => a + amt(e), 0);
+  return [
+    el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Commission' }), el('div', { class: 'sub', text: 'Worked out from Plan ' + p.plan + ' in your agreement' + (p.contractNo ? ' ' + p.contractNo : '') + '. Amounts are per booking and exclude GST.' }))),
+    el('section', { class: 'card flush' }, booked.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Property', 'Booked on', 'Tenancy', 'Weekly rent', 'Chart row', 'Commission', 'Payment'].map((h) => el('th', { text: h })))),
+      el('tbody', null, booked.map((e) => { const c = e.commission; return el('tr', null, el('td', null, el('b', { text: e.student }), el('div', { class: 'tiny muted', text: e.id })), el('td', { text: e.booking.property }), el('td', { class: 'num', text: fmt(e.booking.date) }), el('td', { class: 'num', text: e.booking.weeks + ' weeks' }), el('td', { class: 'num', text: '£' + e.booking.rent }), el('td', { class: 'small', text: c ? c.region + ' · ' + c.band + ' · ' + c.rentBand : 'Outside the chart: agreed case by case' }), el('td', { class: 'num' }, el('b', { text: c ? inr(c.amount) : 'To be agreed' })), el('td', null, pill(e.booking.paid ? 'Paid' : 'Payable', e.booking.paid ? 'good' : 'warn'))); }),
+        el('tr', { class: 'total' }, el('td', { colSpan: 6, text: 'Total' }), el('td', { class: 'num' }, el('b', { text: inr(tot) })), el('td'))))) : el('div', { class: 'empty', text: 'Commission appears here as soon as a student you referred confirms a booking.' })),
+    el('section', { class: 'card' }, el('h2', { text: 'Your rate chart: Plan ' + p.plan }), el('p', { class: 'small muted', text: 'In INR per confirmed booking, by region, tenancy length and weekly rent.' }), chartTable(S.B.chart),
+      el('p', { class: 'tiny muted', text: 'Commission becomes payable as set out in the Payment Terms of your agreement.' }))
+  ];
+}
+function pAgreement() {
+  const p = S.B.partner;
+  return [
+    el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Your agreement' }), el('div', { class: 'sub', text: 'Referral Partnership Agreement with Sort My Living' }))),
+    el('section', { class: 'card' }, el('dl', { class: 'facts wide' }, [['Portal login (one per consultancy)', p.login], ['Agreement number', p.contractNo || 'Ask your contact'], ['Signed on', p.signedOn ? fmt(new Date(p.signedOn).getTime()) : 'Ask your contact'], ['Commission plan', 'Plan ' + p.plan], ['Your contact at Sort My Living', p.smlPoc || 'Partnerships desk'], ['Partnerships desk', 'partnerships@sortmyliving.com']].map(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])),
+      el('p', { class: 'small muted', style: { marginTop: '12px' }, text: 'For a copy of your signed agreement, ask your Sort My Living contact.' }))
+  ];
+}
+function render() {
+  const keep = {}; document.querySelectorAll('form .in').forEach((n) => { if (n.id) keep[n.id] = n.value; });
+  const app = document.getElementById('app'); app.textContent = '';
+  if (!S.token) { app.append(vLogin()); return; }
+  if (!S.B) { app.append(el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('h1', { text: S.loading ? 'Loading your portal' : 'Could not load your portal' }), el('p', { class: 'muted', text: S.loading ? 'One moment.' : 'Check your connection and reload the page.' })))); return; }
+  const p = S.B.partner;
+  const nav = (id, label) => el('button', { class: 'nav' + (S.view === id ? ' on' : ''), type: 'button', 'aria-current': S.view === id ? 'page' : null, onclick: () => { S.view = id; S.open = null; render(); window.scrollTo(0, 0); }, text: label });
+  const views = { overview: pOverview, enquiries: pEnquiries, refer: pRefer, commission: pCommission, agreement: pAgreement };
+  add(app, [
+    el('header', { class: 'top' }, el('div', { class: 'brand' }, el('span', { class: 'mark', text: 'SML' }), el('div', null, el('b', { text: 'Partner Portal' }), el('div', { class: 'tiny', text: 'Sort My Living' }))),
+      el('nav', { class: 'navs', 'aria-label': 'Portal sections' }, nav('overview', 'Overview'), nav('enquiries', 'Enquiries'), nav('refer', 'Refer a student'), nav('commission', 'Commission'), nav('agreement', 'Agreement')),
+      el('div', { class: 'who small' }, p.name, ' ', el('button', { class: 'linkbtn', type: 'button', onclick: async () => { await call('pApi', S.token, 'signOut', {}); S.token = null; stash('sml_pp_token', null); S.B = null; S.login = { step: 'email', email: '', msg: '', err: '' }; render(); }, text: 'Sign out' }))),
+    el('main', { class: 'main' }, views[S.view]()),
+    S.toast ? el('div', { class: 'toast', role: 'status', text: S.toast }) : null
+  ]);
+  if (S.view === 'refer') Object.keys(keep).forEach((id) => { const n = document.getElementById(id); if (n && !n.value) n.value = keep[id]; });
+}
+S.token = stash('sml_pp_token'); render(); if (S.token) load(); else S.loading = false;
+setInterval(() => { if (S.token && S.B && !S.busy && document.visibilityState === 'visible' && S.view !== 'refer') load(); }, 120000);
+</script>
+</body>
+</html>
