@@ -110,6 +110,9 @@ var B2C = (function () {
   var COUNTRIES = ['UK', 'Ireland', 'Australia', 'USA', 'Canada', 'New Zealand', 'Germany', 'France', 'Netherlands', 'UAE', 'Other'];
   var SOURCES = ['Website', 'Consultancy', 'Other'];
   var ROOMS = ['Ensuite', 'Studio', 'Shared Apartment', 'Twin / Shared Room', 'Private Rental', 'Homestay'];
+  var OPERATORS = ['Unite Students', 'iQ Student Accommodation', 'Chapter', 'Scape', 'Urbanest', 'Vita Student', 'Yugo', 'Student Roost', 'Homes for Students', 'CRM Students', 'Amber', 'uhomes', 'Other'];
+  var CURRENCY = { UK: 'GBP', Ireland: 'EUR', Germany: 'EUR', France: 'EUR', Netherlands: 'EUR', Australia: 'AUD', 'New Zealand': 'NZD', USA: 'USD', Canada: 'CAD', UAE: 'AED', Other: 'GBP' };
+  var FILE_KINDS = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'], FILE_MAX = 10485760, FILES_PER_STUDENT = 20;
   var DAY = 864e5, CLAIM_CAP = 15;
   function fail(m) { throw new Error(m); }
   function str(v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 160); }
@@ -131,7 +134,10 @@ var B2C = (function () {
   function canSee(d, u, l) { return mgr(u) || l.rep === u.id || claimable(d, u, l); }
   function canWork(u, l) { return mgr(u) || l.rep === u.id; }
   function seesSupplier(u) { return u.role === 'super' || !!u.supplier; }
-  function view(d, l, u) { var r = d.users.filter(function (x) { return x.id === l.rep; })[0], cv = l.rep || l.held ? [] : covers(d, l.country); var o = Object.assign({}, l, { repName: r ? r.name : '', claimBy: l.rep ? '' : l.held ? 'With managers' : cv.length ? cv.map(function (x) { return x.name; }).join(' or ') : 'Any rep' }); if (!u || !seesSupplier(u)) delete o.sup; return o; }
+  /* contract files: only the rep on the student, managers, co-founders and the super admin; the storage location never leaves the server */
+  function view(d, l, u) { var r = d.users.filter(function (x) { return x.id === l.rep; })[0], cv = l.rep || l.held ? [] : covers(d, l.country); var o = Object.assign({}, l, { repName: r ? r.name : '', claimBy: l.rep ? '' : l.held ? 'With managers' : cv.length ? cv.map(function (x) { return x.name; }).join(' or ') : 'Any rep' }); if (!u || !seesSupplier(u)) delete o.sup; o.files = u && canWork(u, l) ? (l.files || []).map(function (f) { return { id: f.id, name: f.name, kind: f.kind, size: f.size, at: f.at, by: f.by }; }) : []; return o; }
+  function isoDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || '') && !isNaN(Date.parse(v)) ? v : ''; }
+  function fileOf(l, id) { return (l.files || []).filter(function (f) { return f.id === id; })[0] || fail('That file was not found.'); }
 
   function newLead(d, a, by, now) {
     var student = str(a.student, 80), phone = str(a.phone, 30); if (!student || phone.replace(/\D/g, '').length < 7) fail('Add the student\'s name and a phone number.');
@@ -156,7 +162,7 @@ var B2C = (function () {
 
     if (name === 'boot') {
       var mine = d.leads.filter(function (l) { return canSee(d, u, l); }).map(function (l) { return view(d, l, u); });
-      var out = { cap: CLAIM_CAP, myOpen: openCount(d, u.id), me: { id: u.id, name: u.name, role: u.role, countries: u.countries || [], supplier: seesSupplier(u) }, leads: mine, statuses: STATUSES, lost: LOST, countries: COUNTRIES, sources: SOURCES, rooms: ROOMS, now: now };
+      var out = { cap: CLAIM_CAP, myOpen: openCount(d, u.id), me: { id: u.id, name: u.name, role: u.role, countries: u.countries || [], supplier: seesSupplier(u) }, leads: mine, statuses: STATUSES, lost: LOST, countries: COUNTRIES, sources: SOURCES, rooms: ROOMS, operators: OPERATORS, currency: CURRENCY, fileKinds: FILE_KINDS, fileMax: FILE_MAX, now: now };
       if (mgr(u)) {
         out.team = d.users.map(function (x) { var own = d.leads.filter(function (l) { return l.rep === x.id; }), closed = own.filter(function (l) { return !isOpen(l); }).length, booked = own.filter(function (l) { return l.status === 'Booking Confirmed'; }).length;
           return { id: x.id, name: x.name, email: x.email, role: x.role, countries: x.countries || [], active: x.active, supplier: x.role === 'super' || !!x.supplier, open: own.filter(isOpen).length, due: own.filter(function (l) { return isOpen(l) && l.nextAt && l.nextAt <= now; }).length, booked: booked, conv: closed ? Math.round(booked / closed * 100) + '%' : 'n/a' }; });
@@ -172,6 +178,18 @@ var B2C = (function () {
       var amt = Number(a.expected); if (!str(a.supplier, 80)) fail('Add the supplier this was booked through.'); if (!(amt >= 0)) fail('Add the commission expected from the supplier.');
       sl.sup = { supplier: str(a.supplier, 80), expected: Math.round(amt * 100) / 100, currency: ['GBP', 'INR', 'USD', 'EUR', 'AUD', 'CAD', 'AED'].indexOf(a.currency) >= 0 ? a.currency : 'GBP', received: !!a.received, receivedOn: a.received ? (/^\d{4}-\d{2}-\d{2}$/.test(a.receivedOn || '') ? a.receivedOn : new Date(now + 5.5 * 36e5).toISOString().slice(0, 10)) : '', by: u.name, at: now };
       log('supplier', sl.id, sl.sup.supplier + (sl.sup.received ? ' received' : ' expected')); return {};
+    }
+    /* the server stores the file itself; these calls only keep the list and decide who may touch it */
+    if (name === 'fileCheck') { var fc = lead(a.id); if (!canWork(u, fc)) fail('Only the rep on this student, managers and co-founders can add contract files.'); if (!fc.booking) fail('Record the booking first, then upload the contract.'); if ((fc.files || []).length >= FILES_PER_STUDENT) fail('This student already has ' + FILES_PER_STUDENT + ' files. Remove one first.'); return { lead: fc.id, uid: u.id }; }
+    if (name === 'fileAdd') { var fa = lead(a.id); if (!canWork(u, fa) || a.uid !== u.id) fail('Only the rep on this student, managers and co-founders can add contract files.'); var f = a.file || {};
+      if (FILE_KINDS.indexOf(f.kind) < 0) fail('Upload a PDF or a photo (JPG, PNG, WEBP or HEIC).'); if (!(f.size > 0 && f.size <= FILE_MAX)) fail('Each file can be up to 10 MB.');
+      fa.files = fa.files || []; if (fa.files.length >= FILES_PER_STUDENT) fail('This student already has ' + FILES_PER_STUDENT + ' files. Remove one first.');
+      d.seq++; var nf = { id: 'F' + d.seq, name: str(f.name, 120) || 'contract', kind: f.kind, size: f.size, path: String(f.path), at: now, by: u.name }; fa.files.push(nf);
+      fa.timeline.push({ t: now, by: u.name, text: 'Contract file uploaded: ' + nf.name + '.' }); log('file_add', fa.id, nf.name); return { file: nf.id };
+    }
+    if (name === 'fileGet') { var fg = lead(a.id); if (!canWork(u, fg)) fail('Only the rep on this student, managers and co-founders can open contract files.'); var gf = fileOf(fg, a.file); log('file_open', fg.id, gf.name); return { path: gf.path, name: gf.name }; }
+    if (name === 'fileDrop') { var fd = lead(a.id), df = fileOf(fd, a.file); if (!(mgr(u) || (canWork(u, fd) && df.by === u.name))) fail('Only managers, co-founders or the person who uploaded it can remove a file.');
+      fd.files = fd.files.filter(function (x) { return x.id !== df.id; }); fd.timeline.push({ t: now, by: u.name, text: 'Contract file removed: ' + df.name + '.' }); log('file_remove', fd.id, df.name); return { path: df.path };
     }
     if (name === 'addLead') { var nl = newLead(d, a, u.name, now); log('lead_add', nl.id, nl.source); return { id: nl.id, rep: nl.rep }; }
     if (name === 'importLeads') {
@@ -189,10 +207,16 @@ var B2C = (function () {
       if (status === 'Lost') { if (LOST.indexOf(a.lost) < 0) fail('Pick why this student was lost.'); l.lost = a.lost; l.nextAt = 0; l.nextNote = ''; }
       else if (status === 'On Hold') { if (!/^\d{4}-\d{2}-\d{2}$/.test(a.revisit || '')) fail('On hold needs a date to look at this student again.'); l.revisit = a.revisit; l.nextAt = Date.parse(a.revisit + 'T05:30:00Z'); l.nextNote = 'Revisit: ' + (note || 'on hold'); }
       else if (status === 'Booking Confirmed') {
-        var b = a.booking || l.booking || fail('Add the booking details.'), weeks = Math.round(Number(b.weeks)), rin = Number(b.rent);
-        if (!str(b.property, 120) || !(weeks >= 1) || !(rin > 0)) fail('Add the property, the number of weeks and the rent.');
-        var unit = b.rentUnit === 'month' ? 'month' : 'week', wk = Math.round(unit === 'month' ? rin * 12 / 52 : rin);
-        l.booking = { property: str(b.property, 120), weeks: weeks, rentEntered: rin, rentUnit: unit, rent: wk, value: wk * weeks, date: /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : new Date(now + 5.5 * 36e5).toISOString().slice(0, 10) }; l.nextAt = 0; l.nextNote = '';
+        var b = a.booking || l.booking || fail('Add the booking details.'), rin = Number(b.rentEntered != null && a.booking == null ? b.rentEntered : b.rent);
+        var mi = isoDate(b.moveIn), mo = isoDate(b.moveOut), weeks = mi && mo && Date.parse(mo) > Date.parse(mi) ? Math.round((Date.parse(mo) - Date.parse(mi)) / (7 * DAY)) : Math.round(Number(b.weeks));
+        if (!str(b.property, 120)) fail('Add the property the student booked.');
+        if (!str(b.operator, 80)) fail('Add the supplier or operator it was booked with.');
+        if (mi && mo && Date.parse(mo) <= Date.parse(mi)) fail('The move-out date has to be after the move-in date.');
+        if (!(weeks >= 1)) fail('Add the move-in and move-out dates, or the number of weeks.');
+        if (!(rin > 0)) fail('Add the rent.');
+        var unit = b.rentUnit === 'month' ? 'month' : 'week', wk = Math.round(unit === 'month' ? rin * 12 / 52 : rin), dep = Number(b.depositAmount);
+        var prev = l.booking || {};
+        l.booking = { property: str(b.property, 120), operator: str(b.operator, 80), city: str(b.city, 60) || l.city, room: ROOMS.indexOf(b.room) >= 0 ? b.room : '', moveIn: mi, moveOut: mo, weeks: weeks, rentEntered: rin, rentUnit: unit, rent: wk, value: wk * weeks, currency: CURRENCY[l.country] || 'GBP', ref: str(b.ref, 60), depositPaid: !!b.depositPaid, deposit: b.depositPaid && dep > 0 ? Math.round(dep * 100) / 100 : 0, date: isoDate(b.date) || prev.date || new Date(now + 5.5 * 36e5).toISOString().slice(0, 10) }; l.nextAt = 0; l.nextNote = '';
       } else {
         if (l.booking && status !== l.status) { l.timeline.push({ t: now, by: u.name, text: 'Booking cancelled (' + l.booking.property + ').' }); l.booking = null; delete l.sup; }
         if (!(a.nextAt > now - 6e4)) fail('Set the next follow-up date and time.'); l.nextAt = a.nextAt; l.nextNote = str(a.nextNote, 160);
@@ -220,7 +244,7 @@ var B2C = (function () {
     }
     fail('Unknown request.');
   }
-  return { STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route };
+  return { OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route };
 })();
 
 "use strict";
@@ -251,8 +275,10 @@ async function api(name, args, okMsg) {
   } catch (e) { if (name !== 'event') { if (!B) S.gate = 'email'; toast('Could not reach the server. Check your connection and try again.', true); } return null; }
   finally { if (name !== 'event') busy(-1); }
 }
-const CUR = (l) => ({ UK: '£', Ireland: '€', Germany: '€', France: '€', Netherlands: '€', Australia: 'A$', 'New Zealand': 'NZ$', USA: '$', Canada: 'C$', UAE: 'AED ' }[l && l.country] || '£');
+const CUR = (l) => (l && l.booking && SYM[l.booking.currency]) || ({ UK: '£', Ireland: '€', Germany: '€', France: '€', Netherlands: '€', Australia: 'A$', 'New Zealand': 'NZ$', USA: '$', Canada: 'C$', UAE: 'AED ' }[l && l.country] || '£');
 const fmt = (t) => t ? new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '';
+const fmtD = (iso) => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+const SYM = { GBP: '£', EUR: '€', AUD: 'A$', NZD: 'NZ$', USD: '$', CAD: 'C$', AED: 'AED ', INR: '₹' };
 const fmtDT = (t) => t ? new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 const tone = (s) => ({ 'Booking Confirmed': 'good', Lost: 'crit', 'On Hold': 'warn', New: 'blue' }[s] || 'teal');
 const pill = (t, k) => el('span', { class: 'pill ' + (k || ''), text: t });
@@ -282,14 +308,15 @@ function importBox() {
 }
 
 function detail(l) {
-  const can = isMgr() || l.rep === B.me.id, st = S.status || l.status, b = l.booking;
+  const can = isMgr() || l.rep === B.me.id, canFiles = can, st = S.status || l.status, b = l.booking;
   const row = (k, v) => v ? [el('dt', { text: k }), el('dd', { text: v })] : null;
-  const live = () => { const n = document.getElementById('ld_calc'); if (!n) return; const w = +val('ld_weeks'), r = +val('ld_rent'), wk = Math.round(val('ld_unit') === 'month' ? r * 12 / 52 : r); n.textContent = w > 0 && r > 0 ? 'About ' + CUR(l) + wk.toLocaleString('en-GB') + ' a week, contract value ' + CUR(l) + (wk * w).toLocaleString('en-GB') : ''; };
+  const live = () => { const n = document.getElementById('ld_calc'); if (!n) return; const mi = val('ld_in'), mo = val('ld_out'), dw = mi && mo && Date.parse(mo) > Date.parse(mi) ? Math.round((Date.parse(mo) - Date.parse(mi)) / (7 * DAY)) : 0; const we = document.getElementById('ld_weeks'); if (dw && we) we.value = dw; const w = dw || +val('ld_weeks'), r = +val('ld_rent'), wk = Math.round(val('ld_unit') === 'month' ? r * 12 / 52 : r); n.textContent = w > 0 && r > 0 ? w + ' weeks at about ' + CUR(l) + wk.toLocaleString('en-GB') + ' a week: contract value ' + CUR(l) + (wk * w).toLocaleString('en-GB') : ''; };
   return el('aside', { class: 'card detail', 'aria-label': 'Student ' + l.student },
     el('div', { class: 'row', style: { justifyContent: 'space-between' } }, el('div', null, el('h2', { text: l.student }), el('div', { class: 'small muted', text: l.id + ' · received ' + fmt(l.received) })), btn('Close', () => { S.open = null; S.status = null; render(); }, 'sm')),
     el('div', { class: 'row', style: { margin: '8px 0' } }, pill(l.status, tone(l.status)), pill(l.source === 'Consultancy' ? 'From ' + (l.partner || 'a consultancy') : l.source, ''), l.dupOf.length ? pill('Same phone as ' + l.dupOf.join(', '), 'warn') : null),
     el('dl', { class: 'facts' }, row('Phone', l.phone), row('Email', l.email), row('Going to', [l.city, l.country].filter(Boolean).join(', ')), row('University', l.uni), row('Intake', l.intake), row('Budget', l.budget), row('Room', l.room), row('Rep', l.repName || (l.held ? 'With co-founders and managers' : 'To be claimed by: ' + l.claimBy)), row('Next follow-up', l.nextAt ? fmtDT(l.nextAt) + (l.nextNote ? ' · ' + l.nextNote : '') : ''), row('Options shared', l.shared), row('Lost because', l.lost)),
-    b ? el('div', { class: 'note', style: { marginTop: '10px' } }, el('b', { text: 'Booked: ' + b.property }), el('div', { class: 'small', text: b.date + ' · ' + b.weeks + ' weeks at ' + CUR(l) + b.rentEntered + ' a ' + b.rentUnit + (b.rentUnit === 'month' ? ' (' + CUR(l) + b.rent + ' a week)' : '') + ' · contract value ' + CUR(l) + b.value.toLocaleString('en-GB') })) : null,
+    b ? el('div', { class: 'note', style: { marginTop: '10px' } }, el('b', { text: 'Booked: ' + b.property + (b.room ? ' (' + b.room + ')' : '') }), el('dl', { class: 'facts', style: { marginTop: '6px' } }, row('Supplier', b.operator), row('City', b.city), row('Move in', b.moveIn ? fmtD(b.moveIn) : ''), row('Move out', b.moveOut ? fmtD(b.moveOut) : ''), row('Tenancy', b.weeks + ' weeks'), row('Rent', CUR(l) + Number(b.rentEntered).toLocaleString('en-GB') + ' a ' + b.rentUnit + (b.rentUnit === 'month' ? ' (about ' + CUR(l) + b.rent + ' a week)' : '')), row('Contract value', CUR(l) + b.value.toLocaleString('en-GB')), row('Booking reference', b.ref), row('Deposit', b.depositPaid ? 'Paid' + (b.deposit ? ': ' + CUR(l) + b.deposit.toLocaleString('en-GB') : '') : 'Not paid yet'), row('Booked on', fmtD(b.date)))) : null,
+    b && canFiles ? filesBox(l) : null,
     b && B.me.supplier ? supplierBox(l) : null,
     !l.rep && !isMgr() ? el('div', { class: 'row', style: { marginTop: '12px' } }, btn('Claim this student', () => api('take', { id: l.id }, 'This student is now yours.'), 'primary'), el('span', { class: 'small muted', text: 'You have ' + B.myOpen + ' of ' + B.cap + ' active students.' })) : null,
     isMgr() ? el('div', { class: 'row', style: { marginTop: '12px', alignItems: 'flex-end' } }, field('Transfer to', select('ld_to', [['', 'Release for reps to claim']].concat(B.team.filter((x) => x.role === 'rep' && x.active).map((x) => [x.id, x.name + ' (' + x.countries.join(', ') + ')'])), l.rep)), btn('Transfer', () => api('assign', { id: l.id, to: val('ld_to') }, 'Transferred.'), 'sm')) : null,
@@ -297,11 +324,58 @@ function detail(l) {
       field('Status after this', select('ld_status', B.statuses, st, (e) => { S.status = e.target.value; render(); })),
       st === 'Lost' ? field('Why was it lost', select('ld_lost', [['', 'Choose']].concat(B.lost), l.lost || '')) : null,
       st === 'On Hold' ? field('Look at this again on', input({ id: 'ld_revisit', type: 'date', value: l.revisit || '' })) : null,
-      st === 'Booking Confirmed' ? el('div', { class: 'form-grid' }, field('Property and room', input({ id: 'ld_prop', value: b ? b.property : '' })), field('Tenancy (weeks)', input({ id: 'ld_weeks', type: 'number', min: 1, value: b ? b.weeks : '', oninput: live })), field('Rent (' + CUR(l).trim() + ')', input({ id: 'ld_rent', type: 'number', min: 1, value: b ? b.rentEntered : '', oninput: live })), field('Rent is per', select('ld_unit', [['week', 'Week'], ['month', 'Month']], b ? b.rentUnit : 'week', live)), el('div', { class: 'small muted', id: 'ld_calc' })) : null,
+      st === 'Booking Confirmed' ? [el('datalist', { id: 'ops' }, B.operators.map((o) => el('option', { value: o }))), el('div', { class: 'form-grid' }, field('Property name', input({ id: 'ld_prop', placeholder: 'iQ Shoreditch', value: b ? b.property : '' })), field('Supplier or operator', input({ id: 'ld_op', list: 'ops', placeholder: 'Unite Students, iQ, Amber...', value: b ? b.operator : '' })), field('City', input({ id: 'ld_city', value: b ? b.city : l.city || '' })), field('Room type', select('ld_room', [['', 'Choose']].concat(B.rooms), b ? b.room : l.room || '')),
+        field('Move-in date', input({ id: 'ld_in', type: 'date', value: b ? b.moveIn : l.movein || '', onchange: live })), field('Move-out date', input({ id: 'ld_out', type: 'date', value: b ? b.moveOut : '', onchange: live })), field('Tenancy (weeks)', input({ id: 'ld_weeks', type: 'number', min: 1, value: b ? b.weeks : '', oninput: live })),
+        field('Rent (' + CUR(l).trim() + ')', input({ id: 'ld_rent', type: 'number', min: 1, value: b ? b.rentEntered : '', oninput: live })), field('Rent is per', select('ld_unit', [['week', 'Week'], ['month', 'Month']], b ? b.rentUnit : 'week', live)), field('Booking reference (from the supplier)', input({ id: 'ld_ref', value: b ? b.ref : '' })),
+        field('Deposit', select('ld_dep', [['no', 'Not paid yet'], ['yes', 'Paid']], b && b.depositPaid ? 'yes' : 'no')), field('Deposit amount (' + CUR(l).trim() + ')', input({ id: 'ld_depamt', type: 'number', min: 0, value: b && b.deposit ? b.deposit : '' })), el('div', { class: 'small muted', id: 'ld_calc' })), el('p', { class: 'small muted', text: 'Weeks are worked out from the move-in and move-out dates when both are filled in. Upload the contract copy after saving.' })] : null,
       !['Lost', 'On Hold', 'Booking Confirmed'].includes(st) ? el('div', { class: 'form-grid' }, field('Next follow-up', input({ id: 'ld_next', type: 'datetime-local', value: localInput(Math.max(l.nextAt || 0, NOW() + DAY)) })), field('What to do then', input({ id: 'ld_nnote', value: '' })), field('Options shared so far', input({ id: 'ld_shared', value: l.shared || '' }))) : null,
       field('What happened', el('textarea', { class: 'in', id: 'ld_note', rows: 3, placeholder: 'Spoke to the student, she wants...' })),
-      el('div', { class: 'row' }, btn('Save', () => { const a = { id: l.id, status: val('ld_status'), note: val('ld_note'), lost: val('ld_lost'), revisit: val('ld_revisit'), nextAt: val('ld_next') ? new Date(val('ld_next')).getTime() : 0, nextNote: val('ld_nnote') }; if (document.getElementById('ld_shared')) a.shared = val('ld_shared'); if (a.status === 'Booking Confirmed') a.booking = { property: val('ld_prop'), weeks: val('ld_weeks'), rent: val('ld_rent'), rentUnit: val('ld_unit') }; api('update', a).then((r) => { if (r) { S.status = null; toast('Saved.'); } }); }, 'primary'))) : null,
+      el('div', { class: 'row' }, btn('Save', () => { const a = { id: l.id, status: val('ld_status'), note: val('ld_note'), lost: val('ld_lost'), revisit: val('ld_revisit'), nextAt: val('ld_next') ? new Date(val('ld_next')).getTime() : 0, nextNote: val('ld_nnote') }; if (document.getElementById('ld_shared')) a.shared = val('ld_shared'); if (a.status === 'Booking Confirmed') a.booking = { property: val('ld_prop'), operator: val('ld_op'), city: val('ld_city'), room: val('ld_room'), moveIn: val('ld_in'), moveOut: val('ld_out'), weeks: val('ld_weeks'), rent: val('ld_rent'), rentUnit: val('ld_unit'), ref: val('ld_ref'), depositPaid: val('ld_dep') === 'yes', depositAmount: val('ld_depamt') }; if (a.status === 'Booking Confirmed' && l.status === 'Booking Confirmed' && !a.note) a.note = 'Booking details updated.'; api('update', a).then((r) => { if (r) { S.status = null; toast('Saved.'); } }); }, 'primary'))) : null,
     el('h3', { class: 'sec', style: { marginTop: '16px' }, text: 'History' }), el('ul', { class: 'tl' }, l.timeline.slice().reverse().map((e) => el('li', null, el('div', { class: 'small muted', text: fmtDT(e.t) + ' · ' + e.by }), el('div', { text: e.text })))));
+}
+
+function filesBox(l) {
+  const kb = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  const open = async (f) => { const w = window.open('', '_blank'); if (w) { try { w.opener = null; w.document.title = 'Opening ' + f.name; w.document.body.textContent = 'Opening ' + f.name + '...'; } catch (e) { /* cross-window */ } } const r = await api('fileOpen', { id: l.id, file: f.id }); if (r && r.url) { if (w) w.location.href = r.url; else location.assign(r.url); } else if (w) w.close(); };
+  const upload = async (files) => {
+    for (const f of Array.from(files || [])) {
+      if (B.fileKinds.indexOf(f.type) < 0) { toast(f.name + ': upload a PDF or a photo (JPG, PNG, WEBP or HEIC).', true); continue; }
+      if (f.size > B.fileMax) { toast(f.name + ' is over 10 MB.', true); continue; }
+      S.uploading = f.name; render();
+      const st = await api('fileStart', { id: l.id, name: f.name, type: f.type, size: f.size });
+      if (!st) { S.uploading = ''; render(); return; }
+      let put = null; busy(1); try { put = await fetch(st.url, { method: 'PUT', headers: { 'Content-Type': f.type, 'x-upsert': 'false', 'cache-control': 'max-age=3600' }, body: f, credentials: 'omit' }); } catch (e) { put = null; } finally { busy(-1); }
+      S.uploading = '';
+      if (!put || !put.ok) { toast('The upload of ' + f.name + ' did not go through. Check your connection and try again.', true); continue; }
+      await api('fileDone', { ticket: st.ticket }, 'Uploaded ' + f.name + '.');
+    }
+  };
+  const files = l.files || [];
+  return el('div', { class: 'card', style: { marginTop: '10px', padding: '12px' } }, el('h3', { class: 'sec', text: 'Contract and booking documents' }),
+    el('div', { class: 'small muted', style: { margin: '2px 0 8px' }, text: 'Tenancy agreement, booking confirmation, receipts. PDF or photos, up to 10 MB each. Only the rep on this student, managers and co-founders can open them, through a link that works for 5 minutes, and each opening is recorded.' }),
+    files.length ? el('ul', { class: 'tl', style: { margin: '0 0 8px' } }, files.map((f) => el('li', null, el('div', { class: 'row', style: { justifyContent: 'space-between', alignItems: 'center' } }, el('div', null, el('b', { text: f.name }), el('div', { class: 'small muted', text: kb(f.size) + ' · ' + fmtDT(f.at) + ' · ' + f.by })), el('div', { class: 'row' }, btn('Open', () => open(f), 'sm'), isMgr() || f.by === B.me.name ? btn('Remove', () => { if (S.confirmRm === f.id) { S.confirmRm = ''; api('fileRemove', { id: l.id, file: f.id }, 'Removed ' + f.name + '.'); } else { S.confirmRm = f.id; toast('Click Remove again to delete ' + f.name + '.'); } }, 'sm') : null))))) : el('div', { class: 'small', style: { margin: '0 0 8px', color: 'var(--warn)' }, text: 'No contract uploaded yet.' }),
+    S.uploading ? el('div', { class: 'small', text: 'Uploading ' + S.uploading + '...' }) : el('label', { class: 'btn sm primary', style: { cursor: 'pointer', display: 'inline-block' } }, 'Upload contract or document', el('input', { type: 'file', accept: B.fileKinds.join(',') + ',.pdf,.heic', multiple: true, style: { display: 'none' }, onchange: (e) => upload(e.target.files) })));
+}
+
+function vBookings() {
+  const booked = B.leads.filter((l) => l.booking && l.status === 'Booking Confirmed'), sup = B.me.supplier;
+  const keyOf = { operator: (l) => l.booking.operator || 'Not recorded', city: (l) => (l.booking.city || l.city || 'Not recorded') + ', ' + l.country, month: (l) => (l.booking.date || '').slice(0, 7) }[S.bkBy || 'operator'];
+  const money = (m) => Object.keys(m).filter((c) => m[c]).map((c) => (SYM[c] || c + ' ') + Math.round(m[c]).toLocaleString('en-GB')).join(' + ') || '-';
+  const groups = {}; booked.forEach((l) => { const k = keyOf(l); const g = groups[k] = groups[k] || { n: 0, value: {}, exp: {}, rec: {}, docs: 0 }; g.n++; g.value[l.booking.currency] = (g.value[l.booking.currency] || 0) + l.booking.value; if (l.files && l.files.length) g.docs++; if (l.sup) { g.exp[l.sup.currency] = (g.exp[l.sup.currency] || 0) + l.sup.expected; if (l.sup.received) g.rec[l.sup.currency] = (g.rec[l.sup.currency] || 0) + l.sup.expected; } });
+  const keys = Object.keys(groups).sort((a, b) => S.bkBy === 'month' ? b.localeCompare(a) : groups[b].n - groups[a].n);
+  const mName = (k) => k ? new Date(k + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Not recorded';
+  const noDoc = booked.filter((l) => !(l.files || []).length);
+  return [
+    el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Bookings' }), el('div', { class: 'sub', text: booked.length + (booked.length === 1 ? ' confirmed booking. ' : ' confirmed bookings. ') + 'Contract values are in each country\'s own currency.' + (sup ? ' Supplier commission is shown because you have access to it.' : '') }))),
+    noDoc.length ? el('div', { class: 'note', style: { background: 'var(--warn-soft)', color: 'var(--warn)', marginBottom: '12px' } }, el('b', { text: noDoc.length + (noDoc.length === 1 ? ' booking has' : ' bookings have') + ' no contract uploaded: ' }), noDoc.slice(0, 8).map((l) => l.student).join(', ') + (noDoc.length > 8 ? ' and more.' : '.')) : null,
+    el('div', { class: 'chips' }, [['operator', 'By supplier'], ['city', 'By city'], ['month', 'By month booked']].map(([k, t]) => el('button', { class: 'chip' + ((S.bkBy || 'operator') === k ? ' on' : ''), type: 'button', onclick: () => { S.bkBy = k; render(); } }, t))),
+    el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, keys.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, [{ operator: 'Supplier', city: 'City', month: 'Month booked' }[S.bkBy || 'operator'], 'Bookings', 'Contract value', 'Contract uploaded', sup ? 'Commission expected' : null, sup ? 'Commission received' : null].filter(Boolean).map((h) => el('th', { text: h })))),
+      el('tbody', null, keys.map((k) => { const g = groups[k]; return el('tr', null, el('td', null, el('b', { text: S.bkBy === 'month' ? mName(k) : k })), el('td', { class: 'num', text: g.n }), el('td', { text: money(g.value) }), el('td', { class: 'num', text: g.docs + ' of ' + g.n }), sup ? el('td', { text: money(g.exp) }) : null, sup ? el('td', { text: money(g.rec) }) : null); })))) : el('div', { class: 'empty', text: 'No confirmed bookings yet.' })),
+    booked.length ? el('section', { class: 'card', style: { padding: 0, overflow: 'hidden', marginTop: '14px' } }, el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Property', 'Supplier', 'Move in', 'Weeks', 'Contract value', 'Rep', 'Contract', sup ? 'Commission' : null].filter(Boolean).map((h) => el('th', { text: h })))),
+      el('tbody', null, booked.slice().sort((a, b) => (b.booking.date || '').localeCompare(a.booking.date || '')).map((l) => el('tr', { style: { cursor: 'pointer' }, tabindex: 0, onclick: () => { S.view = 'leads'; S.filter = 'All'; S.open = l.id; S.status = null; render(); window.scrollTo(0, 0); } },
+        el('td', null, el('b', { text: l.student }), el('div', { class: 'small muted', text: l.id + (l.source === 'Consultancy' ? ' · ' + (l.partner || 'consultancy') : '') })), el('td', null, l.booking.property, el('div', { class: 'small muted', text: [l.booking.room, l.booking.city].filter(Boolean).join(', ') })), el('td', { text: l.booking.operator || '' }), el('td', { text: l.booking.moveIn ? fmtD(l.booking.moveIn) : '' }), el('td', { class: 'num', text: l.booking.weeks }), el('td', { text: CUR(l) + l.booking.value.toLocaleString('en-GB') }), el('td', { text: l.repName || '' }),
+        el('td', null, (l.files || []).length ? pill((l.files || []).length + (l.files.length === 1 ? ' file' : ' files'), 'good') : pill('Missing', 'warn')), sup ? el('td', null, l.sup ? pill((SYM[l.sup.currency] || '') + l.sup.expected.toLocaleString('en-GB') + (l.sup.received ? ' received' : ' expected'), l.sup.received ? 'good' : 'blue') : el('span', { class: 'muted', text: 'Not recorded' })) : null)))))) : null
+  ];
 }
 
 function supplierBox(l) {
@@ -316,7 +390,7 @@ function vLeads() {
   const mgr = isMgr(), all = B.leads, mineOpen = all.filter((l) => l.rep || mgr);
   let rows = all.filter((l) => S.view === 'open' ? !l.rep : (mgr ? true : l.rep === B.me.id));
   if (mgr && S.view !== 'open') { if (S.rep !== 'all') rows = rows.filter((l) => (S.rep === 'none' ? !l.rep : l.rep === S.rep)); if (S.country !== 'all') rows = rows.filter((l) => l.country === S.country); if (S.source !== 'all') rows = rows.filter((l) => l.source === S.source); }
-  const base = rows, F = { All: () => true, 'Due now': due, New: (l) => l.status === 'New', 'In progress': (l) => B2C.group(l) === 'progress', 'On hold': (l) => B2C.group(l) === 'hold', Booked: (l) => B2C.group(l) === 'booked', Lost: (l) => B2C.group(l) === 'lost' };
+  const base = rows, F = { All: () => true, 'Due now': due, New: (l) => l.status === 'New', 'In progress': (l) => B2C.group(l) === 'progress' && l.status !== 'New', 'On hold': (l) => B2C.group(l) === 'hold', Booked: (l) => B2C.group(l) === 'booked', Lost: (l) => B2C.group(l) === 'lost' };
   rows = rows.filter(F[S.filter] || F.All);
   const q = S.q.toLowerCase().trim(); if (q) rows = rows.filter((l) => [l.student, l.phone, l.city, l.country, l.uni, l.id, l.partner].join(' ').toLowerCase().includes(q));
   rows = rows.slice().sort((a, b) => (due(b) - due(a)) || ((a.nextAt || 9e15) - (b.nextAt || 9e15)));
@@ -362,14 +436,14 @@ function render() {
   const app = document.getElementById('app'); app.textContent = '';
   if (!B) return add(app, gate());
   const mgr = isMgr(), openN = B.leads.filter((l) => !l.rep).length;
-  if ((S.view === 'team' && !mgr)) S.view = 'leads';
+  if ((S.view === 'team' || S.view === 'bookings') && !mgr) S.view = 'leads';
   const nav = (id, label, n) => el('button', { class: 'nav' + (S.view === id ? ' on' : ''), type: 'button', 'aria-current': S.view === id ? 'page' : null, onclick: () => { S.view = id; S.open = null; S.status = null; S.filter = 'All'; render(); window.scrollTo(0, 0); } }, label, n ? [' ', el('span', { class: 'pill warn', text: n })] : null);
   add(app, [
     B.viewer && B.viewer.role === 'super' ? el('div', { class: 'note', style: { borderRadius: 0, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', background: S.as ? 'var(--warn-soft)' : null, color: S.as ? 'var(--warn)' : null } }, S.as ? el('b', { text: 'You are viewing as ' + B.me.name + '. Anything you do here is recorded under their name.' }) : el('b', { text: 'Super admin.' }), 'Open the desk as', select('actas', (B.people || []).map((u) => [u.id === B.viewer.id ? '' : u.id, u.id === B.viewer.id ? 'Myself' : u.name + (u.role === 'rep' ? ' (' + u.countries.join(', ') + ')' : '')]), S.as, (e) => { S.as = e.target.value; S.view = 'leads'; S.open = null; S.status = null; S.filter = 'All'; S.rep = 'all'; S.country = 'all'; S.source = 'all'; S.uform = null; api('boot'); })) : null,
     el('header', { class: 'top' }, el('div', { class: 'brand' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { class: 'ptag', text: 'B2C Desk' })),
-      el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), mgr ? nav('team', 'Team and countries') : null),
+      el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), mgr ? nav('bookings', 'Bookings') : null, mgr ? nav('team', 'Team and countries') : null),
       el('div', { class: 'who small' }, (B.viewer || B.me).name, ' ', btn('Sign out', () => { const t = TOKEN; signedOut(''); server('signOut', [t, DEV]).catch(() => {}); }, 'sm'))),
-    el('main', { class: 'main' }, S.view === 'add' ? leadForm() : S.view === 'team' ? vTeam() : vLeads()),
+    el('main', { class: 'main' }, S.view === 'add' ? leadForm() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : vLeads()),
     S.toast ? el('div', { class: 'toast', role: 'status', text: S.toast, style: S.bad ? { background: '#B42318' } : null }) : null
   ]);
 }
