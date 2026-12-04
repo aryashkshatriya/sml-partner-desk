@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Opening file</title></head>
+<body style="font:16px/1.5 system-ui,sans-serif;max-width:460px;margin:15vh auto;padding:24px;text-align:center;color:#2C3E50"><p id="m">Opening the file…</p>
+<script>
+/* opens a file kept by the Sort My Living desks: the server checks who is signed in on this browser and hands back a link that works for 5 minutes */
+const API = "https://yowiepmkuejknpulslmi.supabase.co/functions/v1/api", fid = location.hash.slice(1), m = document.getElementById('m');
+const g = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+async function call(fn, args) { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }), credentials: 'omit', referrerPolicy: 'no-referrer' }); const j = await r.json(); return j.result || { ok: false, error: j.__error }; }
+(async () => {
+  if (!/^[a-f0-9]{24}$/.test(fid)) { m.textContent = 'This link is not complete.'; return; }
+  const dev = g('sml_pd_device'), tries = [];
+  ['sml2_', 'sml_'].forEach((p) => { const t = g(p + 'pd_token'); if (t && dev) tries.push(() => call('api', [t, dev, 'fileLink', { f: fid }])); const pt = g(p + 'pp_token'); if (pt) tries.push(() => call('pApi', [pt, 'fileLink', { f: fid }])); });
+  let last = null;
+  for (const t of tries) { try { const r = await t(); if (r.ok) { location.replace(r.data.url); return; } last = r; } catch (e) { last = { error: 'The server could not be reached. Check your connection.' }; } }
+  m.textContent = last && last.error && !last.gate ? last.error : 'Sign in to the Partner Desk or your partner portal in this browser first, then open this link again.';
+})();
+</script></body></html>
