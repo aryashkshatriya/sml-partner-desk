@@ -94,21 +94,122 @@ table.genrates th.reg{text-align:left;padding-left:8px} table.genrates td.r{text
 @media (prefers-reduced-motion:no-preference){ .btn,.chip,.nav,.stat{transition:border-color .15s,background .15s,color .15s} }
 /* partner home page (before sign-in) */
 .lp{background:var(--paper)} .lp-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 24px;background:var(--surface);border-bottom:1px solid var(--line)}
-.lp-top-actions{display:flex;gap:8px} .lp-hero{max-width:860px;margin:0 auto;padding:72px 24px 56px;text-align:center}
+.lp-top-actions{display:flex;gap:8px} .lp-hero{max-width:1040px;margin:0 auto;padding:64px 24px 40px;text-align:center}
 .lp-hero h1{font:600 clamp(30px,5vw,48px)/1.12 var(--font-display);color:var(--navy);margin:0 0 16px} .lp-lead{font-size:18px;color:var(--ink-2);max-width:640px;margin:0 auto 26px}
 .lp-cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap} .lp-sec{max-width:1080px;margin:0 auto;padding:48px 24px} .lp-alt{max-width:none;background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.lp-alt>*{max-width:1032px;margin-left:auto;margin-right:auto} .lp-sec h2{font:600 26px var(--font-display);color:var(--navy);margin:0 0 20px;text-align:center}
+.lp-alt>*{max-width:1032px;margin-left:auto!important;margin-right:auto!important} .lp-sec h2{font:600 26px var(--font-display);color:var(--navy);margin:0 0 20px;text-align:center}
 .lp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px} .lp-grid.three{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .lp-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px} .lp-alt .lp-card{background:var(--paper)} .lp-card h3{font:600 16px var(--font-display);color:var(--navy);margin:0 0 6px} .lp-card p{margin:0;color:var(--ink-2)}
-.lp-steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;padding:0;margin:0}
-.lp-steps li{counter-increment:s;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 18px 18px 64px;position:relative;display:grid;gap:4px}
-.lp-steps li:before{content:counter(s);position:absolute;left:18px;top:18px;width:32px;height:32px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700}
-.lp-steps b{color:var(--navy)} .lp-steps span{color:var(--ink-2)}
 .lp-faq{max-width:760px;margin:0 auto 10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 16px} .lp-faq summary{cursor:pointer;font-weight:700;color:var(--navy);padding:14px 0;min-height:44px}
 .lp-faq p{margin:0 0 14px;color:var(--ink-2)} .lp-form{max-width:760px;margin:0 auto;display:grid;gap:12px} .lp-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .lp-form textarea.in{min-height:84px;resize:vertical} .lp-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .lp-foot{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;padding:28px 24px;color:var(--ink-2);font-size:13px}
 @media (max-width:600px){.lp-top{padding:8px 12px}.lp-top .ptag{display:none}.lp-hero{padding:44px 18px 36px}.lp-sec{padding:36px 18px}}
+/* ---------- partner portal: left menu (light, foldable to icons) ---------- */
+.ps{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh;transition:grid-template-columns .22s ease} .ps.mini{grid-template-columns:68px minmax(0,1fr)}
+.ps-side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--line);z-index:6}
+.ps-brand{display:flex;align-items:center;gap:8px;padding:16px 14px 8px;flex-wrap:wrap} .ps-brand .logo{height:34px} .ps-brand .ptag{order:3;flex-basis:auto}
+.ps-fold,.ps-out{margin-left:auto;width:30px;height:30px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink-2);cursor:pointer;display:grid;place-items:center;flex:none}
+.ps-fold:hover,.ps-out:hover{background:var(--sunk);color:var(--navy)} .ps-fold .pic{transition:transform .22s} .mini .ps-fold .pic{transform:rotate(180deg)}
+.ps-menu{display:none;margin-left:auto;background:#fff;border:1px solid var(--line);border-radius:8px;min-width:44px;min-height:40px;font-size:18px;cursor:pointer}
+.ps-panel{display:flex;flex-direction:column;flex:1;min-height:0} .ps-nav{flex:1;overflow-y:auto;padding:4px 10px}
+.ps-label{padding:16px 10px 6px;font:600 10.5px var(--font-display);letter-spacing:.09em;text-transform:uppercase;color:#98A2B3;white-space:nowrap}
+.ps-item{display:flex;align-items:center;gap:11px;width:100%;min-height:40px;padding:0 10px;margin:2px 0;border:1px solid transparent;border-radius:9px;background:transparent;color:#344054;font-size:14.5px;text-align:left;cursor:pointer;text-decoration:none;white-space:nowrap;position:relative}
+.ps-item:hover{background:var(--sunk)} .ps-item[aria-current=page]{background:#fff;border-color:var(--line);box-shadow:0 1px 2px rgba(16,24,40,.06),0 2px 6px rgba(16,24,40,.05);color:var(--navy);font-weight:700}
+.ps-item[aria-current=page]::before{content:"";position:absolute;left:-1px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--brand)} .ps-item[aria-current=page] .pic{color:var(--brand)}
+.pic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#667085}
+.ps-item .t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ps-foot{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--line)} .ps-foot .who{margin:0;min-width:0;flex:1} .ps-foot .who b{display:block;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ps-foot .who span{font-size:12px}
+.av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,#0066CC,#0EA5E9);color:#fff;font:600 13px var(--font-display)}
+.ps-body{min-width:0} .ps .detail{top:20px;max-height:calc(100vh - 40px)}
+.ps.mini .ptag,.ps.mini .ps-item .t,.ps.mini .ps-foot .who,.ps.mini .ps-label{font-size:0} .ps.mini .ps-label{height:1px;padding:0;margin:14px 8px 6px;background:var(--line)}
+.ps.mini .ps-brand{flex-direction:column;padding:14px 0 8px} .ps.mini .ps-brand .logo{height:26px;width:40px;object-fit:cover;object-position:left} .ps.mini .ptag{display:none} .ps.mini .ps-fold{margin:0}
+.ps.mini .ps-item{justify-content:center;padding:0} .ps.mini .ps-foot{flex-direction:column;padding:12px 0} .ps.mini .ps-foot .who{display:none} .ps.mini .ps-out{margin:0}
+@media (prefers-reduced-motion:no-preference){.ps-item{transition:background .12s,box-shadow .2s} .ps-side.first .ps-item{animation:psin .38s ease both} @keyframes psin{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}}
+@media (max-width:860px){
+  .ps,.ps.mini{display:block} .ps-side{position:sticky;height:auto;border-right:0;border-bottom:1px solid var(--line)} .ps-brand{padding:8px 12px;flex-wrap:nowrap} .ps-fold{display:none} .ps-menu{display:block}
+  .ps-panel{display:none} .ps-side.open .ps-panel{display:flex;position:absolute;top:100%;left:0;right:0;max-height:80vh;background:#fff;box-shadow:0 12px 24px rgba(16,24,40,.15)}
+  .ps.mini .ptag{display:inline-block} .ps.mini .ps-item .t,.ps.mini .ps-label{font-size:inherit} .ps.mini .ps-item{justify-content:flex-start;padding:0 10px}
+}
+
+/* ---------- partner home page: moving scenes ---------- */
+.lp{overflow-x:hidden} .lp-hero{position:relative} .lp-hero::before{content:"";position:absolute;inset:-40px -20% auto;height:520px;z-index:-1;background:radial-gradient(60% 60% at 50% 10%,#E3EEFB 0%,rgba(250,250,250,0) 70%)}
+.lp-kick{display:inline-flex;align-items:center;gap:8px;font:600 12px var(--font-display);letter-spacing:.04em;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:6px 12px;margin-bottom:18px}
+.lp-kick i{width:7px;height:7px;border-radius:50%;background:#12B76A;box-shadow:0 0 0 0 rgba(18,183,106,.5)}
+.lp-stagewrap{margin:44px auto 0;max-width:900px;perspective:1600px}
+.lp-win{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 30px 60px -20px rgba(16,40,80,.25),0 8px 20px rgba(16,40,80,.06);overflow:hidden;text-align:left}
+.lp-win-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);background:#FBFCFD} .lp-win-bar i{width:9px;height:9px;border-radius:50%;background:#E4E7EC}
+.lp-win-bar span{margin-left:10px;font-size:12px;color:var(--ink-2)} .lp-win-bar em{margin-left:auto;font:600 10px var(--font-display);letter-spacing:.08em;text-transform:uppercase;font-style:normal;color:#98A2B3;border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.lp-win-body{display:grid;grid-template-columns:170px 1fr;min-height:300px}
+.lp-win-side{border-right:1px solid var(--line);padding:12px 8px;display:grid;align-content:start;gap:2px;background:#FCFCFD}
+.lp-wi{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;font-size:13px;color:#475467} .lp-wi.on{background:#fff;border:1px solid var(--line);box-shadow:0 1px 3px rgba(16,24,40,.06);color:var(--navy);font-weight:700} .lp-wi.on .pic{color:var(--brand)}
+.lp-win-main{padding:16px;display:grid;gap:12px;align-content:start}
+.lp-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px} .lp-kpis div{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid}
+.lp-kpis small{font-size:11.5px;color:var(--ink-2)} .lp-kpis b{font:600 22px var(--font-display);color:var(--navy)}
+.lp-rows{display:grid;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.lp-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--line);font-size:13px} .lp-row:first-child{border-top:0}
+.lp-ava{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);font-weight:700;font-size:12px;flex:none}
+.lp-nm{flex:1;display:grid;line-height:1.25} .lp-nm small{color:var(--ink-2);font-size:11.5px}
+.pill.flash{animation:lpflash .7s ease}
+.lp-marq{overflow:hidden;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.lp-marq-in{display:flex;gap:44px;width:max-content;font:600 15px var(--font-display);color:#98A2B3} .lp-marq-in span::before{content:"⌂";margin-right:10px;color:var(--brand)}
+.lp-steps{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:0;margin:0}
+.lp-steps li{display:grid;gap:8px;align-content:start}
+.lp-sn{display:flex;align-items:center;gap:10px} .lp-sn span{font:600 12px var(--font-display);color:var(--ink-2);background:var(--sunk);border:1px solid var(--line);border-radius:999px;padding:3px 10px;transition:all .3s}
+.lp-line{flex:1;height:2px;background:var(--line);border-radius:2px;overflow:hidden} .lp-line em{display:block;height:100%;width:0;background:var(--brand)}
+.lp-steps li.on .lp-sn span{color:var(--brand);background:var(--brand-soft);border-color:#B9D4F5} .lp-steps li.on .lp-line em{width:100%;transition:width 4.1s linear}
+.lp-steps li>b{font:600 18px var(--font-display);color:var(--navy);margin-top:6px} .lp-steps li>span{color:var(--ink-2)}
+.lp-mock{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px;min-height:200px;display:grid;gap:6px;align-content:start;font-size:12.5px;box-shadow:inset 0 0 0 6px #F3F5F7}
+.lp-steps li.on .lp-mock{border-color:#C7DBF5}
+.lp-mhead{display:flex;justify-content:space-between;font:600 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;color:#98A2B3;padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.lp-mock small{color:var(--ink-2)} .lp-min{background:#fff;border:1px solid var(--line-2);border-radius:8px;min-height:30px;padding:6px 9px;display:flex;align-items:center}
+.lp-caret{width:1px;height:14px;background:var(--navy);margin-left:1px;animation:lpblink 1s steps(1) infinite}
+.lp-mbtn{margin-top:6px;background:var(--brand);color:#fff;border-radius:8px;text-align:center;padding:7px;font-weight:700;transition:background .3s} .lp-mbtn.sent{background:var(--good)}
+.lp-chk-h{display:grid;margin-bottom:2px} .lp-chk-h b{color:var(--navy)} .lp-chk-h small{font-size:11.5px}
+.lp-chk{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);transition:opacity .3s} .lp-chk span:nth-child(2){flex:1}
+.lp-chk i{width:9px;height:9px;border-radius:50%;background:var(--line-2);transition:background .3s} .lp-chk.done i{background:var(--good)} .lp-chk.now i{background:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)} .lp-chk.next{opacity:.55}
+.lp-tag{font:600 9.5px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;padding:2px 6px;border-radius:5px;background:var(--sunk);color:var(--ink-2)} .lp-chk.done .lp-tag{background:var(--good-soft);color:var(--good)} .lp-chk.now .lp-tag{background:var(--brand-soft);color:var(--brand-deep)}
+.lp-wa{background:#EFEAE2;box-shadow:inset 0 0 0 6px #F3F5F7;padding:0;overflow:hidden} .lp-wah{display:flex;align-items:center;gap:8px;background:#075E54;color:#fff;padding:9px 12px;margin:6px 6px 0;border-radius:10px 10px 0 0}
+.lp-wah .lp-ava{background:#fff;color:#075E54;width:24px;height:24px}
+.lp-bub{margin:10px 14px 14px;background:#DCF8C6;border-radius:10px 2px 10px 10px;padding:9px 11px;display:grid;gap:4px;color:#1B1B1B;justify-self:end;max-width:92%;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.lp-wl{opacity:0;transform:translateY(4px);transition:all .35s;font-weight:700} .lp-wl.lp-in{opacity:1;transform:none}
+.lp-wf{display:flex;justify-content:space-between;gap:8px;align-items:center} .lp-wf small{font-size:10.5px;color:#557} .lp-tick{color:#8696A0;font-size:11px;transition:color .3s} .lp-tick.read{color:#34B7F1}
+.lp-hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px} .lp-hrow h2{margin:0;text-align:left}
+.lp-arws{display:flex;gap:8px} .lp-arw{width:40px;height:40px;border-radius:50%;border:1px solid var(--line-2);background:#fff;font-size:22px;line-height:1;cursor:pointer;color:var(--navy)} .lp-arw:disabled{opacity:.35;cursor:default} .lp-arw:not(:disabled):hover{border-color:var(--brand);color:var(--brand)}
+.lp-track{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(280px,31%);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;scrollbar-width:none} .lp-track::-webkit-scrollbar{display:none}
+.lp-gc{scroll-snap-align:start;background:var(--sunk);border-radius:18px;padding:20px 20px 0;display:flex;flex-direction:column;gap:6px;overflow:hidden;min-height:360px}
+.lp-gc h3{font:600 17px var(--font-display);color:var(--navy)} .lp-gc p{color:var(--ink-2);font-size:14px}
+.lp-gv{margin-top:auto;height:190px;flex:none;background:#fff;border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;position:relative;min-height:170px;display:grid;place-items:center;padding:16px;overflow:hidden}
+.gv-cap{position:absolute;top:16px;left:16px;display:flex;align-items:center;gap:8px;font-size:12.5px} .gv-cap small{color:var(--ink-2)}
+.gv-steps{display:grid;grid-template-columns:repeat(5,1fr);width:100%;position:relative} .gv-steps span{display:grid;justify-items:center;gap:6px;font-size:10.5px;color:var(--ink-2);position:relative}
+.gv-steps span::before{content:"";position:absolute;top:6px;right:50%;width:100%;height:2px;background:var(--line-2)} .gv-steps span:first-child::before{display:none} .gv-steps i{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--line-2);z-index:1}
+.gv-dot{position:absolute;top:0;left:10%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 5px var(--brand-soft);z-index:2}
+.gv-chat{display:grid;gap:8px;width:100%} .gv-chat span{padding:8px 11px;border-radius:12px;font-size:12.5px;max-width:85%} .gv-chat .b1,.gv-chat .b3{background:#DCF8C6;justify-self:end;border-top-right-radius:3px} .gv-chat .b2{background:var(--sunk);border-top-left-radius:3px}
+.gv-bars{display:flex;align-items:flex-end;gap:10px;height:130px;width:100%;position:relative;padding-bottom:22px} .gv-bars i{flex:1;background:linear-gradient(180deg,#0EA5E9,#0066CC);border-radius:6px 6px 2px 2px;transform-origin:bottom}
+.gv-bars b{position:absolute;bottom:0;left:0;font-size:11px;color:var(--ink-2);font-weight:400}
+.gv-mail{display:grid;gap:10px;width:100%} .gv-mail span{display:grid;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 6px 16px rgba(16,24,40,.08);border-left:3px solid var(--brand)} .gv-mail .m2{border-left-color:var(--good)} .gv-mail small{color:var(--ink-2)}
+.gv-poc{display:grid;justify-items:center;gap:4px;text-align:center} .gv-poc .ring{border-radius:50%;padding:6px;box-shadow:0 0 0 0 rgba(0,102,204,.35)} .gv-poc .av{width:56px;height:56px;font-size:14px} .gv-poc small{color:var(--ink-2)}
+.gv-link{display:grid;gap:8px;text-align:center} .gv-link span{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:9px 10px} .gv-link mark{background:linear-gradient(90deg,#FEF0C7 50%,transparent 50%);background-size:200% 100%;background-position:0 0;color:#93370D;border-radius:3px;padding:0 2px} .gv-link small{color:var(--ink-2)}
+.lp-card{transition:transform .2s,box-shadow .2s} .lp-card:hover{transform:translateY(-3px);box-shadow:0 12px 24px -12px rgba(16,40,80,.25)}
+@media (prefers-reduced-motion:no-preference){
+  .lp-rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease} .lp-rv.lp-in{opacity:1;transform:none}
+  .lp-stagewrap.lp-rv{transform:translateY(30px) rotateX(8deg)} .lp-stagewrap.lp-rv.lp-in{transform:none;transition-duration:.9s}
+  .lp-kick i{animation:lppulse 2s infinite} .lp-marq-in{animation:lpmarq 38s linear infinite} .lp-marq:hover .lp-marq-in{animation-play-state:paused}
+  .gv-dot{animation:gvdot 6s ease-in-out infinite} .gv-chat span{animation:gvpop 6s ease infinite both} .gv-chat .b2{animation-delay:1s} .gv-chat .b3{animation-delay:2s}
+  .gv-bars i{animation:gvbar 3.6s ease-in-out infinite} .gv-mail span{animation:gvmail 5s ease infinite both} .gv-mail .m2{animation-delay:1.2s}
+  .gv-poc .ring{animation:lppulse 2.2s infinite} .gv-link mark{animation:gvmark 3s ease infinite}
+}
+@keyframes lpflash{0%{transform:scale(.85);opacity:.3}60%{transform:scale(1.08)}100%{transform:none;opacity:1}} @keyframes lpblink{50%{opacity:0}}
+@keyframes lppulse{0%{box-shadow:0 0 0 0 rgba(0,102,204,.35)}70%{box-shadow:0 0 0 12px rgba(0,102,204,0)}100%{box-shadow:0 0 0 0 rgba(0,102,204,0)}}
+@keyframes lpmarq{to{transform:translateX(-50%)}}
+@keyframes gvdot{0%,8%{left:10%}20%,28%{left:30%}40%,48%{left:50%}60%,68%{left:70%}80%,100%{left:90%;background:var(--good);box-shadow:0 0 0 5px var(--good-soft)}}
+@keyframes gvpop{0%,6%{opacity:0;transform:translateY(8px) scale(.96)}14%,88%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes gvbar{0%{transform:scaleY(.25)}45%,75%{transform:scaleY(1)}100%{transform:scaleY(.25)}}
+@keyframes gvmail{0%,4%{opacity:0;transform:translateY(-14px)}14%,86%{opacity:1;transform:none}100%{opacity:0;transform:translateY(6px)}}
+@keyframes gvmark{0%,20%{background-position:100% 0}50%,100%{background-position:0 0}}
+@media (max-width:860px){
+  .lp-win-body{grid-template-columns:1fr} .lp-win-side{display:none} .lp-kpis b{font-size:18px} .lp-steps{grid-template-columns:1fr} .lp-track{grid-auto-columns:84%} .lp-hrow h2{font-size:22px}
+}
 </style>
 </head>
 <body>
@@ -569,7 +670,7 @@ function el(tag, props) { const n = document.createElement(tag); if (props) for 
 function add(n, c) { if (c == null || c === false) return; if (Array.isArray(c)) c.forEach((x) => add(n, x)); else n.append(c.nodeType ? c : document.createTextNode(String(c))); }
 const API = window.PD_API;
 const BAND_COL = ['#28A1B8', '#0066CC', '#3E8FD6'], BAND_TINT = ['#EEF8FA', '#EBF3FC', '#EEF5FC'], RENT_HEAD = [['Below', '£200'], ['£200–', '£299'], ['£300–', '£399'], ['£400', '+']];
-const S = { token: null, B: null, view: 'overview', filter: 'All', q: '', who: 'All', period: 30, cfilter: 'All', open: null, login: { step: 'email', email: '', msg: '', err: '' }, busy: false, toast: '', loading: true };
+const S = { pmini: false, pmenu: false, token: null, B: null, view: 'overview', filter: 'All', q: '', who: 'All', period: 30, cfilter: 'All', open: null, login: { step: 'email', email: '', msg: '', err: '' }, busy: false, toast: '', loading: true };
 function stash(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } return null; }
 function call(fn) { const args = Array.prototype.slice.call(arguments, 1); return fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) }).then((r) => { if (!r.ok) throw new Error('x'); return r.json(); }).then((j) => { if (j && j.__error) return { ok: false, error: j.__error }; return j.result; }).catch(() => ({ ok: false, error: 'We could not reach the server. Check your connection and try again.' })); }
 async function papi(name, args) { S.busy = true; document.body.classList.add('busy'); const r = await call('pApi', S.token, name, args || {}); S.busy = false; document.body.classList.remove('busy'); if (!r.ok && r.gate === 'login') { S.token = null; stash('sml_pp_token', null); S.B = null; S.login = { step: 'email', email: '', msg: 'Your session has ended. Sign in again.', err: '' }; render(); return null; } if (!r.ok) { toast(r.error); return null; } return r.data; }
@@ -587,11 +688,93 @@ const input = (p) => el('input', Object.assign({ class: 'in' }, p));
 const select = (id, opts, val) => el('select', { class: 'in', id }, opts.map((o) => el('option', { value: o, selected: o === val, text: o })));
 const amt = (e) => (e.commission || {}).amount || 0;
 
+/* ---------- moving pictures for the partner home page: small product scenes that play on their own (still for people who ask for less motion) ---------- */
+const LPX = { timers: [], io: null };
+const lpCalm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+function lpStop() { LPX.timers.forEach(clearInterval); LPX.timers = []; if (LPX.io) { LPX.io.disconnect(); LPX.io = null; } }
+function lpEvery(node, ms, fn) { if (lpCalm()) return; const t = setInterval(() => { if (!node.isConnected) { clearInterval(t); return; } if (document.visibilityState === 'visible') fn(); }, ms); LPX.timers.push(t); }
+function lpCount(node, to, fmtFn) { const from = Number(node.dataset.v || 0); node.dataset.v = to; if (lpCalm() || from === to) { node.textContent = fmtFn(to); return; } const t0 = performance.now(); const step = (t) => { const k = Math.min(1, (t - t0) / 700), v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); node.textContent = fmtFn(v); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+function lpReveal(root) {
+  const nodes = root.querySelectorAll('.lp-rv'); if (lpCalm() || !('IntersectionObserver' in window)) { nodes.forEach((n) => n.classList.add('lp-in')); return; }
+  LPX.io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('lp-in'); LPX.io.unobserve(e.target); } }), { threshold: 0.15 });
+  setTimeout(() => nodes.forEach((n) => LPX.io && LPX.io.observe(n)), 0);
+}
+const LP_ST = [['New', 'blue'], ['Contacted', 'teal'], ['Options shared', 'warn'], ['Booked', 'good']];
+function lpWindow() { /* the hero: a sample partner portal whose students move along by themselves */
+  const rows = [{ n: 'Aarav M.', c: 'London', s: 3, r: 12000 }, { n: 'Diya K.', c: 'Dublin', s: 2, r: 9500 }, { n: 'Kabir S.', c: 'Manchester', s: 1, r: 8500 }, { n: 'Isha P.', c: 'Sydney', s: 0, r: 11000 }, { n: 'Rohan J.', c: 'Dubai', s: 2, r: 7500 }];
+  const pills = rows.map((r) => el('span', { class: 'pill ' + LP_ST[r.s][1], text: LP_ST[r.s][0] }));
+  const kRef = el('b', { class: 'num', text: '0' }), kBook = el('b', { class: 'num', text: '0' }), kComm = el('b', { class: 'num', text: '₹0' });
+  const side = [['grid', 'Overview', 1], ['people', 'Enquiries'], ['plus', 'Refer'], ['home', 'Inventory'], ['wallet', 'Commission']].map((x) => el('span', { class: 'lp-wi' + (x[2] ? ' on' : '') }, picon(x[0]), el('span', { text: x[1] })));
+  const win = el('div', { class: 'lp-win', 'aria-label': 'A sample of the partner portal', role: 'img' },
+    el('div', { class: 'lp-win-bar' }, el('i'), el('i'), el('i'), el('span', { text: 'Partner portal' }), el('em', { text: 'Sample' })),
+    el('div', { class: 'lp-win-body' }, el('div', { class: 'lp-win-side' }, side),
+      el('div', { class: 'lp-win-main' },
+        el('div', { class: 'lp-kpis' }, el('div', null, el('small', { text: 'Students referred' }), kRef), el('div', null, el('small', { text: 'Booked' }), kBook), el('div', null, el('small', { text: 'Commission earned' }), kComm)),
+        el('div', { class: 'lp-rows' }, rows.map((r, i) => el('div', { class: 'lp-row' }, el('span', { class: 'lp-ava', text: r.n[0] }), el('span', { class: 'lp-nm' }, el('b', { text: r.n }), el('small', { text: r.c })), pills[i]))))));
+  const sync = () => { const booked = rows.filter((r) => r.s === 3); lpCount(kRef, 23 + LPX.extra, (v) => String(v)); lpCount(kBook, 9 + booked.length + LPX.extra, (v) => String(v)); lpCount(kComm, 96000 + booked.reduce((a, r) => a + r.r, 0) + LPX.extra * 9000, (v) => '₹' + v.toLocaleString('en-IN')); };
+  LPX.extra = 0; let at = 0; sync();
+  lpEvery(win, 1500, () => {
+    const i = at++ % rows.length, r = rows[i]; r.s = (r.s + 1) % 4; if (r.s === 3) LPX.extra = Math.min(LPX.extra + 1, 40);
+    const pl = pills[i]; pl.className = 'pill ' + LP_ST[r.s][1] + ' flash'; pl.textContent = LP_ST[r.s][0]; setTimeout(() => pl.classList.remove('flash'), 700); sync();
+  });
+  return win;
+}
+function lpType(node, text, k) { node.textContent = text.slice(0, Math.max(0, k)); }
+function lpMockForm() { /* step 1: the application form fills itself in */
+  const a = el('span'), b = el('span'), go = el('span', { class: 'lp-mbtn', text: 'Send my application' });
+  const m = el('div', { class: 'lp-mock' }, el('div', { class: 'lp-mhead' }, el('span', { text: 'PARTNER WITH US' }), el('span', { text: 'STEP 1 OF 3' })),
+    el('small', { text: 'Consultancy' }), el('div', { class: 'lp-min' }, a, el('i', { class: 'lp-caret' })), el('small', { text: 'Work email' }), el('div', { class: 'lp-min' }, b), go);
+  const A = 'Bright Path Overseas', B = 'hello@brightpath.in'; let k = 0;
+  const paint = () => { lpType(a, A, k); lpType(b, B, k - A.length - 2); const sent = k > A.length + B.length + 6; go.classList.toggle('sent', sent); go.textContent = sent ? 'Sent ✓' : 'Send my application'; };
+  if (lpCalm()) k = 99; paint(); lpEvery(m, 110, () => { k = k > A.length + B.length + 26 ? 0 : k + 1; paint(); }); return m;
+}
+function lpMockSetup() { /* step 2: our team sets you up */
+  const rows = [['Application received', 'DONE'], ['Call with our partnerships team', 'TODAY'], ['Agreement and commission plan', 'NEXT'], ['Your partner login', 'NEXT']];
+  const tags = rows.map(() => el('span', { class: 'lp-tag' })), lines = rows.map((r, i) => el('div', { class: 'lp-chk' }, el('i'), el('span', { text: r[0] }), tags[i]));
+  const m = el('div', { class: 'lp-mock' }, el('div', { class: 'lp-mhead' }, el('span', { text: 'GETTING YOU SET UP' }), el('span', { text: 'STEP 2 OF 3' })), el('div', { class: 'lp-chk-h' }, el('b', { text: 'Sort My Living Partnerships' }), el('small', { text: 'We call you within a day' })), lines);
+  let p = 1; const paint = () => lines.forEach((l, i) => { const st = i < p ? 'done' : i === p ? 'now' : 'next'; l.className = 'lp-chk ' + st; tags[i].textContent = st === 'done' ? 'DONE' : st === 'now' ? 'IN PROGRESS' : 'NEXT'; });
+  if (lpCalm()) p = 2; paint(); lpEvery(m, 1300, () => { p = (p + 1) % (rows.length + 2); paint(); }); return m;
+}
+function lpMockShare() { /* step 3: you share homes on WhatsApp and the student is credited to you */
+  const homes = ['Studio near campus · £210/wk', 'En-suite, bills included · £179/wk', 'Shared flat, 5 min walk · £155/wk'];
+  const ls = homes.map((h, i) => el('div', { class: 'lp-wl', text: (i + 1) + '. ' + h })), tick = el('span', { class: 'lp-tick', text: '✓✓' });
+  const m = el('div', { class: 'lp-mock lp-wa' }, el('div', { class: 'lp-wah' }, el('span', { class: 'lp-ava', text: 'A' }), el('b', { text: 'Aarav · student' })),
+    el('div', { class: 'lp-bub' }, el('div', { text: 'Hi Aarav, 3 homes near your university in Manchester:' }), ls, el('div', { class: 'lp-wf' }, el('small', { text: 'sortmyliving.com · your partner code' }), tick)));
+  let k = 0; const paint = () => { ls.forEach((l, i) => l.classList.toggle('lp-in', k > i)); tick.classList.toggle('read', k > 4); };
+  if (lpCalm()) k = 9; paint(); lpEvery(m, 900, () => { k = k > 8 ? 0 : k + 1; paint(); }); return m;
+}
+function lpCarousel(cards) {
+  const track = el('div', { class: 'lp-track', tabindex: '0', 'aria-label': 'What you get as a partner' }, cards);
+  const move = (d) => { const c = track.querySelector('.lp-gc'); track.scrollBy({ left: d * ((c ? c.offsetWidth : 300) + 16), behavior: lpCalm() ? 'auto' : 'smooth' }); };
+  const prev = el('button', { class: 'lp-arw', type: 'button', 'aria-label': 'Previous', onclick: () => move(-1), text: '‹' }), next = el('button', { class: 'lp-arw', type: 'button', 'aria-label': 'Next', onclick: () => move(1), text: '›' });
+  const upd = () => { prev.disabled = track.scrollLeft < 8; next.disabled = track.scrollLeft + track.clientWidth > track.scrollWidth - 8; };
+  track.addEventListener('scroll', upd, { passive: true }); setTimeout(upd, 50);
+  return { arrows: el('div', { class: 'lp-arws' }, prev, next), track };
+}
+function lpGet(title, text, ...vis) { return el('div', { class: 'lp-gc' }, el('h3', { text: title }), el('p', { text: text }), el('div', { class: 'lp-gv', 'aria-hidden': 'true' }, vis)); }
+function lpVisuals() {
+  return [
+    lpGet('Partner portal', 'Your students, where each one stands and your commission, on your phone or laptop.',
+      el('div', { class: 'gv-cap' }, el('span', { class: 'lp-ava', text: 'A' }), el('b', { text: 'Aarav M.' }), el('small', { text: 'London' })), el('div', { class: 'gv-steps' }, ['Received', 'Contacted', 'Options', 'Applied', 'Booked'].map((t) => el('span', null, el('i'), el('small', { text: t }))), el('b', { class: 'gv-dot' }))),
+    lpGet('Homes to share on WhatsApp', 'Search homes by university, budget and move-in month, then send a ready message to your student.',
+      el('div', { class: 'gv-chat' }, el('span', { class: 'b1', text: 'Here are 3 homes near your university 🏠' }), el('span', { class: 'b2', text: 'The en-suite looks perfect!' }), el('span', { class: 'b3', text: 'Booking it now ✓' }))),
+    lpGet('Clear commission statements', 'See what each booking earns, what has been paid, and download it when you need it.',
+      el('div', { class: 'gv-bars' }, [38, 56, 44, 72, 64, 90].map((h, i) => el('i', { style: { height: h + '%', animationDelay: (i * 120) + 'ms' } })), el('b', { text: 'Commission by month' }))),
+    lpGet('Booking updates by email', 'We email you when a new student is added and when a booking is confirmed.',
+      el('div', { class: 'gv-mail' }, el('span', { class: 'm1' }, el('b', { text: 'New student added' }), el('small', { text: 'Diya K. · Dublin' })), el('span', { class: 'm2' }, el('b', { text: 'Booking confirmed 🎉' }), el('small', { text: 'Aarav M. · London' })))),
+    lpGet('A named partnerships contact', 'One person at Sort My Living who knows your consultancy and picks up when you call.',
+      el('div', { class: 'gv-poc' }, el('span', { class: 'ring' }, el('span', { class: 'av', text: 'SML' })), el('b', { text: 'Your partnerships contact' }), el('small', { text: 'Calls, WhatsApp and email' }))),
+    lpGet('Students credited to you', 'Links you share carry your partner code, so bookings from them are credited to you.',
+      el('div', { class: 'gv-link' }, el('span', null, 'sortmyliving.com/homes?', el('mark', { text: 'ref=YOURCODE' })), el('small', { text: 'Credited to your consultancy for 12 months' })))
+  ];
+}
+const LP_CITIES = ['London', 'Manchester', 'Birmingham', 'Leeds', 'Glasgow', 'Edinburgh', 'Nottingham', 'Coventry', 'Exeter', 'Dublin', 'Cork', 'Sydney', 'Melbourne', 'Brisbane', 'Adelaide', 'Dubai'];
 /* ---------- the partner home page, shown before sign-in: what partnering with Sort My Living means, how it works, and the application form ---------- */
 function vLanding() {
+  lpStop();
   const go = (id) => { const n = document.getElementById(id); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const login = () => { S.gate = 'login'; render(); window.scrollTo(0, 0); };
-  const card = (title, text) => el('div', { class: 'lp-card' }, el('h3', { text: title }), el('p', { text: text }));
+  const card = (title, text) => el('div', { class: 'lp-card lp-rv' }, el('h3', { text: title }), el('p', { text: text }));
   const A = S.apply || (S.apply = { sent: false, err: '' });
   const submit = async (ev) => {
     ev.preventDefault(); A.err = ''; const f = ev.target, v = (n) => (f.elements[n] ? f.elements[n].value : '');
@@ -600,29 +783,33 @@ function vLanding() {
   };
   const faq = (q, a) => el('details', { class: 'lp-faq' }, el('summary', { text: q }), el('p', { text: a }));
   const f = (label, name, p) => el('label', { class: 'field' }, el('span', { class: 'label', text: label }), el(p && p.tag === 'textarea' ? 'textarea' : 'input', Object.assign({ class: 'in', name }, p && p.tag ? { rows: 3 } : p || {})));
-  return el('div', { class: 'lp' },
+  const page = el('div', { class: 'lp' },
     el('header', { class: 'lp-top' }, el('div', { class: 'brand' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { class: 'ptag', text: 'Partners' })),
       el('div', { class: 'lp-top-actions' }, btn('Partner login', login, 'sm'), btn('Partner with us', () => go('apply'), 'primary sm'))),
     el('section', { class: 'lp-hero' },
+      el('span', { class: 'lp-kick' }, el('i'), 'For study-abroad consultancies'),
       el('h1', { text: 'Your students. Verified homes abroad.' }),
       el('p', { class: 'lp-lead', text: 'Partner with Sort My Living and earn commission on every student you help settle into verified student accommodation in the UK, Ireland, Australia, the UAE and more. There is no cost to join.' }),
-      el('div', { class: 'lp-cta' }, btn('Partner with us', () => go('apply'), 'primary'), btn('Partner login', login))),
+      el('div', { class: 'lp-cta' }, btn('Partner with us', () => go('apply'), 'primary'), btn('Partner login', login)),
+      el('div', { class: 'lp-stagewrap lp-rv' }, lpWindow())),
+    el('div', { class: 'lp-marq', 'aria-label': 'Some of the cities we cover: ' + LP_CITIES.join(', ') }, el('div', { class: 'lp-marq-in', 'aria-hidden': 'true' }, LP_CITIES.concat(LP_CITIES).map((c) => el('span', { text: c })))),
     el('section', { class: 'lp-sec' }, el('h2', { text: 'Why consultancies partner with us' }),
       el('div', { class: 'lp-grid' }, card('Verified homes in student cities', 'Purpose-built student homes near the universities your students choose, with real prices, room types and move-in dates.'),
         card('Commission on every booking', 'You earn on each confirmed booking at the rates in your signed agreement, in INR or your local currency.'),
         card('We look after the student', 'Our team calls the student, shares options on WhatsApp, and stays with them until the booking is confirmed.'),
         card('Everything visible to you', 'Your portal shows every student you referred, where each one stands, and the commission you have earned.'))),
     el('section', { class: 'lp-sec lp-alt' }, el('h2', { text: 'How it works' }),
-      el('ol', { class: 'lp-steps' }, el('li', null, el('b', { text: 'Apply' }), el('span', { text: 'Fill in the short form below. Our partnerships team will call you.' })),
-        el('li', null, el('b', { text: 'Sign your agreement' }), el('span', { text: 'We agree your commission plan and you get your own partner login.' })),
-        el('li', null, el('b', { text: 'Refer students and track them' }), el('span', { text: 'Add students in the portal or send them homes on WhatsApp, then follow every booking.' })))),
-    el('section', { class: 'lp-sec' }, el('h2', { text: 'What you get as a partner' }),
-      el('div', { class: 'lp-grid three' }, card('Partner portal', 'Your students, their status and your commission in one place, on your phone or laptop.'),
-        card('Homes to share on WhatsApp', 'Search homes by university, budget and move-in month, then send a ready message to your student.'),
-        card('Booking updates by email', 'We email you when a new student is added and when a booking is confirmed.'),
-        card('Clear commission statements', 'See what each booking earns and what has been paid, and download it when you need it.'),
-        card('A named partnerships contact', 'One person at Sort My Living who knows your consultancy.'),
-        card('Your students credited to you', 'Links you share carry your partner code, so bookings from them are credited to you.'))),
+      (function () {
+        const st = [['Apply', 'Fill in the short form below. Our partnerships team will call you.', lpMockForm()], ['We get you set up', 'We agree your commission plan, sign the agreement and give you your own partner login.', lpMockSetup()], ['Refer students and track them', 'Add students in the portal or send them homes on WhatsApp, then follow every booking.', lpMockShare()]];
+        const lis = st.map((x, i) => el('li', { class: 'lp-rv' + (i === 0 ? ' on' : '') }, el('div', { class: 'lp-sn' }, el('span', { text: 'Step ' + (i + 1) }), el('i', { class: 'lp-line' }, el('em'))), x[2], el('b', { text: x[0] }), el('span', { text: x[1] })));
+        const ol = el('ol', { class: 'lp-steps' }, lis); let on = 0;
+        lpEvery(ol, 4200, () => { on = (on + 1) % lis.length; lis.forEach((l, i) => l.classList.toggle('on', i === on)); });
+        return ol;
+      })()),
+    (function () {
+      const c = lpCarousel(lpVisuals());
+      return el('section', { class: 'lp-sec' }, el('div', { class: 'lp-hrow' }, el('h2', { text: 'What you get as a partner' }), c.arrows), c.track);
+    })(),
     el('section', { class: 'lp-sec lp-alt' }, el('h2', { text: 'Who we work with' }),
       el('div', { class: 'lp-grid' }, card('Study-abroad consultancies', 'Help the students you send abroad find a safe place to live.'), card('Test-prep and coaching centres', 'Add housing support for the students you prepare for IELTS, PTE and more.'),
         card('Student communities', 'Groups and creators who help students moving abroad.'), card('Education businesses', 'Anyone whose students need a home near their university.'))),
@@ -645,6 +832,7 @@ function vLanding() {
           el('input', { name: 'company_site', tabindex: '-1', autocomplete: 'off', class: 'lp-hp', 'aria-hidden': 'true' }),
           el('button', { class: 'btn primary', type: 'submit', text: 'Send my application' }))),
     el('footer', { class: 'lp-foot' }, el('span', { text: '© ' + new Date().getFullYear() + ' Sort My Living' }), el('span', { text: 'partnerships@sortmyliving.com' }), el('button', { class: 'linkbtn', type: 'button', onclick: login, text: 'Partner login' })));
+  lpReveal(page); return page;
 }
 function vLogin() {
   const L = S.login;
@@ -781,21 +969,37 @@ function pInventory() {
   return [el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Inventory' }), el('div', { class: 'sub', text: 'Find student homes on sortmyliving.com, pick up to 10 and send them to a student on WhatsApp. The links carry your consultancy\'s referral, so the student\'s enquiry comes to Sort My Living credited to you.' }))),
     SH.picker(), el('div', { style: { marginTop: '16px' } }, SH.mine())];
 }
+const PICON = { grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', people: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8',
+  plus: 'M12 5v14M5 12h14', home: 'M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', wallet: 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2M16 14.5h.01',
+  doc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8', mail: 'M3 6h18v12H3zM3 7l9 6 9-6', exit: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', fold: 'M15 18l-6-6 6-6M20 4v16' };
+function picon(n) { const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); g.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('class', 'pic'); p.setAttribute('d', PICON[n]); g.append(p); return g; }
 function render() {
   const keep = {}; document.querySelectorAll('form .in').forEach((n) => { if (n.id) keep[n.id] = n.value; });
   const app = document.getElementById('app'); app.textContent = '';
   if (!S.token) { app.append(S.gate === 'login' || /^#login\b/.test(location.hash) ? vLogin() : vLanding()); return; }
   if (!S.B) { app.append(el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('h1', { text: S.loading ? 'Loading your portal' : 'Could not load your portal' }), el('p', { class: 'muted', text: S.loading ? 'One moment.' : 'Check your connection and reload the page.' })))); return; }
   const p = S.B.partner;
-  const nav = (id, label) => el('button', { class: 'nav' + (S.view === id ? ' on' : ''), type: 'button', 'aria-current': S.view === id ? 'page' : null, onclick: () => { S.view = id; S.open = null; render(); window.scrollTo(0, 0); }, text: label });
+  const go = (id) => { S.view = id; S.open = null; S.pmenu = false; render(); window.scrollTo(0, 0); };
+  const items = [['overview', 'Overview', 'grid', 'Your students and commission at a glance'], ['enquiries', 'Enquiries', 'people', 'Every student you referred and where each one stands'], ['refer', 'Refer a student', 'plus', 'Send us a new student'],
+    window.PD_HOMES ? ['inventory', 'Inventory', 'home', 'Find homes and share them with a student on WhatsApp'] : null, ['commission', 'Commission', 'wallet', 'What each booking earns you'], ['agreement', 'Agreement', 'doc', 'Your signed agreement and contact']].filter(Boolean);
   const views = { overview: pOverview, enquiries: pEnquiries, refer: pRefer, inventory: pInventory, commission: pCommission, agreement: pAgreement };
-  add(app, [
-    el('header', { class: 'top' }, el('div', { class: 'brand' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { class: 'ptag', text: 'Partner Portal' })),
-      el('nav', { class: 'navs', 'aria-label': 'Portal sections' }, nav('overview', 'Overview'), nav('enquiries', 'Enquiries'), nav('refer', 'Refer a student'), window.PD_HOMES ? nav('inventory', 'Inventory') : null, nav('commission', 'Commission'), nav('agreement', 'Agreement')),
-      el('div', { class: 'who small' }, p.name, ' ', el('button', { class: 'linkbtn', type: 'button', onclick: async () => { await call('pApi', S.token, 'signOut', {}); S.token = null; stash('sml_pp_token', null); try { sessionStorage.removeItem('sml_pp_boot'); } catch (e) { /* ignore */ } S.B = null; S.login = { step: 'email', email: '', msg: '', err: '' }; render(); }, text: 'Sign out' }))),
-    el('main', { class: 'main' }, (views[S.view] && (S.view !== 'inventory' || window.PD_HOMES) ? views[S.view] : pOverview)()),
-    S.toast ? el('div', { class: 'toast', role: 'status', text: S.toast }) : null
-  ]);
+  const ini = (p.name || 'P').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
+  const signOut = async () => { await call('pApi', S.token, 'signOut', {}); S.token = null; stash('sml_pp_token', null); try { sessionStorage.removeItem('sml_pp_boot'); } catch (e) { /* ignore */ } S.B = null; S.login = { step: 'email', email: '', msg: '', err: '' }; render(); };
+  const first = !S.sideShown; S.sideShown = true;
+  const item = (it, i) => el('button', { class: 'ps-item', type: 'button', title: S.pmini ? it[1] + ': ' + it[3] : it[3], style: { animationDelay: (i * 35) + 'ms' }, 'aria-current': S.view === it[0] ? 'page' : null, onclick: () => go(it[0]) }, picon(it[2]), el('span', { class: 't', text: it[1] }));
+  const side = el('aside', { class: 'ps-side' + (S.pmenu ? ' open' : '') + (first ? ' first' : '') },
+    el('div', { class: 'ps-brand' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { class: 'ptag', text: 'Partner Portal' }),
+      el('button', { class: 'ps-fold', type: 'button', 'aria-label': S.pmini ? 'Expand menu' : 'Collapse menu', title: S.pmini ? 'Show the menu names' : 'Fold the menu to icons', onclick: () => { S.pmini = !S.pmini; stash('sml_pp_mini', S.pmini ? '1' : null); render(); } }, picon('fold')),
+      el('button', { class: 'ps-menu', type: 'button', 'aria-label': 'Menu', 'aria-expanded': S.pmenu ? 'true' : 'false', onclick: () => { S.pmenu = !S.pmenu; render(); } }, '☰')),
+    el('div', { class: 'ps-panel' },
+      el('nav', { class: 'ps-nav', 'aria-label': 'Portal sections' }, el('div', { class: 'ps-label', text: 'Your portal' }), items.map(item),
+        el('div', { class: 'ps-label', text: 'Help' }), el('a', { class: 'ps-item', href: 'mailto:partnerships@sortmyliving.com', title: 'Write to the Sort My Living partnerships team' }, picon('mail'), el('span', { class: 't', text: 'Contact us' }))),
+      el('div', { class: 'ps-foot' }, el('span', { class: 'av', 'aria-hidden': 'true', text: ini }), el('div', { class: 'who small' }, el('b', { text: p.name }), el('span', { text: 'Partner' })),
+        el('button', { class: 'ps-out', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: signOut }, picon('exit')))));
+  if (first) setTimeout(() => side.classList.remove('first'), 1200);
+  add(app, el('div', { class: 'ps' + (S.pmini ? ' mini' : '') }, side,
+    el('div', { class: 'ps-body' }, el('main', { class: 'main' }, (views[S.view] && (S.view !== 'inventory' || window.PD_HOMES) ? views[S.view] : pOverview)()),
+      S.toast ? el('div', { class: 'toast', role: 'status', text: S.toast }) : null)));
   if (S.view === 'refer') Object.keys(keep).forEach((id) => { const n = document.getElementById(id); if (n && !n.value) n.value = keep[id]; });
 }
 const AS = (function () { try { return new URLSearchParams(location.search).get('as'); } catch (e) { return null; } })();
@@ -815,7 +1019,7 @@ function trustedBox() {
   const sel = el('select', { class: 'in', id: 'tr_p', 'aria-label': 'Partner' }, TR.list.map((p) => el('option', { value: p.id, text: p.name })));
   return el('div', { style: { marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--line-2)' } }, el('p', { class: 'muted small', style: { marginBottom: '8px' }, text: 'Trusted device: open a partner\'s portal without a code.' }), sel, el('button', { class: 'btn', type: 'button', style: { width: '100%', marginTop: '8px' }, onclick: () => trustedOpen(document.getElementById('tr_p').value), text: 'Open this partner\'s portal' }));
 }
-function boot0() { if (!stash('sml_pp_token')) trustedList(); S.token = stash('sml_pp_token'); if (S.token) { try { const c = sessionStorage.getItem('sml_pp_boot'); if (c) S.B = JSON.parse(c); } catch (e) { /* ignore */ } } render(); if (S.token) load(); else S.loading = false; }
+function boot0() { S.pmini = stash('sml_pp_mini') === '1'; if (!stash('sml_pp_token')) trustedList(); S.token = stash('sml_pp_token'); if (S.token) { try { const c = sessionStorage.getItem('sml_pp_boot'); if (c) S.B = JSON.parse(c); } catch (e) { /* ignore */ } } render(); if (S.token) load(); else S.loading = false; }
 setInterval(() => { if (S.token && S.B && !S.busy && document.visibilityState === 'visible' && S.view !== 'refer') load(); }, 120000);
 if (AS) { trustedOpen().then((done) => { if (!done) boot0(); }); } else boot0();
 </script>
