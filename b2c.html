@@ -108,7 +108,7 @@ var B2C = (function () {
   var STATUSES = ['New', 'Contacted', 'Did Not Pickup', 'Options Shared', 'Property Shortlisted', 'Application Submitted', 'Booking Confirmed', 'Lost', 'On Hold'];
   var LOST = ['Budget too low', 'Booked with another provider', 'Student not responding', 'Visa refused', 'Plans deferred to later intake', 'Chose university halls', 'No availability in preferred area', 'Duplicate enquiry', 'Other'];
   var COUNTRIES = ['UK', 'Ireland', 'Australia', 'USA', 'Canada', 'New Zealand', 'Germany', 'France', 'Netherlands', 'UAE', 'Other'];
-  var SOURCES = ['Website', 'Consultancy', 'Other'];
+  var SOURCES = ['Website', 'Consultancy', 'WhatsApp', 'Other'];
   var ROOMS = ['Ensuite', 'Studio', 'Shared Apartment', 'Twin / Shared Room', 'Private Rental', 'Homestay'];
   var OPERATORS = ['Unite Students', 'iQ Student Accommodation', 'Chapter', 'Scape', 'Urbanest', 'Vita Student', 'Yugo', 'Student Roost', 'Homes for Students', 'CRM Students', 'Amber', 'uhomes', 'Other'];
   var CURRENCY = { UK: 'GBP', Ireland: 'EUR', Germany: 'EUR', France: 'EUR', Netherlands: 'EUR', Australia: 'AUD', 'New Zealand': 'NZD', USA: 'USD', Canada: 'CAD', UAE: 'AED', Other: 'GBP' };
@@ -196,6 +196,14 @@ var B2C = (function () {
     if (name === 'fileDrop') { var fd = lead(a.id), df = fileOf(fd, a.file); if (!(mgr(u) || (canWork(u, fd) && df.by === u.name))) fail('Only managers, co-founders or the person who uploaded it can remove a file.');
       fd.files = fd.files.filter(function (x) { return x.id !== df.id; }); fd.timeline.push({ t: now, by: u.name, text: 'Contract file removed: ' + df.name + '.' }); log('file_remove', fd.id, df.name); return { path: df.path };
     }
+    if (name === 'whoami') return { id: u.id, role: u.role, name: u.name };
+    /* several students at once, from the WhatsApp assistant after the person has checked them */
+    if (name === 'addMany') {
+      var many = (a.rows || []).slice(0, 50), ids = [], skipped = [];
+      if (!many.length) fail('There are no students to add.');
+      many.forEach(function (r, i) { try { var nl2 = newLead(d, Object.assign({}, r, { source: a.source, partner: a.partner, partnerId: a.partnerId, counsellor: r.counsellor || a.counsellor }), u.name, now); if (a.via) nl2.timeline.push({ t: now, by: u.name, text: a.via }); ids.push(nl2.id); } catch (e) { skipped.push((str(r.student, 40) || 'Row ' + (i + 1)) + ': ' + e.message); } });
+      log('import', '', ids.length + ' added from WhatsApp' + (a.partner ? ' (' + a.partner + ')' : '')); return { added: ids.length, ids: ids, skipped: skipped };
+    }
     if (name === 'addLead') { var nl = newLead(d, a, u.name, now); log('lead_add', nl.id, nl.source); return { id: nl.id, rep: nl.rep }; }
     if (name === 'importLeads') {
       if (!mgr(u)) fail('Only a manager can upload leads.');
@@ -255,8 +263,331 @@ var B2C = (function () {
   /* a student sent in by a signed consultancy through its portal, or added for it from the Partner Desk */
   function external(st, a, byName, now) { var d = ensure(st); var l = newLead(d, Object.assign({}, a, { source: 'Consultancy' }), byName, now); d.log.push({ t: now, by: 'partner', a: 'lead_add', lead: l.id, d: str('From ' + (a.partner || 'a consultancy'), 120) }); return l; }
   function ask(st, l, text, byName, now) { var d = ensure(st); text = str(text, 400); if (text.length < 3) fail('Write your question or message first.'); if (l.query && l.query.open) fail('Your earlier message on this student is still waiting for a reply from our team.'); l.query = { open: true, t: now, text: text }; l.pupdates = l.pupdates || []; l.pupdates.push({ t: now, by: byName, text: text, from: 'partner' }); l.timeline.push({ t: now, by: byName, text: 'Question from the consultancy: ' + text }); l.nextAt = Math.min(l.nextAt || now, now); l.nextNote = 'Reply to ' + byName; d.log.push({ t: now, by: 'partner', a: 'p_ask', lead: l.id, d: '' }); return l; }
-  return { PTEXT: PTEXT, external: external, ask: ask, OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route };
+  return { canWork: canWork, canSee: canSee, mgr: mgr, PTEXT: PTEXT, external: external, ask: ask, OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route };
 })();
+
+/* ---------- Share homes on WhatsApp: the picker, the "recent shares" list and the shares on a B2C student.
+   One module used by the B2C Desk, the Partner Desk and the Partner Portal. It keeps its own state and draws with plain DOM,
+   so each page only gives it an adapter:
+     call(name, args) -> Promise<{ data } | { error }>   (the page's own signed-in call to the server)
+     render()                                            (redraw the page)
+     toast(text, bad)
+     after(leadId)                                       (optional: a share was recorded; refresh what the page shows)
+     portal: 'b2c' | 'pd' | 'partner'
+   Homes come from sortmyliving.com through the server; the browser never sees the desk key. ---------- */
+function makeShareUI(ad) {
+  const portal = ad.portal;
+  /* the same filters, sort and wording as the city page on sortmyliving.com (listing-params.ts there) */
+  const ROOM_TYPES = [['', 'Any'], ['studio', 'Studio'], ['ensuite', 'En-suite'], ['shared', 'Shared bathroom'], ['apartment', 'Apartment']];
+  const DURATIONS = [['', 'Any'], ['short', 'Under 6 months'], ['semester', '6 to 9 months'], ['academic', '9 to 12 months'], ['year', '12 months or more']];
+  const AMENITIES = [['gym', 'Gym'], ['laundry', 'Laundry'], ['study', 'Study room'], ['wifi', 'Wi-Fi'], ['cinema', 'Cinema room'], ['bike', 'Bike storage'], ['security', 'Security'], ['parking', 'Parking']];
+  const SORTS = [['recommended', 'Recommended'], ['price-low', 'Price: low to high'], ['price-high', 'Price: high to low'], ['distance', 'Nearest first']];
+  const F0 = () => ({ move_in: '', move_in_to: '', max_price: '', room_type: '', duration: '', bills: false, amenities: [], sort: 'recommended' });
+  const HOME_STATUSES = ['Interested', 'Not interested', 'Booked'];
+  const MAX = 10;
+
+  function h(tag, props) {
+    const n = document.createElement(tag);
+    if (props) for (const k in props) {
+      const v = props[k]; if (v == null || v === false) continue;
+      if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (k === 'style') Object.assign(n.style, v);
+      else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), v);
+      else if (['value', 'checked', 'disabled', 'selected', 'readOnly'].includes(k)) n[k] = v; else n.setAttribute(k, v === true ? '' : v);
+    }
+    for (let i = 2; i < arguments.length; i++) put(n, arguments[i]);
+    return n;
+  }
+  function put(n, c) { if (c == null || c === false) return; if (Array.isArray(c)) c.forEach((x) => put(n, x)); else n.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  const btn = (t, fn, cls, extra) => h('button', Object.assign({ class: 'btn ' + (cls || ''), type: 'button', onclick: fn, text: t }, extra || {}));
+  const pill = (t, k) => h('span', { class: 'sh-pill ' + (k || ''), text: t });
+  const lab = (t, node, wide) => h('label', { class: 'sh-f' + (wide ? ' wide' : '') }, h('span', { text: t }), node);
+  const fmtDay = (t) => t ? new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+  const fmtDT = (t) => t ? new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+
+  /* styles, once per page; colours come from the page's own variables */
+  if (!document.getElementById('sh-style')) {
+    const css = [
+      '.sh{display:grid;gap:16px}', '.sh .sh-card{background:var(--surface,#fff);border:1px solid var(--line,#e2e6ea);border-radius:14px;padding:18px}',
+      '.sh h2{margin:0 0 4px;font-size:18px} .sh h3{margin:0 0 8px;font-size:15px} .sh .sh-sub{color:var(--ink-2,#5b6470);font-size:13px;margin:0 0 12px}',
+      '.sh-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))} .sh-f{display:grid;gap:4px;font-size:13px} .sh-f>span{color:var(--ink-2,#5b6470);font-weight:700} .sh-f.wide{grid-column:1/-1}',
+      '.sh-in{width:100%;box-sizing:border-box;border:1px solid var(--line-2,var(--line,#d5d8dc));background:var(--surface,#fff);color:inherit;border-radius:10px;padding:9px 11px;min-height:42px;font:inherit}',
+      'textarea.sh-in{min-height:0;resize:vertical} .sh-in:focus{outline:2px solid var(--brand,#06c);outline-offset:-1px}',
+      '.sh-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center} .sh-sp{justify-content:space-between}',
+      '.sh-places{position:relative} .sh-drop{position:absolute;z-index:30;left:0;right:0;top:100%;margin-top:4px;background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:320px;overflow:auto}',
+      '.sh-drop button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line,#eee);padding:9px 12px;cursor:pointer;color:inherit;font:inherit} .sh-drop button:hover,.sh-drop button:focus{background:var(--brand-soft,#eaf2fc)}',
+      '.sh-drop small{display:block;color:var(--ink-2,#666)} .sh-chosen{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:var(--brand-soft,#eaf2fc);color:var(--brand-deep,#0a4f9e);font-weight:700}',
+      '.sh-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:var(--sunk,#f1f3f5);color:var(--ink-2,#555);white-space:nowrap}',
+      '.sh-pill.good{background:var(--good-soft,#e3f3ea);color:var(--good,#007741)} .sh-pill.warn{background:var(--warn-soft,#fef5da);color:var(--warn,#8a6400)} .sh-pill.crit{background:var(--crit-soft,#fce6e9);color:var(--crit,#c01c30)} .sh-pill.blue{background:var(--brand-soft,#e8f1fb);color:var(--brand-deep,#0a4f9e)}',
+      '.sh-homes{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}',
+      '.sh-home{position:relative;display:flex;flex-direction:column;text-align:left;border:2px solid var(--line,#e2e6ea);border-radius:12px;background:var(--surface,#fff);color:inherit;padding:0;overflow:hidden;cursor:pointer;font:inherit}',
+      '.sh-home:hover{border-color:var(--brand,#06c)} .sh-home.on{border-color:var(--brand,#06c);box-shadow:0 0 0 3px var(--brand-soft,#e8f1fb)} .sh-home.out{opacity:.62} .sh-home.out img{filter:grayscale(1)}',
+      '.sh-home img,.sh-home .sh-noimg{width:100%;height:132px;object-fit:cover;background:var(--sunk,#eef1f4);display:block} .sh-home .sh-noimg{display:grid;place-items:center;color:var(--ink-2,#888);font-size:12px} .sh-home .sh-body{padding:10px 12px;display:grid;gap:4px} .sh-home b{font-size:14.5px}',
+      '.sh-home .sh-tick{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid var(--line-2,#ccc);display:grid;place-items:center;font-weight:900;color:#fff}',
+      '.sh-home.on .sh-tick{background:var(--brand,#06c);border-color:var(--brand,#06c)} .sh-home .sh-badges{position:absolute;top:8px;left:8px;display:flex;gap:6px;flex-wrap:wrap}',
+      '.sh-small{font-size:12.5px;color:var(--ink-2,#5b6470)} .sh-price{font-weight:700;color:var(--brand-deep,#0a4f9e)}',
+      '.sh-bar{position:sticky;bottom:0;z-index:20;background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:14px;padding:12px 16px;box-shadow:0 -4px 18px rgba(0,0,0,.08)}',
+      '.sh-msg{display:block;width:100%;box-sizing:border-box;border:0;resize:vertical;white-space:pre-wrap;font:13.5px/1.5 system-ui,sans-serif;background:#e7fbe3;color:#111;border-radius:12px;padding:12px 14px;max-height:380px;overflow:auto;-webkit-user-select:text;user-select:text}',
+      '.btn.sh-wa{background:#1fa855;border-color:#1fa855;color:#fff} .btn.sh-wa:hover{filter:brightness(1.07);color:#fff}',
+      '.sh-list{list-style:none;margin:0;padding:0;display:grid;gap:10px} .sh-list>li{border:1px solid var(--line,#e2e6ea);border-radius:12px;padding:12px}',
+      '.sh-hl{display:grid;gap:6px;margin:8px 0 0;padding:0;list-style:none} .sh-hl li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between;border-top:1px dashed var(--line,#e2e6ea);padding-top:6px}',
+      '.sh-hl select{min-height:32px;padding:4px 8px;width:auto} .sh-note{font-size:13px;background:var(--sunk,#f1f3f5);border-radius:8px;padding:6px 10px;margin-top:6px}',
+      '.sh-empty{padding:18px;text-align:center;color:var(--ink-2,#5b6470)} .sh-err{background:var(--crit-soft,#fce6e9);color:var(--crit,#c01c30);border-radius:10px;padding:10px 14px;font-size:14px}',
+      '.sh-chip{border:1px solid var(--line-2,#cfd5db);background:var(--surface,#fff);color:inherit;border-radius:999px;padding:6px 13px;font:inherit;font-size:13px;cursor:pointer} .sh-chip.on{border-color:var(--brand,#06c);background:var(--brand-soft,#e8f1fb);color:var(--brand-deep,#0a4f9e);font-weight:700}',
+      '.sh-clear{background:none;border:0;color:var(--ink-2,#5b6470);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}',
+      '.sh-list-v{display:grid;gap:6px} .sh-li{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid var(--line,#e2e6ea);border-radius:10px;background:var(--surface,#fff);color:inherit;padding:6px 12px 6px 8px;cursor:pointer;font:inherit}',
+      '.sh-li:hover{border-color:var(--brand,#06c)} .sh-li.on{border-color:var(--brand,#06c);background:var(--brand-soft,#f2f7fd)} .sh-li.out{opacity:.62} .sh-li.out img{filter:grayscale(1)}',
+      '.sh-li img,.sh-li .sh-noimg{width:72px;height:54px;flex:none;border-radius:7px;object-fit:cover;background:var(--sunk,#eef1f4);display:grid;place-items:center;font-size:10px;color:var(--ink-2,#888)}',
+      '.sh-li .sh-tick{position:static;flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line-2,#ccc);display:grid;place-items:center;font-weight:900;color:#fff;font-size:12px} .sh-li.on .sh-tick{background:var(--brand,#06c);border-color:var(--brand,#06c)}',
+      '.sh-li-main{flex:1;min-width:0;display:grid;gap:2px} .sh-li-main b{font-size:14px} .sh-li-main .sh-small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.sh-li-side{flex:none;display:grid;gap:2px;text-align:right;min-width:120px}',
+      '@media (max-width:640px){.sh-homes{grid-template-columns:1fr} .sh-li-main .sh-small{white-space:normal} .sh-li{flex-wrap:wrap} .sh-li-side{text-align:left}}'
+    ].join('\n');
+    document.head.append(h('style', { id: 'sh-style', text: css }));
+  }
+
+  /* ---------- state ---------- */
+  const blank = () => ({ lead: null, q: '', places: [], dropOpen: false, place: null, f: F0(), res: null, sel: [], picked: {}, phone: '', greeting: '', signOff: '', preview: null, done: null, busy: '', err: '' });
+  let P = blank();
+  let VIEW = 'list'; /* results as a compact list (default) or a grid of cards; kept while the page is open */
+  const M = { list: null, busy: false, err: '', open: {} };
+  const L = {}; /* leadId -> { shares, status, canWork, canNote } */
+  let seq = 0, timer = null;
+
+  function rr() {
+    const a = document.activeElement, id = a && a.id && a.id.slice(0, 3) === 'sh_' ? a.id : '', s0 = id ? a.selectionStart : 0, s1 = id ? a.selectionEnd : 0;
+    ad.render();
+    if (id) { const n = document.getElementById(id); if (n) { n.focus(); try { n.setSelectionRange(s0, s1); } catch (e) { /* not a text field */ } } }
+  }
+  async function call(name, args, what) {
+    P.busy = what || 'Working'; P.err = ''; rr();
+    let r; try { r = await ad.call(name, args); } catch (e) { r = { error: 'Could not reach the server. Check your connection and try again.' }; }
+    P.busy = '';
+    if (!r) { rr(); return null; }
+    if (r.error) { P.err = r.error; rr(); return null; }
+    return r.data;
+  }
+
+  /* ---------- prefill from a B2C student ---------- */
+  const ROOM_MAP = { Ensuite: 'ensuite', Studio: 'studio', 'Shared Apartment': 'apartment', 'Twin / Shared Room': 'shared', 'Private Rental': 'apartment' };
+  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  function moveInOf(l) {
+    if (/^\d{4}-\d{2}/.test(l.movein || '')) return l.movein.slice(0, 7);
+    const m = String(l.intake || '').toLowerCase().match(/([a-z]{3})[a-z]*\.?\s*'?(\d{2,4})/);
+    if (!m || MONTHS.indexOf(m[1]) < 0) return '';
+    const y = m[2].length === 2 ? '20' + m[2] : m[2];
+    return y + '-' + ('0' + (MONTHS.indexOf(m[1]) + 1)).slice(-2);
+  }
+  function budgetOf(l) {
+    const t = String(l.budget || ''), m = t.replace(/,/g, '').match(/(\d+(\.\d+)?)/); if (!m) return '';
+    let n = Number(m[1]); if (/month|\bpm\b|\/\s*m|pcm/i.test(t)) n = n * 12 / 52;
+    return n > 0 ? String(Math.round(n)) : '';
+  }
+  function start(lead) {
+    P = blank(); M.list = null;
+    if (lead) {
+      P.lead = { id: lead.id, student: lead.student, phone: lead.phone || '', uni: lead.uni || '', city: lead.city || '' };
+      P.phone = lead.phone || '';
+      P.f = Object.assign(F0(), { move_in: moveInOf(lead), max_price: budgetOf(lead), room_type: ROOM_MAP[lead.room] || '' });
+      P.greeting = 'Hi ' + String(lead.student || '').split(' ')[0] + ',';
+      const q = lead.uni || lead.city || '';
+      if (q) { P.q = q; searchPlaces(q, true); }
+    }
+  }
+
+  /* ---------- place search (cities, universities, areas) ---------- */
+  function onQuery(v) {
+    P.q = v; P.dropOpen = true; clearTimeout(timer);
+    if (v.trim().length < 2) { P.places = []; return; }
+    timer = setTimeout(() => searchPlaces(v, false), 300);
+  }
+  async function searchPlaces(q, auto) {
+    const my = ++seq; let r;
+    try { r = await ad.call('homesPlaces', { q }); } catch (e) { r = { error: 'Place search is not reachable just now.' }; }
+    if (my !== seq) return;
+    if (r && r.error) { P.err = r.error; rr(); return; }
+    P.places = (r && r.data) || [];
+    if (auto) {
+      const want = q.toLowerCase(), best = P.places.find((p) => p.title.toLowerCase() === want) || P.places.find((p) => p.type === 'university' && P.lead && P.lead.uni) || P.places.find((p) => p.type === 'city') || P.places[0];
+      if (best) { pick(best); return find(1); }
+      P.dropOpen = true;
+    }
+    rr();
+  }
+  function pick(pl) { if (P.f.sort === 'distance' && pl.type !== 'university') P.f.sort = 'recommended'; P.place = pl; P.q = pl.title; P.places = []; P.dropOpen = false; P.res = null; P.sel = []; P.picked = {}; P.preview = null; P.done = null; }
+  function filters() { const p = P.place; return Object.assign({ city_code: p.city_code, country_code: p.country_code, uni: p.uni || '', area: p.area || '', postcodes: p.postcodes || [] }, P.f); }
+
+  /* ---------- results ---------- */
+  async function find(page) {
+    if (!P.place) { P.err = 'Choose a city, university or area first.'; return rr(); }
+    const d = await call('homesFind', { filters: filters(), page, leadId: P.lead ? P.lead.id : undefined }, 'Finding homes');
+    if (!d) return;
+    if (page > 1 && P.res) { const have = new Set(P.res.data.map((x) => x.slug)); P.res.data = P.res.data.concat(d.data.filter((x) => !have.has(x.slug))); P.res.page = page; P.res.total = d.total; }
+    else P.res = Object.assign({ page: 1 }, d);
+    P.preview = null; rr();
+  }
+  function toggle(home) {
+    const i = P.sel.indexOf(home.slug);
+    if (i >= 0) P.sel.splice(i, 1);
+    else { if (P.sel.length >= MAX) { ad.toast('You can share up to ' + MAX + ' homes in one message.', true); return; } P.sel.push(home.slug); P.picked[home.slug] = home; }
+    P.preview = null; P.done = null; rr();
+  }
+  const body = () => ({ filters: filters(), slugs: P.sel.slice(), greeting: P.greeting, signOff: P.signOff });
+  async function preview() { if (!P.sel.length) return; const d = await call('homesPreview', body(), 'Writing the message'); if (d) { P.preview = d; rr(); } }
+  const waUrl = (num, text) => 'https://wa.me/' + (num || '') + '?text=' + encodeURIComponent(text);
+  async function copyText(text) { try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; } }
+
+  /* records the share (exactly the text sent), then opens WhatsApp or copies; WhatsApp's window opens on the click so it is not blocked */
+  async function send(mode) {
+    if (!P.sel.length) return;
+    let w = null;
+    if (mode === 'wa') { w = window.open('', '_blank'); if (w) { try { w.opener = null; w.document.title = 'Opening WhatsApp'; w.document.body.textContent = 'Opening WhatsApp...'; } catch (e) { /* cross-window */ } } }
+    const d = await call('homesSend', Object.assign(body(), { phone: P.phone, leadId: P.lead ? P.lead.id : undefined }), 'Recording the share');
+    if (!d) { if (w) w.close(); return; }
+    P.done = Object.assign({ at: Date.now() }, d); P.preview = { text: d.text };
+    M.list = null; if (d.leadId) delete L[d.leadId];
+    if (mode === 'wa') { if (w) w.location.href = waUrl(d.wa, d.text); else location.assign(waUrl(d.wa, d.text)); }
+    const copied = mode === 'copy' ? await copyText(d.text) : false;
+    ad.toast(mode === 'wa' ? (d.wa ? 'Share recorded. WhatsApp is open with the message: press send there.' : 'Share recorded. No full number with a country code, so choose the contact in WhatsApp.') : copied ? 'Share recorded and the message is copied.' : 'Share recorded. Select the message below and copy it.');
+    if (ad.after) ad.after(d.leadId || '');
+    rr();
+  }
+
+  /* the message as a read-only text box: the desks block copying from the page itself, but not from text boxes */
+  const msgBox = (text, style) => h('textarea', { class: 'sh-in sh-msg', readOnly: true, rows: Math.min(18, String(text).split('\n').length + 1), value: text, 'aria-label': 'WhatsApp message', style: style || null });
+
+  /* ---------- the picker ---------- */
+  function picker(opts) {
+    opts = opts || {};
+    const res = P.res, lead = P.lead;
+    const place = h('div', { class: 'sh-places' },
+      P.place && !P.dropOpen ? h('div', { class: 'sh-chosen' }, h('span', { text: P.place.title + (P.place.subtitle ? ' · ' + P.place.subtitle : '') }), pill(P.place.type === 'university' ? 'University' : P.place.type === 'neighbourhood' ? 'Area' : 'City', 'blue'), btn('Change', () => { P.dropOpen = true; P.q = ''; rr(); const n = document.getElementById('sh_q'); if (n) n.focus(); }, 'sm'))
+        : [h('input', { class: 'sh-in', id: 'sh_q', value: P.q, placeholder: 'Type a city, university or area, e.g. Manchester or King\'s College London', autocomplete: 'off', 'aria-label': 'City, university or area', oninput: (e) => onQuery(e.target.value), onkeydown: (e) => { if (e.key === 'Enter' && P.places[0]) { pick(P.places[0]); find(1); } if (e.key === 'Escape' && P.place) { P.dropOpen = false; rr(); } } }),
+          P.dropOpen && P.places.length ? h('div', { class: 'sh-drop', role: 'listbox' }, P.places.map((pl) => h('button', { type: 'button', role: 'option', onclick: () => { pick(pl); find(1); } }, h('b', { text: pl.title }), h('small', { text: [{ university: 'University', neighbourhood: 'Area', city: 'City' }[pl.type] || pl.type, pl.subtitle].filter(Boolean).join(' · ') })))) : null]);
+    const again = () => { if (P.place) find(1); };
+    const sel = (id, list, v, key) => h('select', { class: 'sh-in', id, onchange: (e) => { P.f[key] = e.target.value; if (key === 'move_in' && (!P.f.move_in || P.f.move_in_to <= P.f.move_in)) P.f.move_in_to = ''; again(); } }, list.map(([k, t]) => h('option', { value: k, selected: k === v, text: t })));
+    const sorts = SORTS.filter(([k]) => k !== 'distance' || (P.place && P.place.type === 'university'));
+    const nFilters = [P.f.max_price, P.f.room_type, P.f.move_in, P.f.duration, P.f.bills].filter(Boolean).length + P.f.amenities.length;
+    const chip = (label, on, fn) => h('button', { type: 'button', class: 'sh-chip' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: fn, text: label });
+    const months = (from) => { const out = [['', from ? 'Same month' : 'Any month']], d = new Date(); d.setDate(1); for (let i = 0; i < 24; i++) { const k = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); if (!from || k > from) out.push([k, d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })]); d.setMonth(d.getMonth() + 1); } return out; };
+    const filt = [h('div', { class: 'sh-grid', style: { marginTop: '12px' } },
+      lab('Sort', sel('sh_sort', sorts, P.f.sort, 'sort')),
+      lab('Budget (up to, per week)', h('input', { class: 'sh-in', id: 'sh_mp', type: 'number', min: 1, step: 1, value: P.f.max_price, placeholder: 'Any', oninput: (e) => { P.f.max_price = e.target.value; }, onchange: again })),
+      lab('Move in month', sel('sh_mi', months(''), P.f.move_in, 'move_in')),
+      P.f.move_in ? lab('Move in by (optional)', sel('sh_mt', months(P.f.move_in), P.f.move_in_to, 'move_in_to')) : null,
+      lab('Stay duration', sel('sh_du', DURATIONS, P.f.duration, 'duration')),
+      lab('Room type', sel('sh_rt', ROOM_TYPES, P.f.room_type, 'room_type'))),
+      h('div', { class: 'sh-row', style: { marginTop: '10px', gap: '6px' } }, h('span', { class: 'sh-small', style: { fontWeight: 700, marginRight: '4px' }, text: 'Amenities' }),
+        AMENITIES.map(([k, t]) => chip(t, P.f.amenities.includes(k), () => { const i = P.f.amenities.indexOf(k); if (i >= 0) P.f.amenities.splice(i, 1); else P.f.amenities.push(k); again(); rr(); })),
+        chip('Bills Included', P.f.bills, () => { P.f.bills = !P.f.bills; again(); rr(); }),
+        nFilters ? h('button', { type: 'button', class: 'sh-clear', text: 'Clear all (' + nFilters + ')', onclick: () => { P.f = Object.assign(F0(), { sort: P.f.sort }); again(); rr(); } }) : null)];
+
+    const sent = (res && res.sent) || {};
+    const card = (x) => {
+      const on = P.sel.indexOf(x.slug) >= 0;
+      return h('button', { type: 'button', class: 'sh-home' + (on ? ' on' : '') + (x.soldOut ? ' out' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: () => toggle(x) },
+        x.image ? h('img', { src: x.image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('div', { class: 'sh-noimg' }, h('span', { text: 'No photo' })),
+        h('span', { class: 'sh-tick', text: on ? '✓' : '' }),
+        h('span', { class: 'sh-badges' }, x.soldOut ? pill('Sold out', 'crit') : null, x.bills ? pill('Bills included', 'good') : null, sent[x.slug] ? pill('Sent on ' + fmtDay(sent[x.slug]), 'warn') : null),
+        h('span', { class: 'sh-body' }, h('b', { text: x.title }), x.address ? h('span', { class: 'sh-small', text: x.address }) : null,
+          h('span', { class: 'sh-row', style: { gap: '6px' } }, x.price ? h('span', { class: 'sh-price', text: 'From ' + x.price }) : h('span', { class: 'sh-small', text: x.soldOut ? 'No rooms left' : 'Price on the site' }), x.fits > 1 ? h('span', { class: 'sh-small', text: '· ' + x.fits + ' room types fit' }) : null),
+          h('span', { class: 'sh-small', text: [x.moveIn ? 'Move in ' + x.moveIn : '', x.stays ? x.stays : '', x.miles != null ? x.miles + ' mi' + (res.from ? ' from ' + res.from : '') : ''].filter(Boolean).join(' · ') })));
+    };
+    const row = (x) => {
+      const on = P.sel.indexOf(x.slug) >= 0;
+      return h('button', { type: 'button', class: 'sh-li' + (on ? ' on' : '') + (x.soldOut ? ' out' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: () => toggle(x) },
+        h('span', { class: 'sh-tick', text: on ? '✓' : '' }),
+        x.image ? h('img', { src: x.image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'sh-noimg' }, 'No photo'),
+        h('span', { class: 'sh-li-main' },
+          h('span', { class: 'sh-row', style: { gap: '6px' } }, h('b', { text: x.title }), x.soldOut ? pill('Sold out', 'crit') : null, x.bills ? pill('Bills included', 'good') : null, sent[x.slug] ? pill('Sent on ' + fmtDay(sent[x.slug]), 'warn') : null),
+          h('span', { class: 'sh-small', text: [x.address, x.moveIn ? 'Move in ' + x.moveIn : '', x.stays].filter(Boolean).join(' · ') })),
+        h('span', { class: 'sh-li-side' },
+          x.price ? h('span', { class: 'sh-price', text: x.price }) : h('span', { class: 'sh-small', text: x.soldOut ? 'No rooms left' : 'Price on the site' }),
+          h('span', { class: 'sh-small', text: [x.miles != null ? x.miles + ' mi' : '', x.fits > 1 ? x.fits + ' room types fit' : ''].filter(Boolean).join(' · ') })));
+    };
+    const viewBtn = (k, t) => h('button', { type: 'button', class: 'sh-chip' + (VIEW === k ? ' on' : ''), 'aria-pressed': VIEW === k ? 'true' : 'false', onclick: () => { VIEW = k; rr(); }, text: t });
+    const results = res ? h('div', { class: 'sh-card' },
+      h('div', { class: 'sh-row sh-sp', style: { marginBottom: '10px' } }, h('div', null, h('h3', { style: { margin: 0 }, text: res.total ? res.total + (res.total === 1 ? ' home' : ' homes') + (res.from ? ' near ' + res.from : '') : 'No homes match' }), h('div', { class: 'sh-small', text: 'Sorted: ' + ((SORTS.find(([k]) => k === (res.sort || 'recommended')) || SORTS[0])[1]) })), h('div', { class: 'sh-row', role: 'group', 'aria-label': 'Show homes as', style: { gap: '6px' } }, viewBtn('list', 'List'), viewBtn('grid', 'Grid'))),
+      h('p', { class: 'sh-small', style: { margin: '0 0 10px' }, text: 'Tap homes to add them to the message (up to ' + MAX + '). Sold-out homes can be shared; the message says they are sold out.' }),
+      res.data.length ? (VIEW === 'list' ? h('div', { class: 'sh-list-v' }, res.data.map(row)) : h('div', { class: 'sh-homes' }, res.data.map(card))) : h('div', { class: 'sh-empty', text: 'Nothing fits these filters. Try a higher budget, another month or any room type.' }),
+      res.data.length < res.total ? h('div', { class: 'sh-row', style: { marginTop: '12px', justifyContent: 'center' } }, btn('Show more homes', () => find((res.page || 1) + 1), 'sm', { disabled: !!P.busy })) : null) : null;
+
+    const chosen = P.sel.map((s) => P.picked[s]).filter(Boolean);
+    const msg = P.sel.length ? h('div', { class: 'sh-card' },
+      h('h3', { text: 'Message' }),
+      h('div', { class: 'sh-row', style: { gap: '6px', marginBottom: '10px' } }, chosen.map((x, i) => pill((i + 1) + '. ' + x.title + (x.soldOut ? ' (sold out)' : ''), x.soldOut ? 'crit' : 'blue'))),
+      P.done ? null : h('div', { class: 'sh-grid' },
+        lab(lead ? 'Student\'s WhatsApp number' : 'WhatsApp number (optional)', h('input', { class: 'sh-in', id: 'sh_ph', value: P.phone, placeholder: '+91 98765 43210', inputmode: 'tel', oninput: (e) => { P.phone = e.target.value; } })),
+        lab('Greeting (optional)', h('textarea', { class: 'sh-in', id: 'sh_gr', rows: 2, value: P.greeting, placeholder: 'Hi Riya,', oninput: (e) => { P.greeting = e.target.value; P.preview = null; } }), true),
+        lab('Sign-off (optional)', h('textarea', { class: 'sh-in', id: 'sh_so', rows: 2, value: P.signOff, placeholder: 'Thanks, Asha from Sort My Living', oninput: (e) => { P.signOff = e.target.value; P.preview = null; } }), true)),
+      !lead && !P.done ? h('p', { class: 'sh-small', style: { margin: '8px 0 0' }, text: portal === 'partner' ? 'With a number, WhatsApp opens on that chat. The links in the message are tagged to your consultancy, so enquiries that come from them are credited to you.' : 'With a number, WhatsApp opens on that chat, and if a student with this number is added to the B2C Desk later, this share is added to their history.' }) : null,
+      P.preview ? h('div', { style: { marginTop: '12px' } }, h('div', { class: 'sh-small', style: { marginBottom: '6px' }, text: P.done ? 'Sent message (recorded ' + fmtDT(P.done.at) + ')' : 'Preview: this is the exact text that will be sent' }), msgBox(P.preview.text)) : null,
+      h('div', { class: 'sh-row', style: { marginTop: '12px' } },
+        P.done ? [btn('Open in WhatsApp again', () => { const w = window.open(waUrl(P.done.wa, P.done.text), '_blank', 'noopener'); if (!w) location.assign(waUrl(P.done.wa, P.done.text)); }, 'sh-wa'), btn('Copy message', async () => ad.toast(await copyText(P.done.text) ? 'Copied.' : 'Select the message above and copy it.', false)), btn('Share other homes', () => { P.sel = []; P.preview = null; P.done = null; rr(); }), opts.onClose ? btn('Done', opts.onClose, 'primary') : null]
+          : [btn('Open in WhatsApp', () => send('wa'), 'sh-wa', { disabled: !!P.busy }), btn('Copy message', () => send('copy'), '', { disabled: !!P.busy }), P.preview ? null : btn('Preview message', preview, '', { disabled: !!P.busy }), btn('Clear selection', () => { P.sel = []; P.preview = null; rr(); }, 'sm')]),
+      P.done ? null : h('p', { class: 'sh-small', style: { margin: '8px 0 0' }, text: 'Open in WhatsApp and Copy both record the share (who, when, the message and the prices as quoted). Shares cannot be edited or deleted.' })) : null;
+
+    return h('div', { class: 'sh' },
+      h('div', { class: 'sh-card' },
+        opts.title ? h('div', { class: 'sh-row sh-sp' }, h('div', null, h('h2', { text: opts.title }), opts.sub ? h('p', { class: 'sh-sub', text: opts.sub }) : null), opts.onClose ? btn('Back', opts.onClose, 'sm') : null) : null,
+        lab('Where', place, true), filt,
+        P.err ? h('div', { class: 'sh-err', style: { marginTop: '12px' }, text: P.err }) : null,
+        P.busy ? h('div', { class: 'sh-small', style: { marginTop: '10px' }, role: 'status', text: P.busy + '...' }) : !res && P.place ? h('div', { class: 'sh-row', style: { marginTop: '12px' } }, btn('Find homes', () => find(1), 'primary')) : null),
+      results, msg);
+  }
+
+  /* ---------- the person's (or the partner's) recent shares ---------- */
+  async function loadMine() { if (M.busy) return; M.busy = true; M.err = ''; let r; try { r = await ad.call('homesMine', {}); } catch (e) { r = { error: 'Could not reach the server.' }; } M.busy = false; if (r && r.error) M.err = r.error; else M.list = (r && r.data) || []; rr(); }
+  function shareItem(s, o) {
+    o = o || {};
+    const open = !!M.open[s.id], st = o.status || {};
+    return h('li', null,
+      h('div', { class: 'sh-row sh-sp' }, h('div', null, h('b', { text: s.homes.length + (s.homes.length === 1 ? ' home' : ' homes') + (s.student ? ' to ' + s.student : s.phone ? ' to ' + s.phone : '') }), h('div', { class: 'sh-small', text: fmtDT(s.at) + ' · ' + s.by })),
+        btn(open ? 'Hide message' : 'Show message', () => { M.open[s.id] = !open; rr(); }, 'sm')),
+      h('ul', { class: 'sh-hl' }, s.homes.map((x) => h('li', null,
+        h('span', null, x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: x.title }) : x.title, x.soldOut ? [' ', pill('Sold out when sent', 'crit')] : null, x.quoted && x.quoted[0] ? h('div', { class: 'sh-small', text: x.quoted.join(' · ') }) : null),
+        o.lead ? (o.canWork ? h('select', { class: 'sh-in', 'aria-label': 'Status of ' + x.title, onchange: (e) => setStatus(o.lead, x.slug, e.target.value) }, [['', 'No answer yet']].concat(HOME_STATUSES.map((k) => [k, k])).map(([k, t]) => h('option', { value: k, selected: (st[x.slug] ? st[x.slug].status : '') === k, text: t })))
+          : st[x.slug] ? pill(st[x.slug].status, st[x.slug].status === 'Booked' ? 'good' : st[x.slug].status === 'Interested' ? 'blue' : '') : null) : null))),
+      open ? msgBox(s.text, { marginTop: '8px' }) : null,
+      (s.notes || []).map((n) => h('div', { class: 'sh-note' }, h('b', { text: n.by + ', ' + fmtDT(n.t) + ': ' }), n.text)),
+      o.canNote ? h('div', { class: 'sh-row', style: { marginTop: '8px' } }, h('input', { class: 'sh-in', id: 'sh_n_' + s.id, placeholder: 'Add a note for the team', style: { flex: '1', minWidth: '200px' } }), btn('Add note', () => addNote(s, o.lead), 'sm')) : null);
+  }
+  async function addNote(s, leadId) {
+    const n = document.getElementById('sh_n_' + s.id), text = n ? n.value.trim() : '';
+    if (text.length < 2) return ad.toast('Write the note first.', true);
+    let r; try { r = await ad.call('homesNote', { id: s.id, text }); } catch (e) { r = { error: 'Could not reach the server.' }; }
+    if (r && r.error) return ad.toast(r.error, true);
+    if (leadId) delete L[leadId]; M.list = null; ad.toast('Note added.'); rr();
+  }
+  function mine(o) {
+    o = o || {};
+    if (M.list === null && !M.busy && !M.err) loadMine();
+    const list = M.list || [];
+    return h('div', { class: 'sh' }, h('div', { class: 'sh-card' }, h('div', { class: 'sh-row sh-sp' }, h('h3', { style: { margin: 0 }, text: portal === 'partner' ? 'Homes your team has shared' : 'Your recent shares' }), btn('Refresh', () => { M.list = null; M.err = ''; rr(); }, 'sm')),
+      M.err ? h('div', { class: 'sh-err', style: { marginTop: '10px' }, text: M.err }) : M.list === null ? h('div', { class: 'sh-small', style: { marginTop: '10px' }, text: 'Loading...' })
+        : list.length ? h('ul', { class: 'sh-list', style: { marginTop: '10px' } }, list.map((s) => shareItem(s, { canNote: o.canNote && s.portal === 'pd' }))) : h('div', { class: 'sh-empty', text: 'Nothing shared yet.' })));
+  }
+
+  /* ---------- B2C: homes shared with one student, with their answer on each ---------- */
+  async function loadLead(id) { L[id] = { busy: true }; let r; try { r = await ad.call('homesForLead', { leadId: id }); } catch (e) { r = { error: 'Could not reach the server.' }; } L[id] = r && r.error ? { err: r.error } : r && r.data ? r.data : { err: 'Could not load the shares.' }; rr(); }
+  async function setStatus(id, slug, status) {
+    let r; try { r = await ad.call('homesStatus', { leadId: id, slug, status }); } catch (e) { r = { error: 'Could not reach the server.' }; }
+    if (r && r.error) { ad.toast(r.error, true); delete L[id]; return rr(); }
+    if (L[id] && r && r.data) L[id].status = r.data.status;
+    ad.toast(status ? 'Saved: ' + status + '.' : 'Status cleared.'); if (ad.after) ad.after(id);
+  }
+  function onLead(l, onShare) {
+    if (!L[l.id]) loadLead(l.id);
+    const d = L[l.id] || { busy: true };
+    return h('div', { class: 'sh', style: { marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--line,#e2e6ea)', gap: '8px' } },
+      h('div', { class: 'sh-row sh-sp' }, h('h3', { style: { margin: 0 }, text: 'Homes shared on WhatsApp' }), d.canWork ? btn('Share homes', onShare, 'sh-wa sm') : null),
+      d.err ? h('div', { class: 'sh-err', text: d.err }) : d.busy ? h('div', { class: 'sh-small', text: 'Loading...' })
+        : d.shares.length ? h('ul', { class: 'sh-list' }, d.shares.map((s) => shareItem(s, { lead: l.id, status: d.status, canWork: d.canWork, canNote: d.canNote })))
+          : h('div', { class: 'sh-small', text: d.canWork ? 'No homes shared yet. Share homes finds homes on sortmyliving.com that fit this student and opens WhatsApp with the message.' : 'No homes shared yet.' }));
+  }
+  function forget(leadId) { if (leadId) delete L[leadId]; else Object.keys(L).forEach((k) => delete L[k]); M.list = null; }
+
+  return { start, picker, mine, onLead, forget, get lead() { return P.lead; }, _state: () => P };
+}
 
 "use strict";
 /* Sort My Living B2C Desk, live page: talks to the SML server function; no data is held in the page beyond what the signed-in person may see. Built from the preview: Reps see their own students (routed by country), managers see everyone, the super admin sets up people. */
@@ -286,6 +617,21 @@ async function api(name, args, okMsg) {
   } catch (e) { if (name !== 'event') { if (!B) S.gate = 'email'; toast('Could not reach the server. Check your connection and try again.', true); } return null; }
   finally { if (name !== 'event') busy(-1); }
 }
+/* Share homes on WhatsApp: the picker and the shares on a student (src/share-ui.js) */
+const SH = makeShareUI({ portal: 'b2c', render: () => render(), toast: (t, bad) => toast(t, bad), after: () => { api('boot'); },
+  call: async (name, args) => { const r = await server('bApi', [TOKEN, DEV, name, args || {}, S.as || null]); if (!r.ok) { if (r.gate === 'login') { signedOut('You have been signed out. Sign in again to continue.'); return null; } return { error: r.error }; } return { data: r.data }; } });
+let SH_ME = '';
+function shareFrom(l) { SH.start(l); S.view = 'share'; render(); window.scrollTo(0, 0); }
+function vInventory() {
+  if (SH.lead) SH.start(null);
+  return [el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Inventory' }), el('div', { class: 'sub', text: 'Find homes on sortmyliving.com and share them on WhatsApp. To share with one of your students, use Share homes on the student instead: their history then shows what was sent.' }))),
+    SH.picker(), el('div', { style: { marginTop: '16px' } }, SH.mine({ canNote: false }))];
+}
+function vShare() {
+  const l = SH.lead && B.leads.find((x) => x.id === SH.lead.id);
+  if (!l) { S.view = 'inventory'; return vInventory(); }
+  return SH.picker({ title: 'Share homes with ' + l.student, sub: [l.uni, l.city, l.country].filter(Boolean).join(', ') + '. Filters are filled in from the student; change them as needed. Homes already sent to this student are marked.', onClose: () => { S.view = 'leads'; S.open = l.id; render(); } });
+}
 const CUR = (l) => (l && l.booking && SYM[l.booking.currency]) || ({ UK: '£', Ireland: '€', Germany: '€', France: '€', Netherlands: '€', Australia: 'A$', 'New Zealand': 'NZ$', USA: '$', Canada: 'C$', UAE: 'AED ' }[l && l.country] || '£');
 const fmt = (t) => t ? new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '';
 const fmtD = (iso) => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
@@ -302,6 +648,41 @@ const isMgr = () => B.me.role !== 'rep';
 const due = (l) => B2C.isOpen(l) && l.nextAt && l.nextAt <= NOW();
 const localInput = (t) => { const d = new Date(t - new Date().getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
 
+/* ---- WhatsApp lead assistant: paste messages or add screenshots, check what it found, then add ---- */
+const WA = { text: '', images: [], partnerId: '', students: null, message: '', fix: '', note: '' };
+function waSync() { const t0 = document.getElementById('wa_text'); if (t0) WA.text = t0.value; const p0 = document.getElementById('wa_partner'); if (p0) WA.partnerId = p0.value; if (!WA.students) return; document.querySelectorAll('[data-wa]').forEach((n) => { const [i, f] = n.dataset.wa.split('.'); if (WA.students[+i]) { if (WA.students[+i][f] !== n.value) { WA.students[+i][f] = n.value; WA.students[+i].guessed = (WA.students[+i].guessed || []).filter((g) => g !== f); } } }); const t = document.getElementById('wa_text'); if (t) WA.text = t.value; const p = document.getElementById('wa_partner'); if (p) WA.partnerId = p.value; }
+async function waRead(fix) {
+  waSync(); const partner = ((B.partners || []).find((p) => p.id === WA.partnerId) || {}).name || '';
+  const r = await api('aiRead', fix ? { fix, current: WA.students || [], partner } : { text: WA.text, images: WA.images.map((im) => ({ type: im.type, data: im.data })), partner });
+  if (!r) return; WA.students = r.students; WA.message = r.message || ''; WA.fix = '';
+  if (!WA.partnerId && r.partnerGuess) { const g = (B.partners || []).find((p) => p.name.toLowerCase() === r.partnerGuess.toLowerCase()); if (g) { WA.partnerId = g.id; WA.note = 'Consultancy picked from the messages: ' + g.name + '. Change it if that is wrong.'; } }
+  render();
+}
+function waAddImages(files) {
+  Array.from(files || []).slice(0, 4 - WA.images.length).forEach((f) => { if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type)) return toast(f.name + ' is not a PNG, JPG or WEBP image.', true); if (f.size > 4e6) return toast(f.name + ' is over 4 MB.', true); const rd = new FileReader(); rd.onload = () => { WA.images.push({ name: f.name, type: f.type, data: String(rd.result).split(',')[1] || '' }); waSync(); render(); }; rd.readAsDataURL(f); });
+}
+/* "Add from WhatsApp" (AI reads a pasted message): off until she decides on the AI key */
+const WA_ASSIST = false;
+function waBox() {
+  const st = WA.students, key = (p) => String(p || '').replace(/\D/g, '').slice(-9), have = new Map(B.leads.map((l) => [key(l.phone), l]));
+  const cell = (i, f, w) => { const x = st[i], guess = (x.guessed || []).includes(f); return el('td', null, el('input', { class: 'in', 'data-wa': i + '.' + f, value: x[f] || '', title: guess ? 'Worked out by the assistant: check this' : '', style: Object.assign({ minWidth: w || '110px', padding: '6px 8px' }, guess ? { background: 'var(--warn-soft)', borderColor: 'var(--warn)' } : {}) })); };
+  const add = async () => { waSync(); const rows = st.map((x) => ({ student: x.student, phone: x.phone, email: x.email, country: x.country, city: x.city, uni: x.uni, intake: x.intake, movein: x.movein, room: x.room, budget: x.budget, counsellor: x.counsellor })); const r = await api('addMany', { rows, partnerId: WA.partnerId }); if (r) { Object.assign(WA, { text: '', images: [], students: null, message: '', note: '' }); S.view = 'leads'; toast(r.added + (r.added === 1 ? ' student added' : ' students added') + (r.skipped.length ? '. Not added: ' + r.skipped.join('; ') : '.'), !!r.skipped.length); } };
+  return el('section', { class: 'card' }, el('h2', { text: 'Add students from WhatsApp' }),
+    el('p', { class: 'muted small', style: { margin: '4px 0 12px' }, text: 'Paste the messages a consultancy sent, or add screenshots of them. The assistant only turns them into student records: it reads name, phone, email and university, and works out the country, city and intake where it can. Anything it worked out is highlighted. Nothing is saved until you click Add.' }),
+    el('div', { class: 'form-grid' }, field('Which consultancy sent these', select('wa_partner', [['', 'Not from a partner (the student messaged us)']].concat((B.partners || []).map((p) => [p.id, p.name])), WA.partnerId))),
+    WA.note ? el('div', { class: 'small', style: { color: 'var(--warn)', marginTop: '6px' }, text: WA.note }) : null,
+    !st ? [field('WhatsApp messages', el('textarea', { class: 'in', id: 'wa_text', rows: 8, value: WA.text, placeholder: 'Paste one or more messages here, for example:\nRiya Shah +91 98765 43210 riya.shah@gmail.com University of Manchester Sep 2027' })),
+      el('div', { class: 'row', style: { marginTop: '10px', alignItems: 'center' } }, el('label', { class: 'btn sm', style: { cursor: 'pointer' } }, 'Add screenshots (up to 4)', el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true, style: { display: 'none' }, onchange: (e) => waAddImages(e.target.files) })), WA.images.map((im, i) => el('span', { class: 'chip' }, im.name + ' ', el('button', { class: 'btn sm', type: 'button', 'aria-label': 'Remove ' + im.name, onclick: () => { waSync(); WA.images.splice(i, 1); render(); }, text: '×' })))),
+      el('div', { class: 'row', style: { marginTop: '14px' } }, btn('Read messages', () => waRead(), 'primary'), btn('Cancel', () => { S.view = 'leads'; render(); }))]
+    : [WA.message ? el('div', { class: 'note', style: { margin: '10px 0' }, text: WA.message }) : null,
+      st.length ? el('div', { class: 'table-wrap', style: { marginTop: '8px' } }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Phone', 'Email', 'Country', 'City', 'University', 'Intake', ''].map((h) => el('th', { text: h })))),
+        el('tbody', null, st.map((x, i) => { const dup = have.get(key(x.phone)); return [el('tr', null, cell(i, 'student', '140px'), cell(i, 'phone', '130px'), cell(i, 'email', '160px'),
+          el('td', null, el('select', { class: 'in', 'data-wa': i + '.country', style: Object.assign({ padding: '6px 8px', minWidth: '120px' }, (x.guessed || []).includes('country') ? { background: 'var(--warn-soft)', borderColor: 'var(--warn)' } : {}) }, B.countries.map((c) => el('option', { value: c, selected: c === x.country, text: c })))),
+          cell(i, 'city'), cell(i, 'uni', '160px'), cell(i, 'intake', '90px'), el('td', null, btn('Remove', () => { waSync(); st.splice(i, 1); render(); }, 'sm'))),
+          dup || x.notes ? el('tr', null, el('td', { colSpan: 8, class: 'small', style: { paddingTop: 0, color: dup ? 'var(--crit)' : null } }, dup ? 'Same phone as ' + dup.id + ' (' + dup.student + ', ' + dup.status + '). ' : '', x.notes ? 'Note: ' + x.notes : '')) : null]; })))) : el('div', { class: 'empty', text: 'No students were found in these messages.' }),
+      el('div', { class: 'row', style: { marginTop: '12px', alignItems: 'flex-end' } }, field('Ask the assistant to change something', input({ id: 'wa_fix', value: WA.fix, placeholder: 'e.g. intake is Sep 2027 for all, or the second one is going to Dublin', style: { minWidth: '360px' }, onkeydown: (e) => { if (e.key === 'Enter') { WA.fix = e.target.value; waRead(e.target.value); } } })), btn('Send', () => { const v = val('wa_fix'); if (v.trim()) waRead(v); }, 'sm')),
+      el('div', { class: 'row', style: { marginTop: '14px' } }, st.length ? btn('Add ' + st.length + (st.length === 1 ? ' student' : ' students'), add, 'primary') : null, btn('Start again', () => { Object.assign(WA, { students: null, message: '', note: '' }); render(); }), btn('Cancel', () => { S.view = 'leads'; render(); }))]);
+}
 function keepForm() { const ids = { student: 'lf_name', phone: 'lf_phone', email: 'lf_email', country: 'lf_country', city: 'lf_city', uni: 'lf_uni', intake: 'lf_intake', budget: 'lf_budget', room: 'lf_room' }; Object.keys(ids).forEach((k) => { S.form[k] = val(ids[k]); }); render(); }
 function leadForm() {
   const f = S.form || {};
@@ -347,6 +728,7 @@ function detail(l) {
       l.partnerId ? field('Update for ' + (l.partner || 'the consultancy') + ' (they will see this in their portal)', el('textarea', { class: 'in', id: 'ld_pnote', rows: 2, placeholder: 'Leave empty to send a standard line about the new status' })) : null,
       el('div', { class: 'row' }, btn('Save', () => { const a = { id: l.id, status: val('ld_status'), note: val('ld_note'), lost: val('ld_lost'), revisit: val('ld_revisit'), nextAt: val('ld_next') ? new Date(val('ld_next')).getTime() : 0, nextNote: val('ld_nnote'), pnote: val('ld_pnote') }; if (document.getElementById('ld_shared')) a.shared = val('ld_shared'); if (a.status === 'Booking Confirmed') a.booking = { property: val('ld_prop'), operator: val('ld_op'), city: val('ld_city'), room: val('ld_room'), moveIn: val('ld_in'), moveOut: val('ld_out'), weeks: val('ld_weeks'), rent: val('ld_rent'), rentUnit: val('ld_unit'), ref: val('ld_ref'), depositPaid: val('ld_dep') === 'yes', depositAmount: val('ld_depamt') }; if (a.status === 'Booking Confirmed' && l.status === 'Booking Confirmed' && !a.note) a.note = 'Booking details updated.'; api('update', a).then((r) => { if (r) { S.status = null; toast('Saved.'); } }); }, 'primary'))) : null,
     l.partnerId && (l.pupdates || []).length ? [el('h3', { class: 'sec', style: { marginTop: '16px' }, text: 'What ' + (l.partner || 'the consultancy') + ' has been told' }), el('ul', { class: 'tl' }, l.pupdates.slice().reverse().map((e) => el('li', null, el('div', { class: 'small muted', text: fmtDT(e.t) + ' · ' + e.by + (e.from === 'partner' ? ' (consultancy)' : '') }), el('div', { text: e.text }))))] : null,
+    SH.onLead(l, () => shareFrom(l)),
     el('h3', { class: 'sec', style: { marginTop: '16px' }, text: 'History (team only)' }), el('ul', { class: 'tl' }, l.timeline.slice().reverse().map((e) => el('li', null, el('div', { class: 'small muted', text: fmtDT(e.t) + ' · ' + e.by }), el('div', { text: e.text })))));
 }
 
@@ -415,7 +797,7 @@ function vLeads() {
   const own = S.view === 'open' ? base : (mgr ? all : all.filter((l) => l.rep === B.me.id));
   return [
     el('div', { class: 'head' }, el('div', null, el('h1', { text: S.view === 'open' ? (mgr ? 'Unassigned students' : 'Students to claim') : mgr ? 'All student leads' : 'My students' }), el('div', { class: 'sub', text: S.view === 'open' ? (mgr ? 'Students waiting for a rep to claim them, and students handed back to co-founders and managers to transfer.' : 'The first rep to claim a student gets it. You can claim while you have fewer than ' + B.cap + ' active students; you have ' + B.myOpen + '.') : mgr ? 'Every lead from the website and from consultancies, with the rep it was routed to.' : 'Students routed to you because you cover ' + (B.me.countries.join(', ') || 'no countries yet') + '.' })),
-      el('div', { class: 'row' }, mgr ? btn('Upload website leads', () => { S.imp = !S.imp; render(); }, 'sm') : null, btn('Add a lead', () => { S.view = 'add'; render(); }, 'primary'))),
+      el('div', { class: 'row' }, mgr ? btn('Upload website leads', () => { S.imp = !S.imp; render(); }, 'sm') : null, WA_ASSIST ? btn('Add from WhatsApp', () => { S.view = 'wa'; render(); }, 'sm') : null, btn('Add a lead', () => { S.view = 'add'; render(); }, 'primary'))),
     S.imp ? importBox() : null,
     S.view !== 'open' ? el('div', { class: 'stats' }, stat('Follow-ups due', own.filter(due).length, 'crit', 'Due now'), stat('New', own.filter(F.New).length, '', 'New'), stat('In progress', own.filter(F['In progress']).length, 'teal', 'In progress'), stat('On hold', own.filter(F['On hold']).length, 'warn', 'On hold'), stat('Booked', own.filter(F.Booked).length, 'good', 'Booked')) : null,
     el('div', { class: 'toolbar' }, el('input', { class: 'in search', id: 'q', type: 'search', placeholder: 'Search student, phone, city, university or ID', 'aria-label': 'Search', value: S.q, oninput: (e) => { S.q = e.target.value; S.open = null; render(); const x = document.getElementById('q'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }),
@@ -464,15 +846,16 @@ function vTeam() {
 function render() {
   const app = document.getElementById('app'); app.textContent = '';
   if (!B) return add(app, gate());
+  if (SH_ME !== B.me.id) { SH_ME = B.me.id; SH.forget(); SH.start(null); }
   const mgr = isMgr(), openN = B.leads.filter((l) => !l.rep && B2C.isOpen(l)).length;
   if ((S.view === 'team' || S.view === 'bookings') && !mgr) S.view = 'leads';
   const nav = (id, label, n) => el('button', { class: 'nav' + (S.view === id ? ' on' : ''), type: 'button', 'aria-current': S.view === id ? 'page' : null, onclick: () => { S.view = id; S.open = null; S.status = null; S.filter = 'All'; render(); window.scrollTo(0, 0); } }, label, n ? [' ', el('span', { class: 'pill warn', text: n })] : null);
   add(app, [
     B.viewer && B.viewer.role === 'super' ? el('div', { class: 'note', style: { borderRadius: 0, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', background: S.as ? 'var(--warn-soft)' : null, color: S.as ? 'var(--warn)' : null } }, S.as ? el('b', { text: 'You are viewing as ' + B.me.name + '. Anything you do here is recorded under their name.' }) : el('b', { text: 'Super admin.' }), 'Open the desk as', select('actas', (B.people || []).map((u) => [u.id === B.viewer.id ? '' : u.id, u.id === B.viewer.id ? 'Myself' : u.name + (u.role === 'rep' ? ' (' + u.countries.join(', ') + ')' : '')]), S.as, (e) => { S.as = e.target.value; S.view = 'leads'; S.open = null; S.status = null; S.filter = 'All'; S.rep = 'all'; S.country = 'all'; S.source = 'all'; S.uform = null; api('boot'); })) : null,
     el('header', { class: 'top' }, el('div', { class: 'brand' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { class: 'ptag', text: 'B2C Desk' })),
-      el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), mgr ? nav('bookings', 'Bookings') : null, mgr ? nav('team', 'Team and countries') : null),
+      el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), nav('inventory', 'Inventory'), mgr ? nav('bookings', 'Bookings') : null, mgr ? nav('team', 'Team and countries') : null),
       el('div', { class: 'who small' }, (B.viewer || B.me).name, ' ', btn('Sign out', () => { const t = TOKEN; signedOut(''); server('bSignOut', [t, DEV]).catch(() => {}); }, 'sm'))),
-    el('main', { class: 'main' }, S.view === 'add' ? leadForm() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : vLeads()),
+    el('main', { class: 'main' }, S.view === 'add' ? leadForm() : S.view === 'inventory' ? vInventory() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : vLeads()),
     S.toast ? el('div', { class: 'toast', role: 'status', text: S.toast, style: S.bad ? { background: '#B42318' } : null }) : null
   ]);
 }
