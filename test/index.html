@@ -898,7 +898,7 @@ var PORTAL = (function () {
 
   /* what a partner may see of one enquiry: no student phone or email, no internal next step, remarks or shortlist */
   function forPartner(st, e) { var c = comm(st, e); return { id: e.id, received: e.received, counsellor: e.counsellor, student: e.student, country: e.country, city: e.city, uni: e.uni, intake: e.intake, movein: e.movein, status: e.status, lost: e.lost, handler: e.handler, updates: e.updates, revisit: e.revisit || '', query: e.query ? { open: !!e.query.open, t: e.query.t } : null, booking: e.booking ? { property: e.booking.property, date: e.booking.date, weeks: e.booking.weeks, rent: e.booking.rent, rentUnit: e.booking.rentUnit || 'week', rentEntered: e.booking.rentEntered || e.booking.rent, value: e.booking.value || e.booking.weeks * e.booking.rent, paid: !!e.booking.paid, paidAt: e.booking.paidAt || null, docs: (e.booking.docs || []).map(function (d) { return { id: d.id, name: d.name, at: d.at }; }) } : null, commission: c }; }
-  function cleanPartner(p) { return { id: p.id, name: p.name, city: p.city, login: p.login, plan: p.plan, contractNo: p.contractNo, signedOn: p.signedOn, poc: p.poc, smlPoc: p.smlPoc, counsellors: p.counsellors || [], active: p.active !== false, lastSeen: p.lastSeen || null, contract: p.contract ? { name: p.contract.name, link: p.contract.link, at: p.contract.at, by: p.contract.by } : null }; }
+  function cleanPartner(p) { return { id: p.id, name: p.name, city: p.city, login: p.login, plan: p.plan, contractNo: p.contractNo, signedOn: p.signedOn, poc: p.poc, smlPoc: p.smlPoc, counsellors: p.counsellors || [], active: p.active !== false, pw: !!p.pw, lastSeen: p.lastSeen || null, contract: p.contract ? { name: p.contract.name, link: p.contract.link, at: p.contract.at, by: p.contract.by } : null }; }
 
   /* ---- calls made by a signed-in partner ---- */
   function partnerCall(st, p, name, a, h) {
@@ -1149,7 +1149,23 @@ function ppPartnerForm() {
     el('div', { class: 'form-grid' }, field('Consultancy name', input({ id: 'pf_name', value: f.name || '' })), field('Portal login email', input({ id: 'pf_login', type: 'email', value: f.login || '' })), field('Commission plan in their agreement', select('pf_plan', ['A', 'B', 'C', 'D', 'E'].map((c) => [c, 'Plan ' + c]), f.plan || 'C')), field('City', input({ id: 'pf_city', value: f.city || '' })),
       field('Agreement number', input({ id: 'pf_no', value: f.contractNo || '' })), field('Signed on', input({ id: 'pf_signed', type: 'date', value: f.signedOn || '' })), field('Their main contact', input({ id: 'pf_poc', value: f.poc || '' })), field('Their Sort My Living contact', select('pf_sml', [''].concat(d.team.map((t) => t.name)), f.smlPoc || '')),
       field('Counsellors (comma separated)', input({ id: 'pf_c', value: f.counsellors || '' })), el('label', { class: 'f' }, el('span', { text: 'Portal access' }), el('span', { class: 'row' }, el('input', { type: 'checkbox', id: 'pf_active', checked: f.active !== false }), 'Switched on'))),
-    el('div', { class: 'row', style: { marginTop: '14px' } }, btn('Save partner', save, 'primary'), btn('Cancel', () => { PP.pform = null; render(); })));
+    el('div', { class: 'row', style: { marginTop: '14px' } }, btn('Save partner', save, 'primary'), btn('Cancel', () => { PP.pform = null; PP.pw = null; render(); })),
+    f.id && S.boot.me.role === 'admin' && window.PD_HOMES ? ppPasswordBox(f) : null);
+}
+/* admins only: a password the partner can use instead of an emailed code. Shown once, here; only a scrambled copy is kept. */
+function ppPasswordBox(f) {
+  const shown = PP.pw && PP.pw.id === f.id ? PP.pw : null;
+  const make = async () => { if (!confirm(f.pw ? 'Make a new password for ' + f.name + '? The old one stops working and they are signed out.' : 'Make a password for ' + f.name + '?')) return; const r = await api('pPwSet', { id: f.id }); if (r) { PP.pw = { id: f.id, password: r.password, email: r.email }; f.pw = true; render(); } };
+  const off = async () => { if (!confirm('Switch off password sign-in for ' + f.name + '? They can still sign in with an emailed code.')) return; const r = await api('pPwClear', { id: f.id }); if (r) { PP.pw = null; f.pw = false; toast('Password sign-in switched off.'); render(); } };
+  const copy = async () => { try { await navigator.clipboard.writeText('Sort My Living partner portal\nhttps://desk.strategichousingcorp.com/partners.html\nEmail: ' + shown.email + '\nPassword: ' + shown.password); toast('Copied. Send it to the partner privately.'); } catch (e) { toast('Select the password and copy it.', true); } };
+  return el('div', { style: { marginTop: '18px', paddingTop: '14px', borderTop: '1px solid var(--line)' } },
+    el('h3', { text: 'Password sign-in' }),
+    el('p', { class: 'small muted', style: { margin: '4px 0 10px' }, text: 'Make a password if this partner would rather not wait for an emailed code. It is shown once: send it to them privately (not in a group). Each password sign-in is logged with its IP address, and 5 wrong tries lock it for 15 minutes.' }),
+    shown ? el('div', { class: 'card', style: { background: 'var(--good-soft)', padding: '12px 14px', marginBottom: '10px' } },
+      el('div', { class: 'small', text: 'New password for ' + shown.email + ' (shown only now):' }),
+      el('input', { class: 'in', readOnly: true, value: shown.password, 'aria-label': 'New password', style: { fontFamily: 'monospace', fontSize: '18px', margin: '6px 0', maxWidth: '280px' }, onfocus: (e) => e.target.select() }),
+      el('div', { class: 'row' }, btn('Copy login details', copy, 'primary'), btn('Hide', () => { PP.pw = null; render(); }))) : null,
+    el('div', { class: 'row' }, btn(f.pw ? 'Make a new password' : 'Make a password', make), f.pw ? btn('Switch password sign-in off', off) : null));
 }
 function ppAddForm() {
   const d = PP.data, L = d.lists;

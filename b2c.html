@@ -262,8 +262,28 @@ var B2C = (function () {
   }
   /* a student sent in by a signed consultancy through its portal, or added for it from the Partner Desk */
   function external(st, a, byName, now) { var d = ensure(st); var l = newLead(d, Object.assign({}, a, { source: 'Consultancy' }), byName, now); d.log.push({ t: now, by: 'partner', a: 'lead_add', lead: l.id, d: str('From ' + (a.partner || 'a consultancy'), 120) }); return l; }
+  /* an enquiry sent on sortmyliving.com (the website's enquiries table, as /api/desk/enquiries gives it). One lead per enquiry (webId);
+     a student who came through a partner's share link (partner) is that partner's student, so it shows in their portal and is credited to them */
+  var WEB_COUNTRY = [[/\b(uk|gb|united kingdom|great britain|england|scotland|wales|northern ireland)\b/i, 'UK'], [/\b(ie|ireland)\b/i, 'Ireland'], [/\b(au|australia)\b/i, 'Australia'], [/\b(us|usa|united states|america)\b/i, 'USA'], [/\b(ca|canada)\b/i, 'Canada'], [/\b(nz|new zealand)\b/i, 'New Zealand'], [/\b(de|germany)\b/i, 'Germany'], [/\b(fr|france)\b/i, 'France'], [/\b(nl|netherlands|holland)\b/i, 'Netherlands'], [/\b(ae|uae|united arab emirates|dubai)\b/i, 'UAE']];
+  function webCountry(v) { v = String(v || ''); for (var i = 0; i < WEB_COUNTRY.length; i++) if (WEB_COUNTRY[i][0].test(v)) return WEB_COUNTRY[i][1]; return 'Other'; }
+  function webRoom(v) { v = String(v || '').toLowerCase(); return /studio/.test(v) ? 'Studio' : /non.?en.?suite|shared|twin/.test(v) ? 'Twin / Shared Room' : /en.?suite/.test(v) ? 'Ensuite' : /apartment|flat|bed/.test(v) ? 'Shared Apartment' : ''; }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function fromWeb(st, e, partner, now) {
+    var d = ensure(st), wid = 'W' + str(e.id, 20);
+    if (d.leads.some(function (x) { return x.webId === wid; })) return null;
+    var mi = /^\d{4}-\d{2}-\d{2}/.test(e.moveInDate || '') ? String(e.moveInDate).slice(0, 10) : '';
+    var amt = Number(e.budgetAmount);
+    var a = { student: [e.firstName, e.lastName].map(function (x) { return str(x, 40); }).join(' ').trim(), phone: str(e.mobile, 30), email: str(e.email, 120), country: webCountry(e.country || e.city), city: str(e.city, 60), uni: str(e.school, 120),
+      movein: mi, intake: mi ? MON[Number(mi.slice(5, 7)) - 1] + ' ' + mi.slice(0, 4) : '', budget: amt > 0 ? Math.round(amt) + (e.budgetUnit === 'MONTH' ? ' a month' : ' a week') : '', room: webRoom([e.roomType, e.roomName].join(' ')),
+      source: partner ? 'Consultancy' : 'Website', partner: partner ? partner.name : '', partnerId: partner ? partner.id : '' };
+    var l = newLead(d, a, partner ? partner.name : 'Website', now); l.webId = wid;
+    var what = [e.propertyTitle, e.roomName, e.tenancyTerm, e.priceDisplay].map(function (x) { return str(x, 120); }).filter(Boolean).join(' · ');
+    l.timeline.push({ t: now, by: 'Website', text: str((e.source === 'booking_modal' ? 'Booking request on the website #' : 'Website enquiry #') + e.id + (partner ? ', through ' + partner.name + '\'s share link' : '') + (what ? ': ' + what : '') + (e.moveOutDate ? '. Move out ' + str(e.moveOutDate, 20) : '') + (e.contactPreference ? '. Prefers ' + (e.contactPreference === 'whatsapp' ? 'WhatsApp' : e.contactPreference) : '') + '.' + (e.message ? ' Message: "' + str(e.message, 600) + '"' : ''), 1200) });
+    d.log.push({ t: now, by: 'website', a: 'web_lead', lead: l.id, d: str('Website enquiry #' + e.id + (partner ? ' via ' + partner.name : ''), 120) });
+    return l;
+  }
   function ask(st, l, text, byName, now) { var d = ensure(st); text = str(text, 400); if (text.length < 3) fail('Write your question or message first.'); if (l.query && l.query.open) fail('Your earlier message on this student is still waiting for a reply from our team.'); l.query = { open: true, t: now, text: text }; l.pupdates = l.pupdates || []; l.pupdates.push({ t: now, by: byName, text: text, from: 'partner' }); l.timeline.push({ t: now, by: byName, text: 'Question from the consultancy: ' + text }); l.nextAt = Math.min(l.nextAt || now, now); l.nextNote = 'Reply to ' + byName; d.log.push({ t: now, by: 'partner', a: 'p_ask', lead: l.id, d: '' }); return l; }
-  return { canWork: canWork, canSee: canSee, mgr: mgr, PTEXT: PTEXT, external: external, ask: ask, OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route };
+  return { canWork: canWork, canSee: canSee, mgr: mgr, PTEXT: PTEXT, external: external, fromWeb: fromWeb, webCountry: webCountry, webRoom: webRoom, ask: ask, OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route };
 })();
 
 /* ---------- Share homes on WhatsApp: the picker, the "recent shares" list and the shares on a B2C student.
