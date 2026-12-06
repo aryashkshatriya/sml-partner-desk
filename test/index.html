@@ -286,7 +286,7 @@ table.genrates tbody tr{border-bottom:1px solid #D5D8DC}
 <div id="app"></div>
 <div class="mark-layer" id="mark" aria-hidden="true"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<script>window.PD_API = "https://yowiepmkuejknpulslmi.supabase.co/functions/v1/api"; window.PD_HOMES = true;</script>
+<script>window.PD_API = "https://yowiepmkuejknpulslmi.supabase.co/functions/v1/api"; window.PD_HOMES = true; window.SML_B2C_URL = "../b2c.html";</script>
 <script>
 "use strict";
 /* First-login terms. Draft wording: have a lawyer review before the team accepts it. Lines starting with "## " are headings. */
@@ -1728,6 +1728,8 @@ function render() {
     el('div', { class: 'brand' }, el('div', { class: 'mark' }, el('img', { src: LOGO, alt: '' })), el('div', null, el('b', { text: 'Partner Desk' }), el('span', { text: 'Sort My Living' }))),
     nav('today', 'Today', 'today', due), founder ? nav('directory', 'Directory', 'directory') : nav('pool', 'Pool', 'pool'), nav('leads', 'My list', 'leads', b.stats.active), nav('calendar', 'Calendar', 'calendar'), nav('contracts', 'Contracts', 'contracts'), nav('partners', 'Partner enquiries', 'team'), HOMES ? nav('inventory', 'Inventory', 'home') : null,
     mgr ? [el('div', { class: 'nav-label', text: 'Manage' }), nav('directory', 'Directory', 'directory'), nav('team', 'Team', 'team'), nav('records', 'All records', 'records'), nav('approvals', 'Approvals', 'approvals', pending), nav('activity', 'Activity', 'activity'), b.me.role === 'admin' ? nav('setup', 'Setup', 'setup') : null] : null,
+    (LIVE && HOMES && S.hatB2C === undefined && S.token ? (S.hatB2C = null, server('hatSwitch', 'pd', S.token, S.device, 'b2c', null).then((r) => { S.hatB2C = !!(r && r.ok && r.data.available); if (S.hatB2C) render(); }).catch(() => {}), null) : null),
+    LIVE && HOMES && S.hatB2C ? el('div', { style: { padding: '0 12px 8px' } }, el('button', { class: 'btn ghost sm', type: 'button', style: { color: 'var(--rail-ink)', width: '100%' }, onclick: toB2C, text: 'B2C Desk ↗' })) : null,
     el('div', { class: 'rail-foot' }, el('div', { class: 'who' }, el('b', { text: b.me.name }), el('span', { text: ROLE[b.me.role] })), LIVE ? el('button', { class: 'btn ghost sm', type: 'button', style: { color: 'var(--rail-ink)', marginLeft: 'auto' }, onclick: signOut, text: 'Sign out' }) : null));
   const views = { today: vToday, pool: vPool, leads: vLeads, lead: vLead, calendar: vCalendar, contracts: vContracts, directory: vDirectory, partners: vPartners, inventory: vInventory, team: vTeam, records: vRecords, approvals: vApprovals, activity: vActivity, setup: vSetup };
   let view = S.view; if (!views[view] || (view === 'inventory' && !HOMES) || (!mgr && ['team', 'records', 'approvals', 'activity', 'setup'].includes(view)) || (view === 'directory' && !mgr && !founder) || (view === 'setup' && b.me.role !== 'admin') || (founder && view === 'pool')) view = S.view = 'today';
@@ -2012,6 +2014,11 @@ const SH = makeShareUI({ portal: 'pd', render: () => render(), toast: (t, bad) =
 let SH_ME = '';
 /* only the Supabase server has home sharing; the Google version of the desk does not show the tab */
 const HOMES = typeof window !== 'undefined' && !!window.PD_HOMES;
+/* someone on both teams moves to the B2C Desk with no second code (Supabase build only; the server checks it is the same person, and logs it) */
+async function toB2C() {
+  let dev = stash('sml_b2c_device'); if (!/^[A-Za-z0-9_-]{16,64}$/.test(dev || '')) { dev = newDeviceId(); stash('sml_b2c_device', dev); }
+  try { const r = await server('hatSwitch', 'pd', S.token, S.device, 'b2c', dev, navigator.userAgent); if (!r.ok) return toast(r.error || 'Could not open the B2C Desk.', true); stash('sml_b2c_token', r.data.token); location.href = new URL(window.SML_B2C_URL || '../b2c.html', location.href).href; } catch (e) { toast('Could not reach the server.', true); }
+}
 function vInventory() {
   const b = S.boot; if (SH_ME !== b.me.id) { SH_ME = b.me.id; SH.forget(); SH.start(null); }
   return [el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Inventory' }), el('div', { class: 'sub', text: 'Find homes on sortmyliving.com for a city, university or area, pick up to 10 and send them on WhatsApp. Each share is recorded under your name.' }))),
