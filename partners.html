@@ -92,6 +92,23 @@ table.genrates thead th{color:#fff;font-weight:500} table.genrates thead th smal
 table.genrates th.reg{text-align:left;padding-left:8px} table.genrates td.r{text-align:left;padding-left:8px;white-space:normal;min-width:150px;background:#fff} table.genrates tbody tr{border-bottom:1px solid #D5D8DC}
 @media (max-width:860px){ .top{padding:8px 14px;gap:8px} .navs{order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto} .nav{white-space:nowrap;flex:none} .who{font-size:12px} .two,.split{grid-template-columns:1fr} .detail{position:static;max-height:none} h1{font-size:22px} .main{padding:16px 12px 60px} .logo{height:32px} }
 @media (prefers-reduced-motion:no-preference){ .btn,.chip,.nav,.stat{transition:border-color .15s,background .15s,color .15s} }
+/* partner home page (before sign-in) */
+.lp{background:var(--paper)} .lp-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+.lp-top-actions{display:flex;gap:8px} .lp-hero{max-width:860px;margin:0 auto;padding:72px 24px 56px;text-align:center}
+.lp-hero h1{font:600 clamp(30px,5vw,48px)/1.12 var(--font-display);color:var(--navy);margin:0 0 16px} .lp-lead{font-size:18px;color:var(--ink-2);max-width:640px;margin:0 auto 26px}
+.lp-cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap} .lp-sec{max-width:1080px;margin:0 auto;padding:48px 24px} .lp-alt{max-width:none;background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.lp-alt>*{max-width:1032px;margin-left:auto;margin-right:auto} .lp-sec h2{font:600 26px var(--font-display);color:var(--navy);margin:0 0 20px;text-align:center}
+.lp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px} .lp-grid.three{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.lp-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px} .lp-alt .lp-card{background:var(--paper)} .lp-card h3{font:600 16px var(--font-display);color:var(--navy);margin:0 0 6px} .lp-card p{margin:0;color:var(--ink-2)}
+.lp-steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;padding:0;margin:0}
+.lp-steps li{counter-increment:s;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 18px 18px 64px;position:relative;display:grid;gap:4px}
+.lp-steps li:before{content:counter(s);position:absolute;left:18px;top:18px;width:32px;height:32px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700}
+.lp-steps b{color:var(--navy)} .lp-steps span{color:var(--ink-2)}
+.lp-faq{max-width:760px;margin:0 auto 10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 16px} .lp-faq summary{cursor:pointer;font-weight:700;color:var(--navy);padding:14px 0;min-height:44px}
+.lp-faq p{margin:0 0 14px;color:var(--ink-2)} .lp-form{max-width:760px;margin:0 auto;display:grid;gap:12px} .lp-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.lp-form textarea.in{min-height:84px;resize:vertical} .lp-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.lp-foot{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;padding:28px 24px;color:var(--ink-2);font-size:13px}
+@media (max-width:600px){.lp-top{padding:8px 12px}.lp-top .ptag{display:none}.lp-hero{padding:44px 18px 36px}.lp-sec{padding:36px 18px}}
 </style>
 </head>
 <body>
@@ -570,6 +587,65 @@ const input = (p) => el('input', Object.assign({ class: 'in' }, p));
 const select = (id, opts, val) => el('select', { class: 'in', id }, opts.map((o) => el('option', { value: o, selected: o === val, text: o })));
 const amt = (e) => (e.commission || {}).amount || 0;
 
+/* ---------- the partner home page, shown before sign-in: what partnering with Sort My Living means, how it works, and the application form ---------- */
+function vLanding() {
+  const go = (id) => { const n = document.getElementById(id); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const login = () => { S.gate = 'login'; render(); window.scrollTo(0, 0); };
+  const card = (title, text) => el('div', { class: 'lp-card' }, el('h3', { text: title }), el('p', { text: text }));
+  const A = S.apply || (S.apply = { sent: false, err: '' });
+  const submit = async (ev) => {
+    ev.preventDefault(); A.err = ''; const f = ev.target, v = (n) => (f.elements[n] ? f.elements[n].value : '');
+    const r = await call('partnerApply', { consultancy: v('consultancy'), name: v('name'), role: v('role'), phone: v('phone'), email: v('email'), city: v('city'), country: v('country'), website: v('website'), students: v('students'), dest: v('dest'), message: v('message'), company_site: v('company_site') }).catch(() => ({ ok: false, error: 'The form could not be sent. Check your connection and try again.' }));
+    if (!r.ok) { A.err = r.error; render(); go('apply'); return; } A.sent = true; render(); go('apply');
+  };
+  const faq = (q, a) => el('details', { class: 'lp-faq' }, el('summary', { text: q }), el('p', { text: a }));
+  const f = (label, name, p) => el('label', { class: 'field' }, el('span', { class: 'label', text: label }), el(p && p.tag === 'textarea' ? 'textarea' : 'input', Object.assign({ class: 'in', name }, p && p.tag ? { rows: 3 } : p || {})));
+  return el('div', { class: 'lp' },
+    el('header', { class: 'lp-top' }, el('div', { class: 'brand' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { class: 'ptag', text: 'Partners' })),
+      el('div', { class: 'lp-top-actions' }, btn('Partner login', login, 'sm'), btn('Partner with us', () => go('apply'), 'primary sm'))),
+    el('section', { class: 'lp-hero' },
+      el('h1', { text: 'Your students. Verified homes abroad.' }),
+      el('p', { class: 'lp-lead', text: 'Partner with Sort My Living and earn commission on every student you help settle into verified student accommodation in the UK, Ireland, Australia, the UAE and more. There is no cost to join.' }),
+      el('div', { class: 'lp-cta' }, btn('Partner with us', () => go('apply'), 'primary'), btn('Partner login', login))),
+    el('section', { class: 'lp-sec' }, el('h2', { text: 'Why consultancies partner with us' }),
+      el('div', { class: 'lp-grid' }, card('Verified homes in student cities', 'Purpose-built student homes near the universities your students choose, with real prices, room types and move-in dates.'),
+        card('Commission on every booking', 'You earn on each confirmed booking at the rates in your signed agreement, in INR or your local currency.'),
+        card('We look after the student', 'Our team calls the student, shares options on WhatsApp, and stays with them until the booking is confirmed.'),
+        card('Everything visible to you', 'Your portal shows every student you referred, where each one stands, and the commission you have earned.'))),
+    el('section', { class: 'lp-sec lp-alt' }, el('h2', { text: 'How it works' }),
+      el('ol', { class: 'lp-steps' }, el('li', null, el('b', { text: 'Apply' }), el('span', { text: 'Fill in the short form below. Our partnerships team will call you.' })),
+        el('li', null, el('b', { text: 'Sign your agreement' }), el('span', { text: 'We agree your commission plan and you get your own partner login.' })),
+        el('li', null, el('b', { text: 'Refer students and track them' }), el('span', { text: 'Add students in the portal or send them homes on WhatsApp, then follow every booking.' })))),
+    el('section', { class: 'lp-sec' }, el('h2', { text: 'What you get as a partner' }),
+      el('div', { class: 'lp-grid three' }, card('Partner portal', 'Your students, their status and your commission in one place, on your phone or laptop.'),
+        card('Homes to share on WhatsApp', 'Search homes by university, budget and move-in month, then send a ready message to your student.'),
+        card('Booking updates by email', 'We email you when a new student is added and when a booking is confirmed.'),
+        card('Clear commission statements', 'See what each booking earns and what has been paid, and download it when you need it.'),
+        card('A named partnerships contact', 'One person at Sort My Living who knows your consultancy.'),
+        card('Your students credited to you', 'Links you share carry your partner code, so bookings from them are credited to you.'))),
+    el('section', { class: 'lp-sec lp-alt' }, el('h2', { text: 'Who we work with' }),
+      el('div', { class: 'lp-grid' }, card('Study-abroad consultancies', 'Help the students you send abroad find a safe place to live.'), card('Test-prep and coaching centres', 'Add housing support for the students you prepare for IELTS, PTE and more.'),
+        card('Student communities', 'Groups and creators who help students moving abroad.'), card('Education businesses', 'Anyone whose students need a home near their university.'))),
+    el('section', { class: 'lp-sec' }, el('h2', { text: 'Frequently asked questions' }),
+      faq('Does it cost anything to become a partner?', 'No. Partnering is free.'),
+      faq('How does commission work?', 'You earn commission on each confirmed booking at the rates in your signed agreement. Your portal shows each booking and the commission due on it.'),
+      faq('How long does a student stay credited to me?', 'A student you refer is credited to you for 12 months from the referral. If the same student also reaches us another way, you still receive your commission.'),
+      faq('Can I charge my students for this service?', 'No. Partners may not charge students for Sort My Living’s housing help.'),
+      faq('How do I refer a student?', 'Add them under "Refer a student" in your portal, or share homes from the Inventory page on WhatsApp. Either way, the student is tagged to you.'),
+      faq('Can I see how my students are doing?', 'Yes. Your portal shows every student’s status, the latest update and booking details, and we email you at the key steps.')),
+    el('section', { class: 'lp-sec lp-alt', id: 'apply' }, el('h2', { text: 'Partner with us' }),
+      A.sent ? el('div', { class: 'card lp-form' }, el('h3', { text: 'Thank you. Your application is in.' }), el('p', { class: 'muted', text: 'Our partnerships team will contact you shortly. If you are already a partner, use Partner login.' }), btn('Partner login', login, 'primary'))
+        : el('form', { class: 'card lp-form', onsubmit: submit }, el('p', { class: 'muted', text: 'Tell us about your consultancy. It takes a minute.' }), A.err ? el('div', { class: 'err', role: 'alert', text: A.err }) : null,
+          el('div', { class: 'lp-two' }, f('Your name', 'name', { required: true, autocomplete: 'name' }), f('Your role', 'role', { placeholder: 'Founder, counsellor…' }),
+            f('Consultancy name', 'consultancy', { required: true, autocomplete: 'organization' }), f('Website (optional)', 'website', { placeholder: 'www…' }),
+            f('Work email', 'email', { type: 'email', required: true, autocomplete: 'email' }), f('Phone with country code', 'phone', { type: 'tel', required: true, autocomplete: 'tel', placeholder: '+91 98200 00000' }),
+            f('City', 'city', { autocomplete: 'address-level2' }), f('Country', 'country', { value: 'India', autocomplete: 'country-name' }),
+            f('Students you send abroad a year', 'students', { type: 'number', min: 0, inputmode: 'numeric' }), f('Main destinations', 'dest', { placeholder: 'UK, Ireland, Australia…' })),
+          f('Anything else? (optional)', 'message', { tag: 'textarea' }),
+          el('input', { name: 'company_site', tabindex: '-1', autocomplete: 'off', class: 'lp-hp', 'aria-hidden': 'true' }),
+          el('button', { class: 'btn primary', type: 'submit', text: 'Send my application' }))),
+    el('footer', { class: 'lp-foot' }, el('span', { text: '© ' + new Date().getFullYear() + ' Sort My Living' }), el('span', { text: 'partnerships@sortmyliving.com' }), el('button', { class: 'linkbtn', type: 'button', onclick: login, text: 'Partner login' })));
+}
 function vLogin() {
   const L = S.login;
   const start = async (ev) => { ev.preventDefault(); const email = document.getElementById('lg_e').value.trim(); L.err = ''; const r = await call('pAuthStart', email); if (!r.ok) { L.err = r.error; return render(); } L.email = email; L.step = 'code'; L.msg = r.message; render(); const c = document.getElementById('lg_c'); if (c) c.focus(); };
@@ -581,7 +657,7 @@ function vLogin() {
     L.step === 'email' ? el('form', { onsubmit: start, style: { display: 'grid', gap: '12px', marginTop: '12px' } }, field('Email', input({ id: 'lg_e', type: 'email', required: true, autocomplete: 'email', value: L.email })), el('button', { class: 'btn primary', type: 'submit', text: 'Email me a sign-in code' }), window.PD_HOMES && btn('I have a password', () => { L.step = 'password'; L.err = ''; render(); const p = document.getElementById('lg_e'); if (p) p.focus(); }))
       : L.step === 'password' ? el('form', { onsubmit: withPw, style: { display: 'grid', gap: '12px', marginTop: '12px' } }, field('Email', input({ id: 'lg_e', type: 'email', required: true, autocomplete: 'username', value: L.email })), field('Password', input({ id: 'lg_p', type: 'password', required: true, autocomplete: 'current-password' })), el('button', { class: 'btn primary', type: 'submit', text: 'Sign in' }), btn('Email me a code instead', () => { L.step = 'email'; L.err = ''; render(); }))
       : el('form', { onsubmit: verify, style: { display: 'grid', gap: '12px', marginTop: '12px' } }, field('6-digit code', input({ id: 'lg_c', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, required: true, style: { letterSpacing: '.4em', fontSize: '22px', textAlign: 'center' } })), el('button', { class: 'btn primary', type: 'submit', text: 'Sign in' }), btn('Use a different email', () => { S.login = { step: 'email', email: '', msg: '', err: '' }; render(); })),
-    el('p', { class: 'tiny muted', style: { marginTop: '14px' }, text: 'Trouble signing in? Write to partnerships@sortmyliving.com.' }), trustedBox()));
+    el('p', { class: 'tiny muted', style: { marginTop: '14px' }, text: 'Trouble signing in? Write to partnerships@sortmyliving.com.' }), trustedBox(), el('p', { class: 'tiny', style: { marginTop: '10px' } }, el('button', { class: 'linkbtn', type: 'button', onclick: () => { S.gate = null; render(); window.scrollTo(0, 0); }, text: '← Partner home' }))));
 }
 function chartTable(rows) {
   return el('div', { class: 'table-wrap' }, el('table', { class: 'genrates' }, el('thead', null,
@@ -708,7 +784,7 @@ function pInventory() {
 function render() {
   const keep = {}; document.querySelectorAll('form .in').forEach((n) => { if (n.id) keep[n.id] = n.value; });
   const app = document.getElementById('app'); app.textContent = '';
-  if (!S.token) { app.append(vLogin()); return; }
+  if (!S.token) { app.append(S.gate === 'login' || /^#login\b/.test(location.hash) ? vLogin() : vLanding()); return; }
   if (!S.B) { app.append(el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('h1', { text: S.loading ? 'Loading your portal' : 'Could not load your portal' }), el('p', { class: 'muted', text: S.loading ? 'One moment.' : 'Check your connection and reload the page.' })))); return; }
   const p = S.B.partner;
   const nav = (id, label) => el('button', { class: 'nav' + (S.view === id ? ' on' : ''), type: 'button', 'aria-current': S.view === id ? 'page' : null, onclick: () => { S.view = id; S.open = null; render(); window.scrollTo(0, 0); }, text: label });
