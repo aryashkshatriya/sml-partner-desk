@@ -66,6 +66,24 @@ input:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--b
 .home-link{display:inline-flex;align-items:center;line-height:0;border-radius:9px;flex:none;text-decoration:none;color:inherit}
 .tl-brand .home-link{gap:10px;line-height:normal}.home-link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 /* ---------- team home page before sign-in ---------- */
+.tl{display:flex;flex-direction:column;min-height:100%}
+.tl-split{flex:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(360px,.75fr);min-height:0}
+.tl-art{position:relative;overflow:hidden;background:linear-gradient(150deg,#0B1F3A 0%,#0F2E5C 55%,#0B4A8F 100%);display:grid;place-items:center;padding:48px 40px}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55}
+.blob.b1{width:420px;height:420px;background:#1D7FE0;top:-120px;left:-80px} .blob.b2{width:360px;height:360px;background:#0EA5E9;bottom:-140px;right:-60px;opacity:.45} .blob.b3{width:260px;height:260px;background:#6366F1;top:40%;left:45%;opacity:.3}
+.tl-art::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1px);background-size:22px 22px;pointer-events:none}
+.tl-float{position:relative;z-index:1;width:100%;max-width:760px;transform:perspective(1600px) rotateY(-8deg) rotateX(4deg)}
+.tl-float .win{box-shadow:0 40px 80px -20px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+.tl-strict{display:flex;flex-direction:column;justify-content:center;padding:48px 44px;max-width:480px;width:100%;margin:0 auto}
+.tl-strict h1{font-size:28px} .tl-strict .lead{font-size:15px;margin:8px 0 22px} .tl-strict .card{box-shadow:none;border:1px solid var(--line);padding:24px} .tl-strict .card h2{font-size:18px}
+.tl-strict a{color:var(--brand)}
+@media (prefers-reduced-motion:no-preference){
+  .tl-float{animation:floaty 9s ease-in-out infinite} @keyframes floaty{0%,100%{transform:perspective(1600px) rotateY(-8deg) rotateX(4deg) translateY(0)}50%{transform:perspective(1600px) rotateY(-5deg) rotateX(2deg) translateY(-12px)}}
+  .blob.b1{animation:drift1 18s ease-in-out infinite} .blob.b2{animation:drift2 22s ease-in-out infinite} .blob.b3{animation:drift1 26s ease-in-out infinite reverse}
+  @keyframes drift1{0%,100%{transform:translate(0,0)}50%{transform:translate(80px,60px)}} @keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-90px,-50px)}}
+  .tl-strict>*{animation:rise .6s ease both} .tl-strict>*:nth-child(2){animation-delay:.08s} .tl-strict>*:nth-child(3){animation-delay:.16s} @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+}
+@media (max-width:960px){.tl-split{grid-template-columns:1fr} .tl-art{order:2;padding:32px 16px} .tl-float{transform:none} .tl-strict{padding:32px 20px}}
 #app.solo{overflow-y:auto;height:100%}
 .tl{min-height:100%;background:#FAFBFC;color:var(--text)} .tl h1,.tl h2,.tl h3{font-family:Poppins,Lato,sans-serif;color:#0F2341;margin:0}
 .tl-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:12px 28px;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -277,20 +295,20 @@ const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)')
 function every(node, ms, fn) { if (calm()) return; const t = setInterval(() => { if (!node.isConnected) { clearInterval(t); return; } if (document.visibilityState === 'visible') fn(); }, ms); GX.timers.push(t); }
 function signCard() {
   const err = S.err ? el('div', { class: 'err', role: 'alert', text: S.err }) : null;
-  const card = (kids) => el('section', { class: 'card', id: 'signin' }, el('h2', { text: S.gate === 'code' ? 'Enter your code' : 'Team sign-in' }), kids);
+  const card = (kids) => el('section', { class: 'card', id: 'signin' }, el('h2', { text: S.gate === 'code' ? 'Enter your code' : 'Sign in' }), kids);
   if (S.gate === 'load') return card(el('p', { class: 'muted', text: 'Loading…' }));
   if (S.gate === 'code') {
     return card([el('p', { class: 'muted', text: 'If ' + S.email + ' is registered with Sort My Living, a 6-digit code has been emailed to it. It works for 10 minutes.' }), err,
       el('form', { onsubmit: verify }, el('label', { for: 'c', text: 'Sign-in code' }), el('input', { id: 'c', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', required: true }),
         el('div', { class: 'row' }, el('button', { class: 'primary', type: 'submit', text: 'Sign in' }), el('button', { type: 'button', onclick: () => { S.gate = 'email'; S.err = ''; render(); }, text: 'Use another email' })))]);
   }
-  return card([S.msg ? el('p', { class: 'note', text: S.msg }) : null, el('p', { class: 'muted', text: 'One sign-in for everything you use at Sort My Living. A code is emailed to you; there is no password.' }), err,
+  return card([S.msg ? el('p', { class: 'note', text: S.msg }) : null, el('p', { class: 'muted', text: 'We email you a code. No password needed.' }), err,
     el('form', { onsubmit: start }, el('label', { for: 'e', text: 'Work email' }), el('input', { id: 'e', type: 'email', autocomplete: 'email', required: true, value: S.email }),
       el('button', { class: 'primary wide', type: 'submit', text: 'Email me a code' })),
-    el('p', { class: 'muted small', text: 'Consultancy partners: use the email registered for your consultancy.' })]);
+    el('p', { class: 'muted small' }, 'Are you a partner? ', el('a', { href: 'partners.html', text: 'Go to the partner portal' }))]);
 }
 function heroWindow() { /* a sample CRM: calls get logged and students move along by themselves */
-  const calls = [['Bright Path Overseas', 'Pune'], ['Global Edu Hub', 'Ahmedabad'], ['NextStep Abroad', 'Delhi'], ['Campus Bridge', 'Hyderabad']];
+  const calls = [['Sample Consultancy 1', 'Pune'], ['Sample Consultancy 2', 'Ahmedabad'], ['Sample Consultancy 3', 'Delhi'], ['Sample Consultancy 4', 'Hyderabad']];
   const studs = [['Aarav M.', 'London', 1], ['Diya K.', 'Dublin', 2], ['Kabir S.', 'Manchester', 0], ['Isha P.', 'Sydney', 3]];
   const ST = [['New', 'b'], ['Contacted', 't'], ['Options shared', 'w'], ['Booked', 'g']];
   const ticks = calls.map(() => el('span', { class: 'tk' })), pills = studs.map((x) => el('span', { class: 'pl ' + ST[x[2]][1], text: ST[x[2]][0] }));
@@ -330,20 +348,16 @@ function features() {
 function gate() {
   GX.timers.forEach(clearInterval); GX.timers = [];
   const toSign = () => { const c = document.getElementById('signin'); if (c) { c.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }); const i = c.querySelector('input'); if (i) setTimeout(() => i.focus(), 350); } };
-  const who = [['B2C reps', 'Their students, bookings and homes to share.'], ['B2B reps', 'Their call sheet, consultancies and follow-ups.'], ['Team leads and managers', 'Their team, approvals and reports.'], ['Admins', 'Everything, including settings and the activity log.']];
   const page = el('div', { class: 'tl' },
     el('header', { class: 'tl-top' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website' }, el('span', { class: 'tl-brand' }, el('img', { src: LOGO, alt: '' }), el('b', { text: 'Sort My Living' }), el('span', { class: 'tag', text: 'CRM' }))),
-      el('button', { class: 'primary', type: 'button', onclick: toSign, text: 'Sign in' })),
-    el('section', { class: 'tl-hero' },
-      el('div', { class: 'tl-copy' }, el('span', { class: 'kick', text: 'For the Sort My Living team' }), el('h1', { text: 'Your whole day, in one place.' }),
-        el('p', { class: 'lead', text: 'Students, consultancies, homes to share and reports, in one sign-in. Everyone sees only the part they work on.' }),
-        el('ul', { class: 'ticks' }, ['One link, no switching between desks', 'A code by email, no password to remember', 'Works on your phone too'].map((t) => el('li', { text: t })))),
-      signCard()),
-    el('section', { class: 'tl-stage rv' }, heroWindow()),
-    el('section', { class: 'tl-sec' }, el('h2', { text: 'Everything your team uses' }), el('div', { class: 'tl-grid' }, features())),
-    el('section', { class: 'tl-sec alt' }, el('h2', { text: 'Everyone sees their part' }), el('p', { class: 'sub', text: 'Your menu shows what your role can use. If you have two roles, both sit in the same menu.' }),
-      el('div', { class: 'tl-who' }, who.map((x) => el('div', { class: 'rv' }, el('b', { text: x[0] }), el('span', { text: x[1] }))))),
-    el('footer', { class: 'tl-foot' }, el('span', { text: '© ' + new Date().getFullYear() + ' Sort My Living' }), el('span', { text: 'Lost access? Ask your admin to add your email.' }), el('a', { href: 'partners.html', text: 'Partner portal' })));
+      null),
+    el('section', { class: 'tl-split' },
+      el('div', { class: 'tl-art', 'aria-hidden': 'true' }, el('span', { class: 'blob b1' }), el('span', { class: 'blob b2' }), el('span', { class: 'blob b3' }), el('div', { class: 'tl-float' }, heroWindow())),
+      el('div', { class: 'tl-strict' },
+        el('h1', { text: 'Sort My Living CRM' }),
+        el('p', { class: 'lead', text: 'For Sort My Living team members only. Every sign-in is logged.' }),
+        signCard())),
+    el('footer', { class: 'tl-foot' }, el('span', { text: '© ' + new Date().getFullYear() + ' Sort My Living' }), el('span', { text: 'No access? Ask your admin.' })));
   const nodes = page.querySelectorAll('.rv');
   if (calm() || !('IntersectionObserver' in window)) nodes.forEach((x) => x.classList.add('shown'));
   else { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('shown'); io.unobserve(e.target); } }), { threshold: 0.15 }); setTimeout(() => nodes.forEach((x) => io.observe(x)), 0); }

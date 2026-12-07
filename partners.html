@@ -732,7 +732,7 @@ function lpMockForm() { /* step 1: the application form fills itself in */
   const a = el('span'), b = el('span'), go = el('span', { class: 'lp-mbtn', text: 'Send my application' });
   const m = el('div', { class: 'lp-mock' }, el('div', { class: 'lp-mhead' }, el('span', { text: 'PARTNER WITH US' }), el('span', { text: 'STEP 1 OF 3' })),
     el('small', { text: 'Consultancy' }), el('div', { class: 'lp-min' }, a, el('i', { class: 'lp-caret' })), el('small', { text: 'Work email' }), el('div', { class: 'lp-min' }, b), go);
-  const A = 'Bright Path Overseas', B = 'hello@brightpath.in'; let k = 0;
+  const A = 'Your Consultancy', B = 'you@yourconsultancy.com'; let k = 0;
   const paint = () => { lpType(a, A, k); lpType(b, B, k - A.length - 2); const sent = k > A.length + B.length + 6; go.classList.toggle('sent', sent); go.textContent = sent ? 'Sent ✓' : 'Send my application'; };
   if (lpCalm()) k = 99; paint(); lpEvery(m, 110, () => { k = k > A.length + B.length + 26 ? 0 : k + 1; paint(); }); return m;
 }
