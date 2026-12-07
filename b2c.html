@@ -135,7 +135,6 @@ table.genrates th.reg{text-align:left;padding-left:8px} table.genrates td.r{text
 /* ---------- partner home page: moving scenes ---------- */
 .lp{overflow-x:hidden} .lp-hero{position:relative} .lp-hero::before{content:"";position:absolute;inset:-40px -20% auto;height:520px;z-index:-1;background:radial-gradient(60% 60% at 50% 10%,#E3EEFB 0%,rgba(250,250,250,0) 70%)}
 .lp-kick{display:inline-flex;align-items:center;gap:8px;font:600 12px var(--font-display);letter-spacing:.04em;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:6px 12px;margin-bottom:18px}
-.lp-kick i{width:7px;height:7px;border-radius:50%;background:#12B76A;box-shadow:0 0 0 0 rgba(18,183,106,.5)}
 .lp-stagewrap{margin:44px auto 0;max-width:900px;perspective:1600px}
 .lp-win{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 30px 60px -20px rgba(16,40,80,.25),0 8px 20px rgba(16,40,80,.06);overflow:hidden;text-align:left}
 .lp-win-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);background:#FBFCFD} .lp-win-bar i{width:9px;height:9px;border-radius:50%;background:#E4E7EC}
@@ -194,7 +193,7 @@ table.genrates th.reg{text-align:left;padding-left:8px} table.genrates td.r{text
 @media (prefers-reduced-motion:no-preference){
   .lp-rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease} .lp-rv.lp-in{opacity:1;transform:none}
   .lp-stagewrap.lp-rv{transform:translateY(30px) rotateX(8deg)} .lp-stagewrap.lp-rv.lp-in{transform:none;transition-duration:.9s}
-  .lp-kick i{animation:lppulse 2s infinite} .lp-marq-in{animation:lpmarq 38s linear infinite} .lp-marq:hover .lp-marq-in{animation-play-state:paused}
+  .lp-marq-in{animation:lpmarq 38s linear infinite} .lp-marq:hover .lp-marq-in{animation-play-state:paused}
   .gv-dot{animation:gvdot 6s ease-in-out infinite} .gv-chat span{animation:gvpop 6s ease infinite both} .gv-chat .b2{animation-delay:1s} .gv-chat .b3{animation-delay:2s}
   .gv-bars i{animation:gvbar 3.6s ease-in-out infinite} .gv-mail span{animation:gvmail 5s ease infinite both} .gv-mail .m2{animation-delay:1.2s}
   .gv-poc .ring{animation:lppulse 2.2s infinite} .gv-link mark{animation:gvmark 3s ease infinite}
@@ -210,6 +209,7 @@ table.genrates th.reg{text-align:left;padding-left:8px} table.genrates td.r{text
 @media (max-width:860px){
   .lp-win-body{grid-template-columns:1fr} .lp-win-side{display:none} .lp-kpis b{font-size:18px} .lp-steps{grid-template-columns:1fr} .lp-track{grid-auto-columns:84%} .lp-hrow h2{font-size:22px}
 }
+.home-link{display:inline-flex;align-items:center;line-height:0;border-radius:8px}.home-link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 
 tr.on td{background:var(--brand-soft)} .chip .n{opacity:.7;margin-left:4px} fieldset .chip{font-weight:600} .toolbar select.in,.note select.in{width:auto;min-width:160px}
 body{-webkit-user-select:none;user-select:none} input,textarea{-webkit-user-select:text;user-select:text} body.busy,body.busy *{cursor:progress!important} body.busy .btn{pointer-events:none;opacity:.7}
@@ -1036,7 +1036,7 @@ function render() {
   const nav = (id, label, n) => el('button', { class: 'nav' + (S.view === id ? ' on' : ''), type: 'button', 'aria-current': S.view === id ? 'page' : null, onclick: () => { S.view = id; S.open = null; S.status = null; S.filter = 'All'; render(); window.scrollTo(0, 0); } }, label, n ? [' ', el('span', { class: 'pill warn', text: n })] : null);
   add(app, [
     B.viewer && B.viewer.role === 'super' ? el('div', { class: 'note', style: { borderRadius: 0, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', background: S.as ? 'var(--warn-soft)' : null, color: S.as ? 'var(--warn)' : null } }, S.as ? el('b', { text: 'You are viewing as ' + B.me.name + '. Anything you do here is recorded under their name.' }) : el('b', { text: 'Super admin.' }), 'Open the desk as', select('actas', (B.people || []).map((u) => [u.id === B.viewer.id ? '' : u.id, u.id === B.viewer.id ? 'Myself' : u.name + (u.role === 'rep' ? ' (' + u.countries.join(', ') + ')' : '')]), S.as, (e) => { S.as = e.target.value; S.view = 'leads'; S.open = null; S.status = null; S.filter = 'All'; S.rep = 'all'; S.country = 'all'; S.source = 'all'; S.uform = null; api('boot'); })) : null,
-    EMBED ? null : el('header', { class: 'top' }, el('div', { class: 'brand' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { class: 'ptag', text: 'B2C Desk' })),
+    EMBED ? null : el('header', { class: 'top' }, el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' })), el('span', { class: 'ptag', text: 'B2C Desk' })),
       el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), nav('inventory', 'Inventory'), B.me.role === 'super' && !S.as ? nav('reports', 'Sharing report') : null, mgr ? nav('bookings', 'Bookings') : null, mgr ? nav('team', 'Team and countries') : null),
       el('div', { class: 'who small' }, S.hatPD ? [btn('Partner Desk ↗', toPD, 'sm'), ' '] : null, (B.viewer || B.me).name, ' ', btn('Sign out', () => { const t = TOKEN; signedOut(''); server('bSignOut', [t, DEV]).catch(() => {}); }, 'sm'))),
     el('main', { class: 'main' }, S.view === 'add' ? leadForm() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : vLeads()),

@@ -62,6 +62,62 @@ input:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--b
   .n{animation:pop .5s ease} @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 }
 @media (prefers-reduced-motion:reduce){.glide,#app,.fold svg{transition:none}}
+
+.home-link{display:inline-flex;align-items:center;line-height:0;border-radius:9px;flex:none;text-decoration:none;color:inherit}
+.tl-brand .home-link{gap:10px;line-height:normal}.home-link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* ---------- team home page before sign-in ---------- */
+#app.solo{overflow-y:auto;height:100%}
+.tl{min-height:100%;background:#FAFBFC;color:var(--text)} .tl h1,.tl h2,.tl h3{font-family:Poppins,Lato,sans-serif;color:#0F2341;margin:0}
+.tl-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:12px 28px;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.tl-brand{display:flex;align-items:center;gap:10px} .tl-brand img{width:32px;height:32px;border-radius:9px} .tl-brand b{font:600 16px Poppins,Lato,sans-serif} .tag{font:600 11px Poppins,Lato,sans-serif;letter-spacing:.08em;color:var(--brand);background:var(--brand-soft);border-radius:6px;padding:3px 8px}
+.tl-top button.primary{margin:0;min-height:40px}
+.tl-hero{position:relative;max-width:1120px;margin:0 auto;padding:64px 28px 30px;display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center}
+.tl-hero::before{content:"";position:absolute;inset:-20px -10% auto;height:520px;z-index:0;background:radial-gradient(55% 60% at 30% 20%,#E3EEFB 0%,rgba(250,251,252,0) 70%);pointer-events:none} .tl-hero>*{position:relative}
+.kick{display:inline-block;font:600 12px Poppins,Lato,sans-serif;letter-spacing:.04em;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:6px 12px;margin-bottom:16px}
+.tl-copy h1{font-size:46px;line-height:1.1;letter-spacing:-.02em} .lead{font-size:18px;color:var(--muted);line-height:1.55;margin:16px 0 18px;max-width:520px}
+.ticks{list-style:none;padding:0;margin:0;display:grid;gap:8px} .ticks li{display:flex;gap:10px;align-items:center;color:var(--ink)} .ticks li::before{content:"✓";width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#ECFDF3;color:#067647;font-size:12px;font-weight:700;flex:none}
+.tl .card h2{font-size:22px;margin-bottom:6px} button.primary.wide{width:100%}
+.tl-stage{max-width:1000px;margin:24px auto 0;padding:0 28px 40px;perspective:1600px}
+.win{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(16,40,80,.25),0 8px 20px rgba(16,40,80,.06)}
+.wbar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);background:#FBFCFD} .wbar i{width:9px;height:9px;border-radius:50%;background:#E4E7EC} .wbar span{margin-left:10px;font-size:12px;color:var(--muted)}
+.wbar em{margin-left:auto;font:600 10px Poppins,Lato,sans-serif;letter-spacing:.08em;text-transform:uppercase;font-style:normal;color:var(--faint);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.wbody{display:grid;grid-template-columns:190px 1fr;min-height:320px} .wside{border-right:1px solid var(--line);padding:12px 8px;display:grid;align-content:start;gap:2px;background:#FCFCFD}
+.wi{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;font-size:13px;color:#475467;white-space:nowrap} .wi .ic{width:16px;height:16px} .wi.on{background:#fff;border:1px solid var(--line);box-shadow:0 1px 3px rgba(16,24,40,.06);color:#0F2341;font-weight:700} .wi.on .ic{color:var(--brand)}
+.wmain{padding:16px;display:grid;gap:12px;align-content:start} .wk{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px}
+.wk>div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px} .wk>div:first-child{background:#0F2341;color:#fff;border-color:#0F2341} .wk>div:first-child small{color:#B8C4D6}
+.wk small{font-size:11.5px;color:var(--muted)} .wk b{font:600 22px Poppins,Lato,sans-serif} .wk span{font-size:13px} .wk span b{font-size:22px}
+.wbarr{display:block;height:4px;background:rgba(255,255,255,.2);border-radius:4px;overflow:hidden;margin-top:6px} .wbarr i{display:block;height:100%;background:#fff;border-radius:4px;transition:width .6s ease}
+.wcols{display:grid;grid-template-columns:1fr 1fr;gap:12px} .wlist{border:1px solid var(--line);border-radius:12px;overflow:hidden} .wlist h4{margin:0;padding:9px 12px;font:600 12.5px Poppins,Lato,sans-serif;border-bottom:1px solid var(--line);background:#FCFCFD}
+.wr{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);font-size:12.5px} .wr:first-of-type{border-top:0} .nm{flex:1;display:grid;line-height:1.25;min-width:0} .nm small{color:var(--muted);font-size:11px}
+.tk{width:18px;height:18px;border-radius:50%;border:2px solid #D0D5DD;flex:none;transition:all .3s;position:relative} .tk.on{background:#12B76A;border-color:#12B76A} .tk.on::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:700}
+.ava{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);font-weight:700;font-size:12px;flex:none}
+.pl{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap} .pl.b{background:#EFF8FF;color:#175CD3} .pl.t{background:#F0FDF9;color:#107569} .pl.w{background:#FFFAEB;color:#B54708} .pl.g{background:#ECFDF3;color:#067647}
+.tl-sec{max-width:1120px;margin:0 auto;padding:56px 28px} .tl-sec h2{font-size:30px;text-align:center;margin-bottom:8px} .tl-sec .sub{text-align:center;color:var(--muted);margin:0 0 26px}
+.tl-sec.alt{max-width:none;background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)} .tl-sec.alt>*{max-width:1064px;margin-left:auto;margin-right:auto}
+.tl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:26px}
+.ft{background:#F2F4F7;border-radius:18px;padding:20px 20px 0;display:flex;flex-direction:column;gap:6px;overflow:hidden;min-height:330px}
+.fi{width:36px;height:36px;border-radius:10px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;margin-bottom:6px} .fi .ic{color:var(--brand)}
+.ft h3{font-size:17px} .ft p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+.fv{margin-top:auto;height:130px;flex:none;background:#fff;border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;display:grid;place-items:center;padding:14px;overflow:hidden}
+.v-flow{display:grid;grid-template-columns:repeat(4,1fr);width:100%;gap:4px} .v-flow span{display:grid;justify-items:center;gap:6px;font-size:11px;color:var(--muted)} .v-flow i{width:14px;height:14px;border-radius:50%;border:2px solid #D0D5DD;background:#fff}
+.v-calls{display:grid;gap:7px;width:100%} .v-calls span{display:flex;align-items:center;gap:8px;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:6px 8px} .v-calls i{width:8px;height:8px;border-radius:50%;background:var(--brand)}
+.v-chat{display:grid;gap:8px;width:100%} .v-chat span{padding:7px 10px;border-radius:12px;font-size:12px;max-width:90%} .v-chat .b1{background:#DCF8C6;justify-self:end;border-top-right-radius:3px} .v-chat .b2{background:#F2F4F7;border-top-left-radius:3px}
+.v-bars{display:flex;align-items:flex-end;gap:8px;height:96px;width:100%} .v-bars i{flex:1;background:linear-gradient(180deg,#0EA5E9,#0066CC);border-radius:5px 5px 2px 2px;transform-origin:bottom}
+.tl-who{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px} .tl-who>div{border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:6px;background:#FCFCFD} .tl-who b{font-family:Poppins,Lato,sans-serif;color:#0F2341} .tl-who span{color:var(--muted);font-size:14px}
+.tl-foot{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;padding:26px 28px;color:var(--muted);font-size:13px} .tl-foot a{color:var(--brand)}
+.pl.fl{animation:fl .7s ease} @keyframes fl{0%{transform:scale(.85);opacity:.3}60%{transform:scale(1.08)}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+  .rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease} .rv.shown{opacity:1;transform:none} .tl-stage.rv{transform:translateY(30px) rotateX(8deg)} .tl-stage.rv.shown{transform:none;transition-duration:.9s}
+  .ft{transition:transform .2s,box-shadow .2s} .ft:hover{transform:translateY(-3px);box-shadow:0 12px 24px -12px rgba(16,40,80,.25)}
+  .v-flow span i{animation:vflow 2.4s ease infinite both;animation-delay:inherit} .v-calls span{animation:vin 4s ease infinite both} .v-chat span{animation:vin 5s ease infinite both} .v-chat .b2{animation-delay:1s} .v-bars i{animation:vbar 3.6s ease-in-out infinite}
+}
+@keyframes vflow{0%,20%{background:#fff;border-color:#D0D5DD}30%,85%{background:var(--brand);border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}100%{background:#fff;border-color:#D0D5DD}}
+@keyframes vin{0%,5%{opacity:0;transform:translateY(8px)}15%,85%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes vbar{0%{transform:scaleY(.25)}45%,75%{transform:scaleY(1)}100%{transform:scaleY(.25)}}
+@media (max-width:900px){
+  .tl-hero{grid-template-columns:1fr;gap:28px;padding-top:36px} .tl-copy h1{font-size:34px} .tl-grid,.tl-who{grid-template-columns:1fr 1fr} .wbody{grid-template-columns:1fr} .wside{display:none} .wcols{grid-template-columns:1fr} .tl-top{padding:10px 16px}
+}
+@media (max-width:560px){.tl-grid,.tl-who{grid-template-columns:1fr} .wk{grid-template-columns:1fr 1fr} .wk>div:first-child{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -189,7 +245,7 @@ function rail() {
   const ns = 'http://www.w3.org/2000/svg', chev = document.createElementNS(ns, 'svg'), cp = document.createElementNS(ns, 'path'); chev.setAttribute('viewBox', '0 0 24 24'); chev.setAttribute('aria-hidden', 'true'); cp.setAttribute('d', 'M15 18l-6-6 6-6M20 4v16'); chev.append(cp);
   const exit = svg('exit'); exit.setAttribute('class', 'ix');
   const nav = el('nav', { class: 'rail' + (S.menu ? ' open' : '') + (first ? ' first' : ''), 'aria-label': 'Main', id: 'rail' },
-    el('div', { class: 'brand' }, el('img', { src: LOGO, alt: '' }), el('div', { class: 'bn' }, el('b', { text: 'Sort My Living' }), el('span', { text: 'CRM' })),
+    el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('img', { src: LOGO, alt: '' }), el('div', { class: 'bn' }), el('b', { text: 'Sort My Living' }), el('span', { text: 'CRM' })),
       el('button', { class: 'fold', type: 'button', title: mini ? 'Show the menu names' : 'Fold the menu to icons', 'aria-label': mini ? 'Expand menu' : 'Collapse menu', 'aria-pressed': mini ? 'true' : 'false', onclick: () => { S.mini = !S.mini; LS.set(K.mini, S.mini ? '1' : null); render(); } }, chev),
       el('button', { class: 'menu-btn', type: 'button', 'aria-label': 'Menu', 'aria-expanded': S.menu ? 'true' : 'false', onclick: () => { S.menu = !S.menu; render(); } }, '☰')),
     el('div', { class: 'panel' }, el('div', { class: 'items', id: 'items' }, items()),
@@ -215,19 +271,83 @@ function roles() {
   if (w.pd && !(w.b2c && P[w.pd.role] === B[w.b2c.role])) out.push(P[w.pd.role] || w.pd.role);
   return out.join(' · ');
 }
-function gate() {
-  const card = (kids) => el('main', { class: 'gate' }, el('section', { class: 'card' }, el('img', { class: 'logo', src: LOGO, alt: 'Sort My Living' }), el('h1', { text: 'Sign in' }), kids));
-  if (S.gate === 'load') return card(el('p', { class: 'muted', text: 'Loading…' }));
+/* ---------- the team's home page before sign-in: what the CRM does, with small moving scenes, and the sign-in card ---------- */
+const GX = { timers: [] };
+const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+function every(node, ms, fn) { if (calm()) return; const t = setInterval(() => { if (!node.isConnected) { clearInterval(t); return; } if (document.visibilityState === 'visible') fn(); }, ms); GX.timers.push(t); }
+function signCard() {
   const err = S.err ? el('div', { class: 'err', role: 'alert', text: S.err }) : null;
+  const card = (kids) => el('section', { class: 'card', id: 'signin' }, el('h2', { text: S.gate === 'code' ? 'Enter your code' : 'Team sign-in' }), kids);
+  if (S.gate === 'load') return card(el('p', { class: 'muted', text: 'Loading…' }));
   if (S.gate === 'code') {
     return card([el('p', { class: 'muted', text: 'If ' + S.email + ' is registered with Sort My Living, a 6-digit code has been emailed to it. It works for 10 minutes.' }), err,
-      el('form', { onsubmit: verify }, el('label', { for: 'c' , text: 'Sign-in code' }), el('input', { id: 'c', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', required: true }),
+      el('form', { onsubmit: verify }, el('label', { for: 'c', text: 'Sign-in code' }), el('input', { id: 'c', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', required: true }),
         el('div', { class: 'row' }, el('button', { class: 'primary', type: 'submit', text: 'Sign in' }), el('button', { type: 'button', onclick: () => { S.gate = 'email'; S.err = ''; render(); }, text: 'Use another email' })))]);
   }
   return card([S.msg ? el('p', { class: 'note', text: S.msg }) : null, el('p', { class: 'muted', text: 'One sign-in for everything you use at Sort My Living. A code is emailed to you; there is no password.' }), err,
-    el('form', { onsubmit: start }, el('label', { for: 'e', text: 'Email' }), el('input', { id: 'e', type: 'email', autocomplete: 'email', required: true, value: S.email }),
-      el('button', { class: 'primary', type: 'submit', text: 'Email me a code' })),
+    el('form', { onsubmit: start }, el('label', { for: 'e', text: 'Work email' }), el('input', { id: 'e', type: 'email', autocomplete: 'email', required: true, value: S.email }),
+      el('button', { class: 'primary wide', type: 'submit', text: 'Email me a code' })),
     el('p', { class: 'muted small', text: 'Consultancy partners: use the email registered for your consultancy.' })]);
+}
+function heroWindow() { /* a sample CRM: calls get logged and students move along by themselves */
+  const calls = [['Bright Path Overseas', 'Pune'], ['Global Edu Hub', 'Ahmedabad'], ['NextStep Abroad', 'Delhi'], ['Campus Bridge', 'Hyderabad']];
+  const studs = [['Aarav M.', 'London', 1], ['Diya K.', 'Dublin', 2], ['Kabir S.', 'Manchester', 0], ['Isha P.', 'Sydney', 3]];
+  const ST = [['New', 'b'], ['Contacted', 't'], ['Options shared', 'w'], ['Booked', 'g']];
+  const ticks = calls.map(() => el('span', { class: 'tk' })), pills = studs.map((x) => el('span', { class: 'pl ' + ST[x[2]][1], text: ST[x[2]][0] }));
+  const kCalls = el('b', { text: '0' }), bar = el('i');
+  const side = [['phone', "Today's calls", 1], ['people', 'All students'], ['search', 'Find consultancies'], ['home', 'Find and share homes'], ['doc', 'Contracts']].map((x) => el('span', { class: 'wi' + (x[2] ? ' on' : '') }, svg(x[0]), el('span', { text: x[1] })));
+  const win = el('div', { class: 'win', role: 'img', 'aria-label': 'A sample of the CRM' },
+    el('div', { class: 'wbar' }, el('i'), el('i'), el('i'), el('span', { text: 'Sort My Living CRM' }), el('em', { text: 'Sample' })),
+    el('div', { class: 'wbody' }, el('div', { class: 'wside' }, side),
+      el('div', { class: 'wmain' },
+        el('div', { class: 'wk' }, el('div', null, el('small', { text: 'Calls today' }), el('span', null, kCalls, ' / 40'), el('span', { class: 'wbarr' }, bar)), el('div', null, el('small', { text: 'Follow-ups due' }), el('b', { text: '6' })), el('div', null, el('small', { text: 'Students waiting' }), el('b', { text: '3' }))),
+        el('div', { class: 'wcols' },
+          el('div', { class: 'wlist' }, el('h4', { text: 'Call sheet' }), calls.map((c, i) => el('div', { class: 'wr' }, ticks[i], el('span', { class: 'nm' }, el('b', { text: c[0] }), el('small', { text: c[1] }))))),
+          el('div', { class: 'wlist' }, el('h4', { text: 'Students' }), studs.map((x, i) => el('div', { class: 'wr' }, el('span', { class: 'ava', text: x[0][0] }), el('span', { class: 'nm' }, el('b', { text: x[0] }), el('small', { text: x[1] })), pills[i])))))));
+  let n = 14, k = 0; const done = new Set();
+  const paint = () => { kCalls.textContent = String(n); bar.style.width = Math.round(n / 40 * 100) + '%'; ticks.forEach((t, i) => t.classList.toggle('on', done.has(i))); };
+  if (calm()) { done.add(0); done.add(1); } paint();
+  every(win, 1400, () => {
+    k++;
+    if (k % 2) { const i = done.size >= calls.length ? -1 : [...calls.keys()].find((x) => !done.has(x)); if (i === -1 || i === undefined) { done.clear(); n = 14; } else { done.add(i); n++; } paint(); }
+    else { const i = (k / 2) % studs.length, x = studs[i]; x[2] = (x[2] + 1) % 4; const p = pills[i]; p.className = 'pl ' + ST[x[2]][1] + ' fl'; p.textContent = ST[x[2]][0]; setTimeout(() => p.classList.remove('fl'), 700); }
+  });
+  return win;
+}
+function feature(icon, title, text, vis) { return el('div', { class: 'ft rv' }, el('span', { class: 'fi' }, svg(icon)), el('h3', { text: title }), el('p', { text: text }), el('div', { class: 'fv', 'aria-hidden': 'true' }, vis)); }
+function features() {
+  return [
+    feature('people', 'Students', 'Every student lead, the rep working on it, bookings and deposits. New leads wait for a rep; nobody is missed.',
+      el('div', { class: 'v-flow' }, ['New', 'Rep', 'Homes', 'Booked'].map((t, i) => el('span', { style: { animationDelay: (i * 0.6) + 's' } }, el('i'), t)))),
+    feature('phone', 'Consultancies', 'Your call sheet, follow-ups and contracts. Claim consultancies from the pool and sign them as partners.',
+      el('div', { class: 'v-calls' }, ['Called · interested', 'Follow-up Thursday', 'Contract sent'].map((t, i) => el('span', { style: { animationDelay: (i * 0.8) + 's' } }, el('i'), t)))),
+    feature('home', 'Find and share homes', 'Search homes by university, budget and move-in month, and send them to a student on WhatsApp. It is logged on the student.',
+      el('div', { class: 'v-chat' }, el('span', { class: 'b1', text: '3 homes near your university 🏠' }), el('span', { class: 'b2', text: 'Love the en-suite!' }))),
+    feature('chart', 'Reports', 'Homes shared, calls made, bookings and partners signed, for the people who need to see them.',
+      el('div', { class: 'v-bars' }, [40, 62, 48, 80, 70, 92].map((h, i) => el('i', { style: { height: h + '%', animationDelay: (i * 0.12) + 's' } }))))
+  ];
+}
+function gate() {
+  GX.timers.forEach(clearInterval); GX.timers = [];
+  const toSign = () => { const c = document.getElementById('signin'); if (c) { c.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }); const i = c.querySelector('input'); if (i) setTimeout(() => i.focus(), 350); } };
+  const who = [['B2C reps', 'Their students, bookings and homes to share.'], ['B2B reps', 'Their call sheet, consultancies and follow-ups.'], ['Team leads and managers', 'Their team, approvals and reports.'], ['Admins', 'Everything, including settings and the activity log.']];
+  const page = el('div', { class: 'tl' },
+    el('header', { class: 'tl-top' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website' }, el('span', { class: 'tl-brand' }, el('img', { src: LOGO, alt: '' }), el('b', { text: 'Sort My Living' }), el('span', { class: 'tag', text: 'CRM' }))),
+      el('button', { class: 'primary', type: 'button', onclick: toSign, text: 'Sign in' })),
+    el('section', { class: 'tl-hero' },
+      el('div', { class: 'tl-copy' }, el('span', { class: 'kick', text: 'For the Sort My Living team' }), el('h1', { text: 'Your whole day, in one place.' }),
+        el('p', { class: 'lead', text: 'Students, consultancies, homes to share and reports, in one sign-in. Everyone sees only the part they work on.' }),
+        el('ul', { class: 'ticks' }, ['One link, no switching between desks', 'A code by email, no password to remember', 'Works on your phone too'].map((t) => el('li', { text: t })))),
+      signCard()),
+    el('section', { class: 'tl-stage rv' }, heroWindow()),
+    el('section', { class: 'tl-sec' }, el('h2', { text: 'Everything your team uses' }), el('div', { class: 'tl-grid' }, features())),
+    el('section', { class: 'tl-sec alt' }, el('h2', { text: 'Everyone sees their part' }), el('p', { class: 'sub', text: 'Your menu shows what your role can use. If you have two roles, both sit in the same menu.' }),
+      el('div', { class: 'tl-who' }, who.map((x) => el('div', { class: 'rv' }, el('b', { text: x[0] }), el('span', { text: x[1] }))))),
+    el('footer', { class: 'tl-foot' }, el('span', { text: '© ' + new Date().getFullYear() + ' Sort My Living' }), el('span', { text: 'Lost access? Ask your admin to add your email.' }), el('a', { href: 'partners.html', text: 'Partner portal' })));
+  const nodes = page.querySelectorAll('.rv');
+  if (calm() || !('IntersectionObserver' in window)) nodes.forEach((x) => x.classList.add('shown'));
+  else { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('shown'); io.unobserve(e.target); } }), { threshold: 0.15 }); setTimeout(() => nodes.forEach((x) => io.observe(x)), 0); }
+  return page;
 }
 async function start(ev) {
   ev.preventDefault(); const e = document.getElementById('e').value.trim().toLowerCase(); S.email = e; S.err = '';

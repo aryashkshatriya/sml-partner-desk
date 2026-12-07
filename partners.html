@@ -135,7 +135,6 @@ table.genrates th.reg{text-align:left;padding-left:8px} table.genrates td.r{text
 /* ---------- partner home page: moving scenes ---------- */
 .lp{overflow-x:hidden} .lp-hero{position:relative} .lp-hero::before{content:"";position:absolute;inset:-40px -20% auto;height:520px;z-index:-1;background:radial-gradient(60% 60% at 50% 10%,#E3EEFB 0%,rgba(250,250,250,0) 70%)}
 .lp-kick{display:inline-flex;align-items:center;gap:8px;font:600 12px var(--font-display);letter-spacing:.04em;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:6px 12px;margin-bottom:18px}
-.lp-kick i{width:7px;height:7px;border-radius:50%;background:#12B76A;box-shadow:0 0 0 0 rgba(18,183,106,.5)}
 .lp-stagewrap{margin:44px auto 0;max-width:900px;perspective:1600px}
 .lp-win{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 30px 60px -20px rgba(16,40,80,.25),0 8px 20px rgba(16,40,80,.06);overflow:hidden;text-align:left}
 .lp-win-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);background:#FBFCFD} .lp-win-bar i{width:9px;height:9px;border-radius:50%;background:#E4E7EC}
@@ -194,7 +193,7 @@ table.genrates th.reg{text-align:left;padding-left:8px} table.genrates td.r{text
 @media (prefers-reduced-motion:no-preference){
   .lp-rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease} .lp-rv.lp-in{opacity:1;transform:none}
   .lp-stagewrap.lp-rv{transform:translateY(30px) rotateX(8deg)} .lp-stagewrap.lp-rv.lp-in{transform:none;transition-duration:.9s}
-  .lp-kick i{animation:lppulse 2s infinite} .lp-marq-in{animation:lpmarq 38s linear infinite} .lp-marq:hover .lp-marq-in{animation-play-state:paused}
+  .lp-marq-in{animation:lpmarq 38s linear infinite} .lp-marq:hover .lp-marq-in{animation-play-state:paused}
   .gv-dot{animation:gvdot 6s ease-in-out infinite} .gv-chat span{animation:gvpop 6s ease infinite both} .gv-chat .b2{animation-delay:1s} .gv-chat .b3{animation-delay:2s}
   .gv-bars i{animation:gvbar 3.6s ease-in-out infinite} .gv-mail span{animation:gvmail 5s ease infinite both} .gv-mail .m2{animation-delay:1.2s}
   .gv-poc .ring{animation:lppulse 2.2s infinite} .gv-link mark{animation:gvmark 3s ease infinite}
@@ -210,6 +209,7 @@ table.genrates th.reg{text-align:left;padding-left:8px} table.genrates td.r{text
 @media (max-width:860px){
   .lp-win-body{grid-template-columns:1fr} .lp-win-side{display:none} .lp-kpis b{font-size:18px} .lp-steps{grid-template-columns:1fr} .lp-track{grid-auto-columns:84%} .lp-hrow h2{font-size:22px}
 }
+.home-link{display:inline-flex;align-items:center;line-height:0;border-radius:8px}.home-link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -792,10 +792,10 @@ function vLanding() {
   const faq = (q, a) => el('details', { class: 'lp-faq' }, el('summary', { text: q }), el('p', { text: a }));
   const f = (label, name, p) => el('label', { class: 'field' }, el('span', { class: 'label', text: label }), el(p && p.tag === 'textarea' ? 'textarea' : 'input', Object.assign({ class: 'in', name }, p && p.tag ? { rows: 3 } : p || {})));
   const page = el('div', { class: 'lp' },
-    el('header', { class: 'lp-top' }, el('div', { class: 'brand' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { class: 'ptag', text: 'Partners' })),
+    el('header', { class: 'lp-top' }, el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' })), el('span', { class: 'ptag', text: 'Partners' })),
       el('div', { class: 'lp-top-actions' }, btn('Partner login', login, 'sm'), btn('Partner with us', () => go('apply'), 'primary sm'))),
     el('section', { class: 'lp-hero' },
-      el('span', { class: 'lp-kick' }, el('i'), 'For study-abroad consultancies'),
+      el('span', { class: 'lp-kick', text: 'For study-abroad consultancies' }),
       el('h1', { text: 'Your students. Verified homes abroad.' }),
       el('p', { class: 'lp-lead', text: 'Partner with Sort My Living and earn commission on every student you help settle into verified student accommodation in the UK, Ireland, Australia, the UAE and more. There is no cost to join.' }),
       el('div', { class: 'lp-cta' }, btn('Partner with us', () => go('apply'), 'primary'), btn('Partner login', login)),
@@ -847,7 +847,7 @@ function vLogin() {
   const start = async (ev) => { ev.preventDefault(); const email = document.getElementById('lg_e').value.trim(); L.err = ''; const r = await call('pAuthStart', email); if (!r.ok) { L.err = r.error; return render(); } L.email = email; L.step = 'code'; L.msg = r.message; render(); const c = document.getElementById('lg_c'); if (c) c.focus(); };
   const withPw = async (ev) => { ev.preventDefault(); L.err = ''; const email = document.getElementById('lg_e').value.trim(); L.email = email; const r = await call('pPassword', email, document.getElementById('lg_p').value); if (!r.ok) { L.err = r.error; return render(); } S.token = r.token; stash('sml_pp_token', r.token); S.loading = true; render(); load(); };
   const verify = async (ev) => { ev.preventDefault(); L.err = ''; const r = await call('pAuthVerify', L.email, document.getElementById('lg_c').value); if (!r.ok) { L.err = r.error; return render(); } S.token = r.token; stash('sml_pp_token', r.token); S.loading = true; render(); load(); };
-  return el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('div', { class: 'brand dark' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { class: 'ptag', text: 'Partner Portal' })),
+  return el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('div', { class: 'brand dark' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' })), el('span', { class: 'ptag', text: 'Partner Portal' })),
     el('h1', { text: 'Sign in', style: { margin: '14px 0 6px' } }), el('p', { class: 'muted small', text: L.step === 'email' ? 'Use the email address registered for your consultancy. We will send a 6-digit code to it.' : L.step === 'password' ? 'Use the email address registered for your consultancy and the password Sort My Living gave you.' : L.msg }),
     L.err ? el('div', { class: 'err', role: 'alert', text: L.err }) : null,
     L.step === 'email' ? el('form', { onsubmit: start, style: { display: 'grid', gap: '12px', marginTop: '12px' } }, field('Email', input({ id: 'lg_e', type: 'email', required: true, autocomplete: 'email', value: L.email })), el('button', { class: 'btn primary', type: 'submit', text: 'Email me a sign-in code' }), window.PD_HOMES && btn('I have a password', () => { L.step = 'password'; L.err = ''; render(); const p = document.getElementById('lg_e'); if (p) p.focus(); }))
@@ -996,7 +996,7 @@ function render() {
   const first = !S.sideShown; S.sideShown = true;
   const item = (it, i) => el('button', { class: 'ps-item', type: 'button', title: S.pmini ? it[1] + ': ' + it[3] : it[3], style: { animationDelay: (i * 35) + 'ms' }, 'aria-current': S.view === it[0] ? 'page' : null, onclick: () => go(it[0]) }, picon(it[2]), el('span', { class: 't', text: it[1] }));
   const side = el('aside', { class: 'ps-side' + (S.pmenu ? ' open' : '') + (first ? ' first' : '') },
-    el('div', { class: 'ps-brand' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { class: 'ptag', text: 'Partner Portal' }),
+    el('div', { class: 'ps-brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' })), el('span', { class: 'ptag', text: 'Partner Portal' }),
       el('button', { class: 'ps-fold', type: 'button', 'aria-label': S.pmini ? 'Expand menu' : 'Collapse menu', title: S.pmini ? 'Show the menu names' : 'Fold the menu to icons', onclick: () => { S.pmini = !S.pmini; stash('sml_pp_mini', S.pmini ? '1' : null); render(); } }, picon('fold')),
       el('button', { class: 'ps-menu', type: 'button', 'aria-label': 'Menu', 'aria-expanded': S.pmenu ? 'true' : 'false', onclick: () => { S.pmenu = !S.pmenu; render(); } }, '☰')),
     el('div', { class: 'ps-panel' },

@@ -806,6 +806,7 @@ function makeCore(store, clock) {
       if (x.id === u.id && (a.active === false || (a.role && a.role !== x.role))) fail('You can\'t change your own access.');
       if (a.role) x.role = a.role;
       if (a.paused != null) x.paused = !!a.paused;
+      if (a.ownOnly != null) { if (u.role !== 'admin') fail('Only the admin changes what a co-founder can see.'); if (a.ownOnly) x.ownOnly = true; else delete x.ownOnly; }
       if (a.resetDevices) { if (u.role !== 'admin') fail('Only the admin can reset devices.'); x.devices = []; x.sess = []; }
       if (a.active === false) {
         x.active = false; x.sess = [];
@@ -1734,7 +1735,7 @@ function render() {
   const due = b.leads.filter((l) => l.next && l.next.at < T() + 0 && l.stage !== 'signed').length;
   const nav = (id, label, ic, count) => el('button', { class: 'nav-btn', type: 'button', 'aria-current': (S.view === id || (id === 'leads' && S.view === 'lead')) ? 'page' : null, onclick: () => go(id) }, icon(ic), el('span', { text: label }), count ? el('span', { class: 'count', text: count }) : null);
   const rail = el('nav', { class: 'rail', 'aria-label': 'Main' },
-    el('div', { class: 'brand' }, el('div', { class: 'mark' }, el('img', { src: LOGO, alt: '' })), el('div', null, el('b', { text: 'Partner Desk' }), el('span', { text: 'Sort My Living' }))),
+    el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('div', { class: 'mark' }, el('img', { src: LOGO, alt: '' }))), el('div', null, el('b', { text: 'Partner Desk' }), el('span', { text: 'Sort My Living' }))),
     nav('today', 'Today', 'today', due), founder ? nav('directory', 'Directory', 'directory') : nav('pool', 'Pool', 'pool'), nav('leads', 'My list', 'leads', b.stats.active), nav('calendar', 'Calendar', 'calendar'), nav('contracts', 'Contracts', 'contracts'), nav('partners', 'Partner enquiries', 'team'), HOMES ? nav('inventory', 'Inventory', 'home') : null,
     mgr ? [el('div', { class: 'nav-label', text: 'Manage' }), nav('directory', 'Directory', 'directory'), nav('team', 'Team', 'team'), nav('records', 'All records', 'records'), nav('approvals', 'Approvals', 'approvals', pending), nav('activity', 'Activity', 'activity'), b.me.role === 'admin' ? nav('setup', 'Setup', 'setup') : null] : null,
     (LIVE && HOMES && S.hatB2C === undefined && S.token ? (S.hatB2C = null, server('hatSwitch', 'pd', S.token, S.device, 'b2c', null).then((r) => { S.hatB2C = !!(r && r.ok && r.data.available); if (S.hatB2C) render(); }).catch(() => {}), null) : null),
