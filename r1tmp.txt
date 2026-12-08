@@ -1,0 +1,196 @@
+/* SML Desk relay. Runs as partnerships.sortmyliving@gmail.com.
+   It does small jobs for the Supabase back end and holds no data and no keys:
+   1. sends sign-in, alert and contract emails that the server has queued (each can be collected once, within 10 minutes; attachments come as a 10-minute link);
+   2. keeps the free Supabase project awake and runs its hourly and daily work (a ping every hour);
+   3. saves a daily copy of the data to the "SML Desk backups" folder in this account's Drive;
+   4. once, brings the Partner Desk's latest Drive backup across to Supabase (importPartnerDesk). */
+var SB_API = 'https://yowiepmkuejknpulslmi.supabase.co/functions/v1/api';
+var BACKUP_FOLDER = 'SML Desk backups - do not share', KEEP = 30;
+var PD_BACKUPS = 'SML Partner Desk - Backups';
+
+function sb_(fn, args) {
+  var r = UrlFetchApp.fetch(SB_API, { method: 'post', contentType: 'text/plain', payload: JSON.stringify({ fn: fn, args: args || [] }), muteHttpExceptions: true });
+  var j = JSON.parse(r.getContentText() || '{}'); if (j.__error) throw new Error(j.__error); return j.result;
+}
+function relayMail_(id) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id || ''))) return { ok: false };
+  if (MailApp.getRemainingDailyQuota() < 1) return { ok: false, error: 'limit' };
+  var m = sb_('takeMail', [String(id)]); if (!m || !m.ok) return { ok: false };
+  var o = { to: m.to, name: String(m.name || 'Sort My Living').slice(0, 80), subject: String(m.subject).slice(0, 160), body: String(m.body).slice(0, 6000) };
+  if (m.cc) o.cc = String(m.cc); if (m.replyTo) o.replyTo = String(m.replyTo);
+  if (m.attachUrl) { var f = UrlFetchApp.fetch(m.attachUrl, { muteHttpExceptions: true }); if (f.getResponseCode() !== 200) return { ok: false, error: 'attachment' }; o.attachments = [f.getBlob().setName(String(m.attachName || 'document.pdf').slice(0, 120))]; }
+  if (/^🎉/.test(o.subject)) o.htmlBody = happyHtml_(o.subject, o.body);
+  MailApp.sendEmail(o);
+  return { ok: true };
+}
+/* A designed version of the happy emails (subjects starting with 🎉, e.g. "your referral just booked"). The plain text stays as the fallback.
+   Lines "Label: value" become a details card; a line starting "Your commission" or "Your share" becomes the highlighted amount. */
+function happyHtml_(subject, body) {
+  var esc = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var paras = String(body).split(/\n\n/), out = [], title = esc(subject.replace(/^🎉\s*/, '').replace(/:.*$/, '')) + '!';
+  paras.forEach(function (p) {
+    var lines = p.split('\n');
+    if (lines.length > 1 && lines.every(function (x) { return /^[A-Z][A-Za-z ]{1,20}: /.test(x); })) {
+      out.push('<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background:#f5f7fb;border-radius:12px;margin:18px 0;border-collapse:separate">' + lines.map(function (x) { var k = x.indexOf(': '); return '<tr><td style="padding:10px 16px;color:#5b6577;font-size:13px;width:110px;vertical-align:top">' + esc(x.slice(0, k)) + '</td><td style="padding:10px 16px;color:#1f2a44;font-size:14px;font-weight:600">' + esc(x.slice(k + 2)) + '</td></tr>'; }).join('') + '</table>');
+    } else if (/^Your (commission|share)/.test(p)) {
+      var k = p.indexOf(': '), rest = p.slice(k + 2), m = rest.match(/^(₹[\d,]+)\s*(.*)$/);
+      out.push('<div style="background:#e8f5ee;border:1px solid #bfe3cf;border-radius:12px;padding:16px 18px;margin:18px 0"><div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#2e7d4f;font-weight:700">' + esc(p.slice(0, k)) + '</div>' + (m ? '<div style="font-size:28px;font-weight:800;color:#1b5e3a;margin:4px 0">' + esc(m[1]) + '</div><div style="font-size:13px;color:#2e4a3a;line-height:1.5">' + esc(m[2]) + '</div>' : '<div style="font-size:14px;color:#2e4a3a;line-height:1.5;margin-top:4px">' + esc(rest) + '</div>') + '</div>');
+    } else out.push('<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#1f2a44">' + esc(p).replace(/\n/g, '<br>') + '</p>');
+  });
+  return '<div style="background:#eef2f8;padding:24px 12px;font-family:Arial,Helvetica,sans-serif"><div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px rgba(31,56,100,.08)">'
+    + '<div style="background-color:#1f3864;background:linear-gradient(135deg,#1f3864,#2f6fdf);padding:26px 28px 30px;text-align:center;color:#ffffff"><img src="https://crm.strategichousingcorp.com/mail-logo.png" width="150" alt="Sort My Living" style="display:block;margin:0 auto 18px;width:150px;height:auto;border:0"><div style="font-size:40px;line-height:1">🎉</div><div style="font-size:24px;font-weight:800;margin-top:10px">' + title + '</div><div style="font-size:13px;opacity:.85;margin-top:6px">Sort My Living Partner Programme</div></div>'
+    + '<div style="padding:26px 28px 8px">' + out.join('') + '</div>'
+    + '<div style="padding:14px 28px 24px;font-size:12px;color:#8a93a3;border-top:1px solid #eef0f4">You get this email because you are a Sort My Living referral partner. Questions? Just reply to this email.</div></div></div>';
+}
+function relayBackup_(key) {
+  var b = sb_('backupTake', [String(key || '')]); if (!b || !b.ok) return { ok: false };
+  var it = DriveApp.getFoldersByName(BACKUP_FOLDER), folder = it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
+  var file = folder.createFile('SML Desk copy ' + b.at.replace(':', '') + '.json', JSON.stringify(b.data), 'application/json');
+  var files = [], fi = folder.getFiles(); while (fi.hasNext()) files.push(fi.next());
+  files.sort(function (x, y) { return y.getDateCreated() - x.getDateCreated(); }).slice(KEEP).forEach(function (f) { f.setTrashed(true); });
+  return { ok: true, url: file.getUrl() };
+}
+/* ---- Google Sheets, refreshed every hour (the server asks; nothing is shared automatically) ----
+   "SML Desk security log - do not share": every sign-in and anything refused, with IP address and browser (tabs: Alerts, All activity).
+   "Sort My Living - <partner> - student status": one per partner, only what the partner portal shows; share a partner's file with them yourself. */
+var SHEETS_FOLDER = 'SML Desk sheets - do not share', PARTNER_FOLDER = 'SML partner status sheets';
+var SEC_HEAD = ['#', 'When (IST)', 'Portal', 'Alert', 'What happened', 'Who', 'IP address', 'Device', 'Browser', 'Details'];
+var P_HEAD = ['Enquiry ID', 'Date Shared', 'Counsellor', 'Student Name', 'Country', 'City', 'University', 'Intake', 'Move-in Date', 'Status', 'SortMyLiving POC', 'Latest Update', 'Updated On', 'Booked Property', 'Booking Date', 'Lost Reason'];
+var P_WIDTH = [130, 100, 120, 200, 85, 100, 260, 85, 100, 125, 120, 300, 100, 160, 100, 140];
+var NAVY = '#1f3864';
+/* status colours: background, text */
+var P_STATUS = { 'New': ['#dbe8f7', '#1f4e79'], 'Contacted': ['#e4dcf3', '#5b3f8c'], 'Did Not Pickup': ['#fff2cc', '#7f6000'], 'Options Shared': ['#fce5cd', '#b45f06'], 'Property Shortlisted': ['#fce5cd', '#b45f06'], 'Application Submitted': ['#fce5cd', '#b45f06'], 'Booking Confirmed': ['#d9ead3', '#38761d'], 'Lost': ['#f4cccc', '#990000'], 'On Hold': ['#e6e6e6', '#555555'] };
+/* the five count cards across the top: label, header colour, body colour, number colour, first column */
+var P_CARDS = [['TOTAL ENQUIRIES', 'total', NAVY, '#dde3f0', NAVY, 7], ['IN PROGRESS', 'progress', '#b45f06', '#fce5cd', '#b45f06', 9], ['ON HOLD', 'hold', '#666666', '#eeeeee', '#555555', 11], ['BOOKINGS CONFIRMED', 'booked', '#38761d', '#d9ead3', '#38761d', 13], ['LOST', 'lost', '#990000', '#f4cccc', '#990000', 15]];
+/* Draws one partner's sheet from scratch: title bar, partner and contacts, count cards, then the students table. */
+function partnerSheet_(sh, p, at) {
+  var n = P_HEAD.length, rows = p.rows || [], last = 6 + Math.max(rows.length, 1);
+  var f = sh.getFilter(); if (f) f.remove();
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart();
+  sh.clear(); sh.clearConditionalFormatRules(); sh.setHiddenGridlines(true);
+  if (sh.getMaxColumns() < n) sh.insertColumnsAfter(sh.getMaxColumns(), n - sh.getMaxColumns());
+  if (sh.getMaxColumns() > n) sh.deleteColumns(n + 1, sh.getMaxColumns() - n);
+  if (sh.getMaxRows() < last + 20) sh.insertRowsAfter(sh.getMaxRows(), last + 20 - sh.getMaxRows());
+  P_WIDTH.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  sh.getRange(1, 1, sh.getMaxRows(), n).setNumberFormat('@').setFontFamily('Arial').setFontSize(10).setVerticalAlignment('middle');
+  /* title bar */
+  sh.getRange(1, 1, 1, n).merge().setValue('SortMyLiving x ' + p.name + ': Student Enquiries').setBackground(NAVY).setFontColor('#ffffff').setFontSize(15).setFontWeight('bold').setHorizontalAlignment('left');
+  sh.setRowHeight(1, 40);
+  /* partner and contacts */
+  var info = [['Partner', p.name], [p.name + ' POC', p.poc || ''], ['SortMyLiving POC', p.smlPoc || '']];
+  info.forEach(function (r, i) {
+    sh.getRange(2 + i, 1).setValue(r[0]).setBackground('#dde3f0').setFontColor(NAVY).setFontWeight('bold');
+    sh.getRange(2 + i, 2, 1, 2).merge().setValue(r[1]).setBackground(i ? '#fff2cc' : '#ffffff').setFontWeight(i ? 'normal' : 'bold');
+  });
+  sh.getRange(2, 1, 3, 3).setBorder(true, true, true, true, true, true, '#b7c3d9', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(5, 1, 1, 6).merge().setValue('Updated ' + at + ' IST. Refreshes every hour. Read only: for changes, message your SortMyLiving POC.').setFontColor('#7f7f7f').setFontStyle('italic').setFontSize(9);
+  /* count cards */
+  P_CARDS.forEach(function (c) {
+    sh.getRange(2, c[5], 1, 2).merge().setValue(c[0]).setBackground(c[2]).setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center');
+    sh.getRange(3, c[5], 2, 2).merge().setNumberFormat('0').setValue((p.counts && p.counts[c[1]]) || 0).setBackground(c[3]).setFontColor(c[4]).setFontSize(20).setFontWeight('bold').setHorizontalAlignment('center');
+    sh.getRange(2, c[5], 3, 2).setBorder(true, true, true, true, null, null, c[2], SpreadsheetApp.BorderStyle.SOLID);
+  });
+  sh.setRowHeights(2, 3, 26); sh.setRowHeight(5, 22);
+  /* the table */
+  sh.getRange(6, 1, 1, n).setValues([P_HEAD]).setBackground(NAVY).setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
+  sh.setRowHeight(6, 36);
+  if (rows.length) {
+    var body = sh.getRange(7, 1, rows.length, n);
+    body.setValues(rows).setWrap(true).setBorder(null, null, true, null, null, true, '#e3e8f0', SpreadsheetApp.BorderStyle.SOLID);
+    var bg = rows.map(function (r, i) { var b = i % 2 ? '#f5f7fb' : '#ffffff', row = []; for (var k = 0; k < n; k++) row.push(b); var st = P_STATUS[r[9]]; if (st) row[9] = st[0]; return row; });
+    var fc = rows.map(function (r) { var row = []; for (var k = 0; k < n; k++) row.push('#222222'); row[0] = NAVY; var st = P_STATUS[r[9]]; if (st) row[9] = st[1]; return row; });
+    body.setBackgrounds(bg).setFontColors(fc);
+    sh.getRange(7, 1, rows.length, 1).setFontWeight('bold');
+    sh.getRange(7, 4, rows.length, 1).setFontWeight('bold');
+    sh.getRange(7, 10, rows.length, 1).setFontWeight('bold').setHorizontalAlignment('center');
+    [2, 9, 13, 15].forEach(function (c) { sh.getRange(7, c, rows.length, 1).setHorizontalAlignment('center'); });
+  } else {
+    sh.getRange(7, 1, 1, n).merge().setValue('No students shared yet.').setFontColor('#7f7f7f').setFontStyle('italic').setHorizontalAlignment('center');
+  }
+  sh.getRange(6, 1, last - 5, n).setBorder(true, true, true, true, null, null, NAVY, SpreadsheetApp.BorderStyle.SOLID);
+  if (rows.length) sh.getRange(6, 1, rows.length + 1, n).createFilter();
+  sh.setFrozenRows(6);
+}
+function folder_(name) { var it = DriveApp.getFoldersByName(name); return it.hasNext() ? it.next() : DriveApp.createFolder(name); }
+function book_(prop, title, folderName) {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty(prop), ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); if (DriveApp.getFileById(id).isTrashed()) ss = null; } catch (e) { ss = null; } }
+  if (!ss) { ss = SpreadsheetApp.create(title); var f = DriveApp.getFileById(ss.getId()); folder_(folderName).addFile(f); DriveApp.getRootFolder().removeFile(f); props.setProperty(prop, ss.getId()); }
+  if (ss.getName() !== title) ss.rename(title);
+  return ss;
+}
+function tab_(ss, name, head) {
+  var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  if (sh.getLastRow() === 0) { sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#e8f1fb'); sh.setFrozenRows(1); }
+  return sh;
+}
+function relaySheets_(key) {
+  var props = PropertiesService.getScriptProperties(), done = Number(props.getProperty('secSeq') || 0);
+  var r = sb_('sheetsTake', [String(key || ''), done]); if (!r || !r.ok) return { ok: false };
+  var urls = { partners: {} };
+  /* security log: append what is new */
+  var sec = book_('sheet:security', 'SML Desk security log - do not share', SHEETS_FOLDER);
+  var all = tab_(sec, 'All activity', SEC_HEAD), alerts = tab_(sec, 'Alerts', SEC_HEAD);
+  var first = sec.getSheetByName('Sheet1'); if (first && sec.getSheets().length > 1) sec.deleteSheet(first);
+  if (sec.getSheets()[0].getName() !== 'Alerts') { sec.setActiveSheet(alerts); sec.moveActiveSheet(1); }
+  var rows = (r.sec || []).filter(function (x) { return x[0] > done; });
+  if (rows.length) {
+    all.getRange(all.getLastRow() + 1, 1, rows.length, SEC_HEAD.length).setValues(rows);
+    var bad = rows.filter(function (x) { return x[3] === 'ALERT'; }); if (bad.length) alerts.getRange(alerts.getLastRow() + 1, 1, bad.length, SEC_HEAD.length).setValues(bad).setBackground('#fdecee');
+    props.setProperty('secSeq', String(rows[rows.length - 1][0]));
+  }
+  urls.security = sec.getUrl();
+  /* one status sheet per partner, rewritten each time */
+  var index = [];
+  (r.partners || []).forEach(function (p) {
+    var ss = book_('sheet:partner:' + p.id, 'SortMyLiving x ' + p.name + ' - Student Enquiries', PARTNER_FOLDER), sh = ss.getSheets()[0];
+    if (sh.getName() !== 'Enquiries') sh.setName('Enquiries');
+    partnerSheet_(sh, p, r.at);
+    urls.partners[p.id] = ss.getUrl();
+    var c = p.counts || {};
+    index.push([p.name, '=HYPERLINK("' + ss.getUrl() + '","Open ' + p.name.replace(/"/g, "'") + ' sheet")', p.poc || '', p.smlPoc || '', c.total || 0, c.progress || 0, c.hold || 0, c.booked || 0, c.lost || 0, r.at]);
+  });
+  /* the security file also lists every partner sheet, so admins find them in one place */
+  var IDX_HEAD = ['Partner', 'Status sheet', 'Partner POC', 'SortMyLiving POC', 'Total', 'In progress', 'On hold', 'Booked', 'Lost', 'Updated (IST)'];
+  var ix = sec.getSheetByName('Partner sheets') || sec.insertSheet('Partner sheets');
+  ix.clear();
+  ix.getRange(1, 1, 1, IDX_HEAD.length).setValues([IDX_HEAD]).setFontWeight('bold').setBackground(NAVY).setFontColor('#ffffff'); ix.setFrozenRows(1);
+  if (index.length) ix.getRange(2, 1, index.length, IDX_HEAD.length).setValues(index);
+  ix.getRange(2, 5, Math.max(index.length, 1), 5).setHorizontalAlignment('center');
+  [160, 220, 140, 140, 60, 85, 70, 70, 60, 130].forEach(function (w, i) { ix.setColumnWidth(i + 1, w); });
+  return { ok: true, urls: urls };
+}
+function doPost(e) {
+  var out;
+  try {
+    var req = JSON.parse((e && e.postData && e.postData.contents) || '{}'), a = req.args || [];
+    if (req.fn === 'relayMail') out = { result: relayMail_(a[0]) };
+    else if (req.fn === 'relayBackup') out = { result: relayBackup_(a[0]) };
+    else if (req.fn === 'relaySheets') out = { result: relaySheets_(a[0]) };
+    else throw new Error('Unknown request.');
+  } catch (err) { out = { __error: String((err && err.message) || err) }; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+function doGet() { return ContentService.createTextOutput('SML relay'); }
+function keepAwake() { sb_('ping', []); }
+function dailyCopy() { var r = sb_('backupAsk', []); if (!r || !r.ok) throw new Error('The daily copy did not complete.'); }
+/* Run this once from the editor: it asks for permission and sets the hourly ping and the daily copy. */
+function setup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('keepAwake').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('dailyCopy').timeBased().everyDays(1).atHour(3).inTimezone('Asia/Kolkata').create();
+  keepAwake(); MailApp.getRemainingDailyQuota(); DriveApp.getRootFolder();
+  return 'ok';
+}
+/* One-time: sends the newest Partner Desk backup from Drive to Supabase. The key must match the one set in the database, and works once. */
+function importPartnerDesk_(key) {
+  var it = DriveApp.getFoldersByName(PD_BACKUPS); if (!it.hasNext()) throw new Error('No "' + PD_BACKUPS + '" folder in this Drive.');
+  var files = [], fi = it.next().getFiles(); while (fi.hasNext()) files.push(fi.next());
+  if (!files.length) throw new Error('No backup file found.');
+  files.sort(function (x, y) { return y.getDateCreated() - x.getDateCreated(); });
+  var f = files[0], data = JSON.parse(f.getBlob().getDataAsString());
+  var r = sb_('pdImport', [key, data]);
+  Logger.log('Backup used: ' + f.getName() + ' (' + f.getDateCreated() + ')');
+  Logger.log(JSON.stringify(r));
+  return r;
+}
