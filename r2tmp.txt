@@ -1,0 +1,57 @@
+/* SML Drive reader. Paste this into a new Apps Script project in a company Google account (for example airbnb.bhagyesh).
+   It only reads that account's own Google Docs and Sheets when the CRM asks with a one-time key, and sends the text back to the CRM.
+   It holds no data and no keys. Steps: run authorize() once and allow; Deploy > New deployment > Web app, Execute as: Me,
+   Who has access: Anyone; give the /exec address to the CRM admin. */
+var SB_API = 'https://yowiepmkuejknpulslmi.supabase.co/functions/v1/api';
+function sb_(fn, args) {
+  var r = UrlFetchApp.fetch(SB_API, { method: 'post', contentType: 'text/plain', payload: JSON.stringify({ fn: fn, args: args || [] }), muteHttpExceptions: true });
+  var j = JSON.parse(r.getContentText() || '{}'); if (j.__error) throw new Error(j.__error); return j.result;
+}
+/* ---------- Drive knowledge: reads this account's own Google Docs and Sheets for the CRM ----------
+   The CRM sends a one-time key. This script asks the CRM what to do with it (list or read) and sends the answer back to the CRM,
+   so calling this script's address reads nothing by itself. Sheets with more cells than the CRM's limit are reported as big and not read. */
+function relayDrive_(key) {
+  var t = sb_('driveTask', [String(key || '')]); if (!t || !t.ok) return { ok: false };
+  var me = Session.getEffectiveUser().getEmail(), out;
+  if (t.op === 'list') out = { me: me, files: driveList_() };
+  else if (t.op === 'read') out = { me: me, docs: (t.ids || []).slice(0, 3).map(function (id) { try { return driveRead_(id, t.big || 20000); } catch (err) { return { id: id, err: String((err && err.message) || err).slice(0, 120) }; } }) };
+  else return { ok: false };
+  var r = sb_('drivePut', [String(key), out]); return { ok: !!(r && r.ok) };
+}
+function driveList_() {
+  var q = "'me' in owners and trashed = false and (mimeType = 'application/vnd.google-apps.document' or mimeType = 'application/vnd.google-apps.spreadsheet')";
+  var it = DriveApp.searchFiles(q), out = [];
+  while (it.hasNext() && out.length < 3000) {
+    var f = it.next(), name = f.getName();
+    if (/^SML Desk (security log|backups)|- student status$/i.test(name)) continue; /* the CRM's own sheets */
+    out.push({ id: f.getId(), t: name, k: f.getMimeType() === MimeType.GOOGLE_SHEETS ? 'sheet' : 'doc', mod: f.getLastUpdated().toISOString(), url: f.getUrl() });
+  }
+  return out;
+}
+function driveRead_(id, big) {
+  var f = DriveApp.getFileById(id);
+  if (f.getMimeType() === MimeType.GOOGLE_SHEETS) {
+    var ss = SpreadsheetApp.openById(id), tabs = ss.getSheets(), cells = 0, parts = [];
+    tabs.forEach(function (sh) { cells += sh.getLastRow() * sh.getLastColumn(); });
+    if (cells > big) return { id: id, big: true };
+    tabs.slice(0, 10).forEach(function (sh) {
+      var r = sh.getLastRow(), c = sh.getLastColumn(); if (!r || !c) return;
+      var v = sh.getRange(1, 1, Math.min(r, 400), Math.min(c, 30)).getDisplayValues();
+      parts.push('## ' + sh.getName() + '\n' + v.map(function (row) { return row.join(' | ').replace(/( \| )+$/, ''); }).filter(function (x) { return x.replace(/[ |]/g, ''); }).join('\n'));
+    });
+    return { id: id, text: parts.join('\n\n').slice(0, 60000) };
+  }
+  var res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text/plain', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return { id: id, err: 'export ' + res.getResponseCode() };
+  var tx = res.getContentText(); if (tx.length > 150000) return { id: id, big: true };
+  return { id: id, text: tx.slice(0, 60000) };
+}
+function doPost(e) {
+  var out;
+  try { var req = JSON.parse((e && e.postData && e.postData.contents) || '{}'), a = req.args || []; if (req.fn === 'relayDrive') out = { result: relayDrive_(a[0]) }; else throw new Error('Unknown request.'); }
+  catch (err) { out = { __error: String((err && err.message) || err) }; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+function doGet() { return ContentService.createTextOutput('SML Drive reader'); }
+/* Run once from the editor: Google asks for permission to read this Drive and its Sheets. */
+function authorize() { DriveApp.getRootFolder(); SpreadsheetApp.getActive; ScriptApp.getOAuthToken(); UrlFetchApp.getRequest('https://example.com'); return Session.getEffectiveUser().getEmail(); }
