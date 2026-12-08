@@ -467,8 +467,11 @@ function makeShareUI(ad) {
       '.sh-in{width:100%;box-sizing:border-box;border:1px solid var(--line-2,var(--line,#d5d8dc));background:var(--surface,#fff);color:inherit;border-radius:10px;padding:9px 11px;min-height:42px;font:inherit}',
       'textarea.sh-in{min-height:0;resize:vertical} .sh-in:focus{outline:2px solid var(--brand,#06c);outline-offset:-1px}',
       '.sh-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center} .sh-sp{justify-content:space-between}',
-      '.sh-places{position:relative} .sh-drop{position:absolute;z-index:30;left:0;right:0;top:100%;margin-top:4px;background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:320px;overflow:auto}',
+      '.sh-places{position:relative} .sh-drop{position:absolute;z-index:30;left:0;right:0;top:100%;margin-top:4px;background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:420px;overflow:auto}',
       '.sh-drop button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line,#eee);padding:9px 12px;cursor:pointer;color:inherit;font:inherit} .sh-drop button:hover,.sh-drop button:focus{background:var(--brand-soft,#eaf2fc)}',
+      '.sh-dhead{padding:8px 12px 4px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2,#5b6470);background:var(--sunk,#f6f8fa)} .sh-dnote{padding:12px;color:var(--ink-2,#5b6470);font-size:14px}',
+      '.sh-spin{position:absolute;right:12px;top:12px;width:18px;height:18px;border-radius:50%;border:2px solid var(--line,#d6dde5);border-top-color:var(--brand,#06c);animation:shspin .7s linear infinite} @keyframes shspin{to{transform:rotate(360deg)}}',
+      '.sh-skel{height:66px;border-radius:10px;background:linear-gradient(90deg,var(--sunk,#eef1f4) 25%,#f7f9fb 50%,var(--sunk,#eef1f4) 75%);background-size:200% 100%;animation:shskel 1.2s ease-in-out infinite} @keyframes shskel{to{background-position:-200% 0}}',
       '.sh-drop small{display:block;color:var(--ink-2,#666)} .sh-chosen{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:var(--brand-soft,#eaf2fc);color:var(--brand-deep,#0a4f9e);font-weight:700}',
       '.sh-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:var(--sunk,#f1f3f5);color:var(--ink-2,#555);white-space:nowrap}',
       '.sh-pill.good{background:var(--good-soft,#e3f3ea);color:var(--good,#007741)} .sh-pill.warn{background:var(--warn-soft,#fef5da);color:var(--warn,#8a6400)} .sh-pill.crit{background:var(--crit-soft,#fce6e9);color:var(--crit,#c01c30)} .sh-pill.blue{background:var(--brand-soft,#e8f1fb);color:var(--brand-deep,#0a4f9e)}',
@@ -500,7 +503,7 @@ function makeShareUI(ad) {
   }
 
   /* ---------- state ---------- */
-  const blank = () => ({ lead: null, q: '', places: [], dropOpen: false, place: null, f: F0(), res: null, sel: [], picked: {}, phone: '', greeting: '', signOff: '', preview: null, done: null, busy: '', err: '' });
+  const blank = () => ({ lead: null, q: '', places: [], placesBusy: false, dropOpen: false, place: null, f: F0(), res: null, sel: [], picked: {}, phone: '', greeting: '', signOff: '', preview: null, done: null, busy: '', err: '' });
   let P = blank();
   let VIEW = 'list'; /* results as a compact list (default) or a grid of cards; kept while the page is open */
   const M = { list: null, busy: false, err: '', open: {} };
@@ -548,18 +551,57 @@ function makeShareUI(ad) {
     }
   }
 
-  /* ---------- place search (cities, universities, areas) ---------- */
+  /* ---------- place search (cities, universities, areas) ----------
+     Straight from sortmyliving.com's public search (the same one the website's search bar uses), so typing
+     is fast: no hop through our server. The city and university list is loaded once and kept for 6 hours,
+     so suggestions show instantly while the full search runs. Falls back to the server if the site can't be reached. */
+  const WEB = 'https://www.sortmyliving.com', IDX_KEY = 'sml_places_idx', RECENT_KEY = 'sml_crm_recent_places';
+  const toPlace = (x) => ({ type: String(x.type || ''), title: String(x.title || ''), subtitle: String(x.subtitle || ''), city_code: String(x.city_code || ''), country_code: String(x.country_code || ''), homes: x.homes || 0, postcodes: Array.isArray(x.postcodes) ? x.postcodes.slice(0, 40) : [], uni: x.type === 'university' ? String(x.title || '') : '', area: x.type === 'neighbourhood' || (Array.isArray(x.postcodes) && x.postcodes.length) ? String(x.title || '') : '' });
+  const okPlace = (x) => x && x.type !== 'property' && x.city_code && x.country_code;
+  const IDX = { data: null, req: null };
+  function loadIndex() {
+    if (IDX.data || IDX.req) return IDX.req || Promise.resolve(IDX.data);
+    try { const c = JSON.parse(localStorage.getItem(IDX_KEY) || 'null'); if (c && c.at > Date.now() - 6 * 3600e3 && c.d) { IDX.data = c.d; return Promise.resolve(IDX.data); } } catch (e) { /* no storage */ }
+    IDX.req = fetch(WEB + '/api/uhomes/search?index=true').then((r) => r.ok ? r.json() : null).then((j) => {
+      const d = j && j.data ? { cities: (j.data.cities || []).filter(okPlace).map(toPlace), universities: (j.data.universities || []).filter(okPlace).map(toPlace), areas: (j.data.neighbourhoods || []).filter(okPlace).map(toPlace) } : null;
+      IDX.data = d; IDX.req = null;
+      if (d) { try { localStorage.setItem(IDX_KEY, JSON.stringify({ at: Date.now(), d })); } catch (e) { /* full */ } if (P.dropOpen) rr(); }
+      return d;
+    }).catch(() => { IDX.req = null; return null; });
+    return IDX.req;
+  }
+  const recentPlaces = () => { try { const r = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(r) ? r.slice(0, 6) : []; } catch (e) { return []; } };
+  const placeKey = (p) => p.type + '|' + p.title + '|' + p.city_code;
+  function rememberPlace(pl) { try { localStorage.setItem(RECENT_KEY, JSON.stringify([pl].concat(recentPlaces().filter((x) => placeKey(x) !== placeKey(pl))).slice(0, 6))); } catch (e) { /* no storage */ } }
+  const plain = (t) => String(t || '').toLowerCase().replace(/['’]/g, '');
+  /* cities whose name starts with what was typed come first ("per" gives Perth before Performers College), then the site's order */
+  function rankPlaces(list, q) {
+    const w = plain(q).trim(), seen = new Set(), out = [];
+    list.forEach((p) => { const k = placeKey(p); if (!seen.has(k)) { seen.add(k); out.push(p); } });
+    const score = (p) => { const t = plain(p.title); return t === w ? 0 : p.type === 'city' && t.startsWith(w) ? 1 : t.startsWith(w) || t.includes('(' + w + ')') ? 2 : t.split(/[\s,()-]+/).some((x) => x.startsWith(w)) ? 3 : 4; };
+    return out.map((p, i) => [score(p), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]).slice(0, 12);
+  }
+  function localMatches(q) {
+    const d = IDX.data; if (!d) return [];
+    const w = plain(q).trim();
+    const hit = (p) => plain(p.title).includes(w) || plain(p.subtitle).startsWith(w);
+    return rankPlaces([].concat(d.cities.filter(hit).slice(0, 8), d.universities.filter(hit).slice(0, 8), d.areas.filter(hit).slice(0, 4)), q);
+  }
+  function onFocus() { loadIndex(); if (!P.dropOpen) { P.dropOpen = true; rr(); } }
   function onQuery(v) {
     P.q = v; P.dropOpen = true; clearTimeout(timer);
-    if (v.trim().length < 2) { P.places = []; return; }
-    timer = setTimeout(() => searchPlaces(v, false), 300);
+    if (v.trim().length < 2) { P.places = []; P.placesBusy = false; rr(); return; }
+    P.places = localMatches(v); P.placesBusy = true; rr();
+    timer = setTimeout(() => searchPlaces(v, false), 120);
   }
   async function searchPlaces(q, auto) {
-    const my = ++seq; let r;
-    try { r = await ad.call('homesPlaces', { q }); } catch (e) { r = { error: 'Place search is not reachable just now.' }; }
+    const my = ++seq; let list = null;
+    P.placesBusy = true;
+    try { const r = await fetch(WEB + '/api/uhomes/search?q=' + encodeURIComponent(q)); if (r.ok) { const j = await r.json(); list = ((j && j.data) || []).filter(okPlace).map(toPlace); } } catch (e) { /* try the server */ }
+    if (list === null) { let r; try { r = await ad.call('homesPlaces', { q }); } catch (e) { r = { error: 'Place search is not reachable just now.' }; } if (my !== seq) return; if (r && r.error) { P.placesBusy = false; P.err = r.error; rr(); return; } list = (r && r.data) || []; }
     if (my !== seq) return;
-    if (r && r.error) { P.err = r.error; rr(); return; }
-    P.places = (r && r.data) || [];
+    P.placesBusy = false;
+    P.places = rankPlaces(list.concat(localMatches(q)), q);
     if (auto) {
       const want = q.toLowerCase(), best = P.places.find((p) => p.title.toLowerCase() === want) || P.places.find((p) => p.type === 'university' && P.lead && P.lead.uni) || P.places.find((p) => p.type === 'city') || P.places[0];
       if (best) { pick(best); return find(1); }
@@ -567,7 +609,7 @@ function makeShareUI(ad) {
     }
     rr();
   }
-  function pick(pl) { if (P.f.sort === 'distance' && pl.type !== 'university') P.f.sort = 'recommended'; P.place = pl; P.q = pl.title; P.places = []; P.dropOpen = false; P.res = null; P.sel = []; P.picked = {}; P.preview = null; P.done = null; }
+  function pick(pl) { rememberPlace(pl); if (P.f.sort === 'distance' && pl.type !== 'university') P.f.sort = 'recommended'; P.place = pl; P.q = pl.title; P.places = []; P.dropOpen = false; P.res = null; P.sel = []; P.picked = {}; P.preview = null; P.done = null; }
   function filters() { const p = P.place; return Object.assign({ city_code: p.city_code, country_code: p.country_code, uni: p.uni || '', area: p.area || '', postcodes: p.postcodes || [] }, P.f); }
 
   /* ---------- results ---------- */
@@ -610,13 +652,32 @@ function makeShareUI(ad) {
   const msgBox = (text, style) => h('textarea', { class: 'sh-in sh-msg', readOnly: true, rows: Math.min(18, String(text).split('\n').length + 1), value: text, 'aria-label': 'WhatsApp message', style: style || null });
 
   /* ---------- the picker ---------- */
+  /* the menu under the search box: recent places and the busiest cities before typing, matches while typing */
+  function dropdown() {
+    const opt = (pl) => h('button', { type: 'button', role: 'option', onmousedown: (e) => e.preventDefault(), onclick: () => { pick(pl); find(1); rr(); } }, h('b', { text: pl.title }), h('small', { text: [{ university: 'University', neighbourhood: 'Area', city: 'City' }[pl.type] || pl.type, pl.subtitle, pl.type === 'city' && pl.homes ? pl.homes + ' homes' : ''].filter(Boolean).join(' · ') }));
+    const head = (t) => h('div', { class: 'sh-dhead', text: t });
+    const typing = P.q.trim().length >= 2;
+    let body;
+    if (typing) {
+      body = P.places.length ? P.places.map(opt) : [h('div', { class: 'sh-dnote', text: P.placesBusy ? 'Searching...' : 'No city, university or area matches "' + P.q.trim() + '". Check the spelling or try the city name.' })];
+    } else {
+      const recent = recentPlaces(), d = IDX.data;
+      body = [recent.length ? [head('Recent'), recent.map(opt)] : null,
+        d ? [head('Popular cities'), d.cities.slice(0, 10).map(opt), head('Popular universities'), d.universities.filter((u) => ['LONDON', 'MANCHESTER', 'SYDNEY', 'MELBOURNE', 'DUBLIN', 'BIRMINGHAM'].includes(u.city_code)).slice(0, 6).map(opt)]
+          : h('div', { class: 'sh-dnote' }, h('span', { class: 'sh-spin', style: { position: 'static', display: 'inline-block', marginRight: '8px', verticalAlign: 'middle' } }), 'Loading places...')];
+    }
+    return h('div', { class: 'sh-drop', role: 'listbox', onmousedown: (e) => e.preventDefault() }, body);
+  }
+
   function picker(opts) {
     opts = opts || {};
+    loadIndex(); /* preload the place list as soon as the picker shows, so the menu opens full */
     const res = P.res, lead = P.lead;
     const place = h('div', { class: 'sh-places' },
       P.place && !P.dropOpen ? h('div', { class: 'sh-chosen' }, h('span', { text: P.place.title + (P.place.subtitle ? ' · ' + P.place.subtitle : '') }), pill(P.place.type === 'university' ? 'University' : P.place.type === 'neighbourhood' ? 'Area' : 'City', 'blue'), btn('Change', () => { P.dropOpen = true; P.q = ''; rr(); const n = document.getElementById('sh_q'); if (n) n.focus(); }, 'sm'))
-        : [h('input', { class: 'sh-in', id: 'sh_q', value: P.q, placeholder: 'Type a city, university or area, e.g. Manchester or King\'s College London', autocomplete: 'off', 'aria-label': 'City, university or area', oninput: (e) => onQuery(e.target.value), onkeydown: (e) => { if (e.key === 'Enter' && P.places[0]) { pick(P.places[0]); find(1); } if (e.key === 'Escape' && P.place) { P.dropOpen = false; rr(); } } }),
-          P.dropOpen && P.places.length ? h('div', { class: 'sh-drop', role: 'listbox' }, P.places.map((pl) => h('button', { type: 'button', role: 'option', onclick: () => { pick(pl); find(1); } }, h('b', { text: pl.title }), h('small', { text: [{ university: 'University', neighbourhood: 'Area', city: 'City' }[pl.type] || pl.type, pl.subtitle].filter(Boolean).join(' · ') })))) : null]);
+        : [h('input', { class: 'sh-in', id: 'sh_q', value: P.q, placeholder: 'Type a city, university or area, e.g. Manchester or King\'s College London', autocomplete: 'off', role: 'combobox', 'aria-expanded': P.dropOpen ? 'true' : 'false', 'aria-label': 'City, university or area', onfocus: onFocus, onblur: () => setTimeout(() => { if (P.dropOpen && document.activeElement && document.activeElement.id !== 'sh_q') { P.dropOpen = false; rr(); } }, 180), oninput: (e) => onQuery(e.target.value), onkeydown: (e) => { const list = P.q.trim().length >= 2 ? P.places : []; if (e.key === 'Enter' && list[0]) { pick(list[0]); find(1); } if (e.key === 'Escape') { P.dropOpen = false; rr(); } } }),
+          P.placesBusy ? h('span', { class: 'sh-spin', role: 'status', 'aria-label': 'Searching' }) : null,
+          P.dropOpen ? dropdown() : null]);
     const again = () => { if (P.place) find(1); };
     const sel = (id, list, v, key) => h('select', { class: 'sh-in', id, onchange: (e) => { P.f[key] = e.target.value; if (key === 'move_in' && (!P.f.move_in || P.f.move_in_to <= P.f.move_in)) P.f.move_in_to = ''; again(); } }, list.map(([k, t]) => h('option', { value: k, selected: k === v, text: t })));
     const sorts = SORTS.filter(([k]) => k !== 'distance' || (P.place && P.place.type === 'university'));
@@ -685,8 +746,8 @@ function makeShareUI(ad) {
         opts.title ? h('div', { class: 'sh-row sh-sp' }, h('div', null, h('h2', { text: opts.title }), opts.sub ? h('p', { class: 'sh-sub', text: opts.sub }) : null), opts.onClose ? btn('Back', opts.onClose, 'sm') : null) : null,
         lab('Where', place, true), filt,
         P.err ? h('div', { class: 'sh-err', style: { marginTop: '12px' }, text: P.err }) : null,
-        P.busy ? h('div', { class: 'sh-small', style: { marginTop: '10px' }, role: 'status', text: P.busy + '...' }) : !res && P.place ? h('div', { class: 'sh-row', style: { marginTop: '12px' } }, btn('Find homes', () => find(1), 'primary')) : null),
-      results, msg);
+        P.busy ? h('div', { class: 'sh-row sh-small', style: { marginTop: '12px', gap: '10px' }, role: 'status' }, h('span', { class: 'sh-spin', style: { position: 'static' } }), P.busy + '...') : !res && P.place ? h('div', { class: 'sh-row', style: { marginTop: '12px' } }, btn('Find homes', () => find(1), 'primary')) : null),
+      P.busy === 'Finding homes' && !(P.res && P.res.page > 1) ? h('div', { class: 'sh-card', 'aria-hidden': 'true' }, h('div', { class: 'sh-list-v' }, [0, 1, 2, 3, 4].map(() => h('div', { class: 'sh-skel' })))) : results, msg);
   }
 
   /* ---------- the person's (or the partner's) recent shares ---------- */
