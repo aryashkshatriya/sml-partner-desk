@@ -1396,7 +1396,8 @@ function makeShareUI(ad) {
   function localMatches(q) {
     const d = IDX.data; if (!d) return [];
     const w = plain(q).trim();
-    const hit = (p) => plain(p.title).includes(w) || plain(p.subtitle).startsWith(w);
+    /* word starts only, as the website does: "per" finds Perth, not Camperdown */
+    const hit = (p) => plain(p.title).split(/[\s,()\/-]+/).some((x) => x.startsWith(w)) || plain(p.title).startsWith(w);
     return rankPlaces([].concat(d.cities.filter(hit).slice(0, 8), d.universities.filter(hit).slice(0, 8), d.areas.filter(hit).slice(0, 4)), q);
   }
   function onFocus() { loadIndex(); if (!P.dropOpen) { P.dropOpen = true; rr(); } }
