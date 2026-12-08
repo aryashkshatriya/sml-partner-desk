@@ -503,7 +503,7 @@ function makeShareUI(ad) {
   }
 
   /* ---------- state ---------- */
-  const blank = () => ({ lead: null, q: '', places: [], placesBusy: false, dropOpen: false, place: null, f: F0(), res: null, sel: [], picked: {}, phone: '', greeting: '', signOff: '', preview: null, done: null, busy: '', err: '' });
+  const blank = () => ({ lead: null, q: '', places: [], props: [], nameQ: '', nameHits: [], placesBusy: false, dropOpen: false, place: null, f: F0(), res: null, sel: [], picked: {}, phone: '', greeting: '', signOff: '', preview: null, done: null, busy: '', err: '' });
   let P = blank();
   let VIEW = 'list'; /* results as a compact list (default) or a grid of cards; kept while the page is open */
   const M = { list: null, busy: false, err: '', open: {} };
@@ -558,6 +558,9 @@ function makeShareUI(ad) {
   const WEB = 'https://www.sortmyliving.com', IDX_KEY = 'sml_places_idx', RECENT_KEY = 'sml_crm_recent_places';
   const toPlace = (x) => ({ type: String(x.type || ''), title: String(x.title || ''), subtitle: String(x.subtitle || ''), city_code: String(x.city_code || ''), country_code: String(x.country_code || ''), homes: x.homes || 0, postcodes: Array.isArray(x.postcodes) ? x.postcodes.slice(0, 40) : [], uni: x.type === 'university' ? String(x.title || '') : '', area: x.type === 'neighbourhood' || (Array.isArray(x.postcodes) && x.postcodes.length) ? String(x.title || '') : '' });
   const okPlace = (x) => x && x.type !== 'property' && x.city_code && x.country_code;
+  /* a home from the website's search, as a result row: picking it shows that home, ready to share */
+  const toHome = (x) => ({ slug: String(x.property_slug || ''), title: String(x.title || ''), address: String(x.subtitle || ''), image: x.image_url ? (/^https:/.test(x.image_url) ? x.image_url : WEB + x.image_url) : '', price: String(x.price_label || ''), city_code: String(x.city_code || ''), country_code: String(x.country_code || ''), fits: 0, soldOut: false });
+  const okHome = (x) => x && x.type === 'property' && x.property_slug && x.city_code && x.country_code;
   const IDX = { data: null, req: null };
   function loadIndex() {
     if (IDX.data || IDX.req) return IDX.req || Promise.resolve(IDX.data);
@@ -591,18 +594,20 @@ function makeShareUI(ad) {
   function onFocus() { loadIndex(); if (!P.dropOpen) { P.dropOpen = true; rr(); } }
   function onQuery(v) {
     P.q = v; P.dropOpen = true; clearTimeout(timer);
-    if (v.trim().length < 2) { P.places = []; P.placesBusy = false; rr(); return; }
+    if (v.trim().length < 2) { P.places = []; P.props = []; P.placesBusy = false; rr(); return; }
     P.places = localMatches(v); P.placesBusy = true; rr();
     timer = setTimeout(() => searchPlaces(v, false), 120);
   }
   async function searchPlaces(q, auto) {
     const my = ++seq; let list = null;
     P.placesBusy = true;
-    try { const r = await fetch(WEB + '/api/uhomes/search?q=' + encodeURIComponent(q)); if (r.ok) { const j = await r.json(); list = ((j && j.data) || []).filter(okPlace).map(toPlace); } } catch (e) { /* try the server */ }
+    let homes = [];
+    try { const r = await fetch(WEB + '/api/uhomes/search?q=' + encodeURIComponent(q)); if (r.ok) { const j = await r.json(); const all = (j && j.data) || []; list = all.filter(okPlace).map(toPlace); homes = all.filter(okHome).map(toHome).slice(0, 6); } } catch (e) { /* try the server */ }
     if (list === null) { let r; try { r = await ad.call('homesPlaces', { q }); } catch (e) { r = { error: 'Place search is not reachable just now.' }; } if (my !== seq) return; if (r && r.error) { P.placesBusy = false; P.err = r.error; rr(); return; } list = (r && r.data) || []; }
     if (my !== seq) return;
     P.placesBusy = false;
     P.places = rankPlaces(list.concat(localMatches(q)), q);
+    P.props = homes;
     if (auto) {
       const want = q.toLowerCase(), best = P.places.find((p) => p.title.toLowerCase() === want) || P.places.find((p) => p.type === 'university' && P.lead && P.lead.uni) || P.places.find((p) => p.type === 'city') || P.places[0];
       if (best) { pick(best); return find(1); }
@@ -610,7 +615,31 @@ function makeShareUI(ad) {
     }
     rr();
   }
-  function pick(pl) { rememberPlace(pl); if (P.f.sort === 'distance' && pl.type !== 'university') P.f.sort = 'recommended'; P.place = pl; P.q = pl.title; P.places = []; P.dropOpen = false; P.res = null; P.sel = []; P.picked = {}; P.preview = null; P.done = null; }
+  /* a home picked by name: show just that home, ticked, with a way to see the rest of its city */
+  const cityOf = (home) => { const parts = home.title.split(','); return parts.length > 1 ? parts[parts.length - 1].trim() : home.city_code.charAt(0) + home.city_code.slice(1).toLowerCase(); };
+  function pickHome(home) {
+    pick({ type: 'city', title: cityOf(home), subtitle: '', city_code: home.city_code, country_code: home.country_code, postcodes: [], uni: '', area: '' }, true);
+    P.res = { page: 1, total: 1, data: [home], from: '', sort: 'recommended', single: home.title };
+    P.picked[home.slug] = home; if (P.sel.indexOf(home.slug) < 0 && P.sel.length < MAX) P.sel.push(home.slug);
+    rr();
+  }
+  /* "Search homes by name" inside the chosen place: filters what is loaded, and also asks the website for homes with that name */
+  let nameTimer = null, nameSeq = 0;
+  function onName(v) {
+    P.nameQ = v; clearTimeout(nameTimer);
+    if (v.trim().length < 2) { P.nameHits = []; rr(); return; }
+    rr();
+    nameTimer = setTimeout(async () => {
+      const my = ++nameSeq; let hits = [];
+      try { const r = await fetch(WEB + '/api/uhomes/search?q=' + encodeURIComponent(v.trim())); if (r.ok) { const j = await r.json(); hits = ((j && j.data) || []).filter(okHome).map(toHome); } } catch (e) { /* the loaded list still filters */ }
+      if (my !== nameSeq) return;
+      /* same country as the place, other than homes already in the list */
+      const have = new Set(((P.res && P.res.data) || []).map((x) => x.slug));
+      P.nameHits = hits.filter((x) => (!P.place || x.country_code === P.place.country_code) && !have.has(x.slug)).slice(0, 6); rr();
+    }, 200);
+  }
+  function addHome(home) { P.picked[home.slug] = home; if (P.res && !P.res.data.some((x) => x.slug === home.slug)) { P.res.data.unshift(home); P.res.total += 1; } toggle(home); }
+  function pick(pl, keepName) { rememberPlace(pl); if (!keepName) { P.nameQ = ''; P.nameHits = []; } if (P.f.sort === 'distance' && pl.type !== 'university') P.f.sort = 'recommended'; P.place = pl; P.q = pl.title; P.places = []; P.dropOpen = false; P.res = null; P.sel = []; P.picked = {}; P.preview = null; P.done = null; }
   function filters() { const p = P.place; return Object.assign({ city_code: p.city_code, country_code: p.country_code, uni: p.uni || '', area: p.area || '', postcodes: p.postcodes || [] }, P.f); }
 
   /* ---------- results ---------- */
@@ -619,7 +648,7 @@ function makeShareUI(ad) {
     const d = await call('homesFind', { filters: filters(), page, leadId: P.lead ? P.lead.id : undefined }, 'Finding homes');
     if (!d) return;
     if (page > 1 && P.res) { const have = new Set(P.res.data.map((x) => x.slug)); P.res.data = P.res.data.concat(d.data.filter((x) => !have.has(x.slug))); P.res.page = page; P.res.total = d.total; }
-    else P.res = Object.assign({ page: 1 }, d);
+    else P.res = Object.assign({ page: 1 }, d); /* a full search replaces a single searched-for home */
     P.preview = null; rr();
   }
   function toggle(home) {
@@ -660,7 +689,10 @@ function makeShareUI(ad) {
     const typing = P.q.trim().length >= 2;
     let body;
     if (typing) {
-      body = P.places.length ? P.places.map(opt) : [h('div', { class: 'sh-dnote', text: P.placesBusy ? 'Searching...' : 'No city, university or area matches "' + P.q.trim() + '". Check the spelling or try the city name.' })];
+      const homeOpt = (x) => h('button', { type: 'button', role: 'option', onmousedown: (e) => e.preventDefault(), onclick: () => pickHome(x) }, h('b', { text: x.title }), h('small', { text: ['Home', x.address, x.price].filter(Boolean).join(' · ') }));
+      body = P.places.length || P.props.length
+        ? [P.places.length ? [head('Cities, universities and areas'), P.places.map(opt)] : null, P.props.length ? [head('Homes'), P.props.map(homeOpt)] : null]
+        : [h('div', { class: 'sh-dnote', text: P.placesBusy ? 'Searching...' : 'Nothing matches "' + P.q.trim() + '". Check the spelling, or try the city or the home\'s name.' })];
     } else {
       const recent = recentPlaces(), d = IDX.data;
       body = [recent.length ? [head('Recent'), recent.map(opt)] : null,
@@ -676,7 +708,7 @@ function makeShareUI(ad) {
     const res = P.res, lead = P.lead;
     const place = h('div', { class: 'sh-places' },
       P.place && !P.dropOpen ? h('div', { class: 'sh-chosen' }, h('span', { text: P.place.title + (P.place.subtitle ? ' · ' + P.place.subtitle : '') }), pill(P.place.type === 'university' ? 'University' : P.place.type === 'neighbourhood' ? 'Area' : 'City', 'blue'), btn('Change', () => { P.dropOpen = true; P.q = ''; rr(); const n = document.getElementById('sh_q'); if (n) n.focus(); }, 'sm'))
-        : [h('input', { class: 'sh-in', id: 'sh_q', value: P.q, placeholder: 'Type a city, university or area, e.g. Manchester or King\'s College London', autocomplete: 'off', role: 'combobox', 'aria-expanded': P.dropOpen ? 'true' : 'false', 'aria-label': 'City, university or area', onfocus: onFocus, onblur: () => setTimeout(() => { if (P.dropOpen && document.activeElement && document.activeElement.id !== 'sh_q') { P.dropOpen = false; rr(); } }, 180), oninput: (e) => onQuery(e.target.value), onkeydown: (e) => { const list = P.q.trim().length >= 2 ? P.places : []; if (e.key === 'Enter' && list[0]) { pick(list[0]); find(1); } if (e.key === 'Escape') { P.dropOpen = false; rr(); } } }),
+        : [h('input', { class: 'sh-in', id: 'sh_q', value: P.q, placeholder: 'Type a city, university, area or home, e.g. Manchester, King\'s College London or Scape Carlton', autocomplete: 'off', role: 'combobox', 'aria-expanded': P.dropOpen ? 'true' : 'false', 'aria-label': 'City, university or area', onfocus: onFocus, onblur: () => setTimeout(() => { if (P.dropOpen && document.activeElement && document.activeElement.id !== 'sh_q') { P.dropOpen = false; rr(); } }, 180), oninput: (e) => onQuery(e.target.value), onkeydown: (e) => { const list = P.q.trim().length >= 2 ? P.places : []; if (e.key === 'Enter') { if (list[0]) { pick(list[0]); find(1); } else if (P.props[0] && P.q.trim().length >= 2) pickHome(P.props[0]); } if (e.key === 'Escape') { P.dropOpen = false; rr(); } } }),
           P.placesBusy ? h('span', { class: 'sh-spin', role: 'status', 'aria-label': 'Searching' }) : null,
           P.dropOpen ? dropdown() : null]);
     const again = () => { if (P.place) find(1); };
@@ -723,9 +755,17 @@ function makeShareUI(ad) {
     const viewBtn = (k, t) => h('button', { type: 'button', class: 'sh-chip' + (VIEW === k ? ' on' : ''), 'aria-pressed': VIEW === k ? 'true' : 'false', onclick: () => { VIEW = k; rr(); }, text: t });
     const results = res ? h('div', { class: 'sh-card' },
       h('div', { class: 'sh-row sh-sp', style: { marginBottom: '10px' } }, h('div', null, h('h3', { style: { margin: 0 }, text: res.total ? res.total + (res.total === 1 ? ' home' : ' homes') + (res.from ? ' near ' + res.from : '') : 'No homes match' }), h('div', { class: 'sh-small', text: 'Sorted: ' + ((SORTS.find(([k]) => k === (res.sort || 'recommended')) || SORTS[0])[1]) })), h('div', { class: 'sh-row', role: 'group', 'aria-label': 'Show homes as', style: { gap: '6px' } }, viewBtn('list', 'List'), viewBtn('grid', 'Grid'))),
-      h('p', { class: 'sh-small', style: { margin: '0 0 10px' }, text: 'Tap homes to add them to the message (up to ' + MAX + '). Sold-out homes can be shared; the message says they are sold out.' }),
-      res.data.length ? (VIEW === 'list' ? h('div', { class: 'sh-list-v' }, res.data.map(row)) : h('div', { class: 'sh-homes' }, res.data.map(card))) : h('div', { class: 'sh-empty', text: 'Nothing fits these filters. Try a higher budget, another month or any room type.' }),
-      res.data.length < res.total ? h('div', { class: 'sh-row', style: { marginTop: '12px', justifyContent: 'center' } }, btn('Show more homes', () => find((res.page || 1) + 1), 'sm', { disabled: !!P.busy })) : null) : null;
+      res.single ? h('div', { class: 'sh-row', style: { margin: '0 0 10px', gap: '8px' } }, h('span', { class: 'sh-small', text: 'You searched for this home, so it is ticked for the message.' }), btn('Show all homes in ' + (P.place ? P.place.title : 'this city'), () => find(1), 'sm', { disabled: !!P.busy }))
+        : h('p', { class: 'sh-small', style: { margin: '0 0 10px' }, text: 'Tap homes to add them to the message (up to ' + MAX + '). Sold-out homes can be shared; the message says they are sold out.' }),
+      res.single ? null : h('input', { class: 'sh-in', id: 'sh_name', value: P.nameQ, placeholder: 'Search homes by name in ' + (P.place ? P.place.title : 'this place') + ', e.g. Scape or iQ', autocomplete: 'off', 'aria-label': 'Search homes by name', style: { marginBottom: '10px' }, oninput: (e) => onName(e.target.value) }),
+      (() => {
+        const w = P.nameQ.trim().toLowerCase(), shown = w.length >= 2 ? res.data.filter((x) => (x.title + ' ' + x.address).toLowerCase().includes(w)) : res.data;
+        const extra = w.length >= 2 && P.nameHits.length ? h('div', { style: { marginTop: '12px' } }, h('div', { class: 'sh-small', style: { fontWeight: 700, marginBottom: '6px' }, text: 'More homes called "' + P.nameQ.trim() + '"' + (res.data.length < res.total ? ' (including ones not loaded yet)' : '') }),
+          h('div', { class: 'sh-list-v' }, P.nameHits.map((x) => h('button', { type: 'button', class: 'sh-li', onclick: () => addHome(x) }, h('span', { class: 'sh-tick' }), x.image ? h('img', { src: x.image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'sh-noimg' }, 'No photo'), h('span', { class: 'sh-li-main' }, h('b', { text: x.title }), h('span', { class: 'sh-small', text: x.address })), h('span', { class: 'sh-li-side' }, h('span', { class: 'sh-price', text: x.price })))))) : null;
+        if (!shown.length && w.length >= 2) return [h('div', { class: 'sh-empty', text: 'No loaded home is called "' + P.nameQ.trim() + '".' }), extra];
+        return [shown.length ? (VIEW === 'list' ? h('div', { class: 'sh-list-v' }, shown.map(row)) : h('div', { class: 'sh-homes' }, shown.map(card))) : h('div', { class: 'sh-empty', text: 'Nothing fits these filters. Try a higher budget, another month or any room type.' }), extra];
+      })(),
+      !res.single && res.data.length < res.total ? h('div', { class: 'sh-row', style: { marginTop: '12px', justifyContent: 'center' } }, btn('Show more homes', () => find((res.page || 1) + 1), 'sm', { disabled: !!P.busy })) : null) : null;
 
     const chosen = P.sel.map((s) => P.picked[s]).filter(Boolean);
     const msg = P.sel.length ? h('div', { class: 'sh-card' },
