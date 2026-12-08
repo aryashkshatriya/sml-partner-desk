@@ -988,7 +988,7 @@ function wmLink(m) {
   if (!window.FB) return toast('Meta\'s sign-up is still loading. Try again in a few seconds.', true);
   WM.es = {};
   window.FB.login((resp) => { const code = resp && resp.authResponse && resp.authResponse.code; if (!code) { toast(WM.es.event === 'CANCEL' ? 'Linking was cancelled. Nothing changed on the number.' : 'Meta did not finish. Nothing changed on the number.', true); return; }
-    toast('Linking... keep this page open.'); wcCall('mainLink', { code, waba: WM.es.waba || '', phone: WM.es.phone || '' }).then((r) => { if (r) { toast('Linked ' + r.display + '. Old chats are being copied in; this can take a few minutes.'); WC.list = null; wcLoad(); } }); },
+    toast('Linking... keep this page open.'); wcCall('mainLink', { code, waba: WM.es.waba || '', phone: WM.es.phone || '', uri: location.href }).then((r) => { if (r) { toast('Linked ' + r.display + '. Old chats are being copied in; this can take a few minutes.'); WC.list = null; wcLoad(); } }); },
   { config_id: m.configId, response_type: 'code', override_default_response_type: true, extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' } });
 }
 function wmCard(m) {
