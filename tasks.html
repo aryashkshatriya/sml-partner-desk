@@ -303,6 +303,26 @@ async function histRun() {
   try { for (let n = 0; n < 2000; n++) { const r = await histCall('histStep'); if (!r) break; S.hist = r.job; if (!S.modal) render(); else if (S.modal.kind === 'hist') render(); if (r.job && r.job.state === 'approve') { toast('Attachments reached the budget. Approve more on My Day, or finish without them.'); break; } if (!r.job || !['collect', 'sum'].includes(r.job.state)) break; await new Promise((ok) => setTimeout(ok, r.busy ? 4000 : 600)); } }
   finally { S.histRunning = false; if (S.hist && S.hist.state === 'done') { toast('Past emails imported. AI now knows your history with ' + (S.B.mail.notes || 0) + ' people and companies.'); api('boot'); } }
 }
+/* catch-up: the last month of your email, thread by thread, into your tasks */
+async function catchRun() {
+  if (S.catchRunning) return; S.catchRunning = true;
+  try { for (let n = 0; n < 3000; n++) { const r = await histCall('catchStep'); if (!r) break; S.cu = r.job; render(); if (!r.job || r.job.state !== 'run') break; await new Promise((ok) => setTimeout(ok, r.busy ? 5000 : 400)); } }
+  finally { S.catchRunning = false; if (S.cu && S.cu.state === 'done') { toast('Caught up: ' + S.cu.added + ' new tasks, ' + S.cu.noted + ' tasks updated.'); api('boot'); } }
+}
+function catchBlock() {
+  if (!S.cuLoaded) { S.cuLoaded = true; histCall('catchState').then((r) => { if (r) { S.cu = r.job; render(); if (r.job && r.job.state === 'run') catchRun(); } }); }
+  const C = S.cu, b = (txt, cls, fn) => el('button', { class: 'btn sm ' + cls, type: 'button', onclick: async (ev) => { ev.currentTarget.disabled = true; await fn(); render(); } }, txt);
+  const line = !C ? 'AI can go through your last month of email, thread by thread, and bring your tasks up to date: what is still to do, what you are waiting on, and notes on tasks that look settled. Nothing is sent and no task is closed by AI.'
+    : C.state === 'counted' ? C.threads + ' threads (' + C.emails + ' emails) from the last ' + C.days + ' days. About $' + C.est + ' with ' + 'Claude Sonnet' + '.'
+    : C.state === 'run' ? 'Catching up: thread ' + C.i + ' of ' + C.threads + '. ' + C.added + ' new tasks, ' + C.noted + ' updated so far. $' + C.spent + '.' + (C.err ? ' Last problem: ' + C.err : '')
+    : C.state === 'done' ? 'Caught up on ' + C.threads + ' threads: ' + C.added + ' new tasks, ' + C.noted + ' tasks updated, ' + C.done + ' threads already settled ($' + C.spent + ').' + (C.failed ? ' ' + C.failed + ' could not be read.' : '')
+    : C.state === 'stopped' ? 'Stopped at thread ' + C.i + ' of ' + C.threads + '.' : 'Stopped: ' + C.err;
+  return el('div', null, el('p', { class: 'small' }, el('b', { text: 'Catch up: ' }), line),
+    el('div', { class: 'btns' },
+      !C || ['done', 'stopped', 'error', 'counted'].includes(C.state) && C.state !== 'counted' ? b(C ? 'Count again' : 'Count last month', 'ghost', async () => { toast('Counting… this can take a minute.'); const r = await histCall('catchCount', { days: 30 }); if (r) S.cu = r.job; }) : null,
+      C && ['counted', 'stopped', 'error'].includes(C.state) && C.i < C.threads ? b(C.state === 'counted' ? 'Start catch-up' : 'Resume', 'ai', async () => { const r = await histCall('catchStart'); if (r) { S.cu = r.job; catchRun(); } }) : null,
+      C && C.state === 'run' ? b('Stop', 'ghost', async () => { const r = await histCall('catchStop'); if (r) S.cu = r.job; }) : null));
+}
 function histLine(H) {
   if (!H) return 'Not imported yet.';
   if (H.state === 'counted') return H.kept + ' emails from the last ' + H.months + ' months are ready to import.';
@@ -376,8 +396,9 @@ function mailCard() {
       S.att ? el('p', { class: 'small' }, el('b', { text: 'Attachments (PDF, Word): ' }), S.att.off ? 'reading is switched off. ' : '$' + S.att.spent.toFixed(2) + ' of $' + S.att.cap + ' used. ',
         S.attAdmin && (S.att.off || S.att.spent >= S.att.cap) ? el('span', { class: 'btns' }, el('button', { class: 'btn sm ai', type: 'button', onclick: async () => { const r = await histCall('attApprove', { more: true }); if (r) { toast('Attachment budget raised to $' + r.att.cap + '.'); if (S.hist && S.hist.state === 'approve') { S.hist.state = 'collect'; histRun(); } render(); } } }, 'Continue (+$15)'), el('button', { class: 'btn sm ghost', type: 'button', onclick: async () => { const r = await histCall('attApprove', { more: false }); if (r) { toast('Attachment reading is off. Emails are still read.'); if (S.hist && S.hist.state === 'approve') { S.hist.state = 'collect'; histRun(); } render(); } } }, S.att.off ? 'Keep off' : 'Finish without attachments')) : null) : null,
       A ? el('p', { class: 'small' }, el('b', { text: 'Past emails: ' }), histLine(S.hist), ' ', M.notes ? el('a', { href: '#', onclick: (ev) => { ev.preventDefault(); S.modal = { kind: 'notes' }; render(); histCall('notes').then((r) => { if (r && S.modal && S.modal.kind === 'notes') { S.modal.list = r.notes; render(); } }); } }, 'See what AI remembers (' + M.notes + ')') : null,
-        S.hist && ['stopped', 'error'].includes(S.hist.state) && S.hist.i > 0 ? el('button', { class: 'btn sm ai', type: 'button', onclick: async () => { const r = await histCall('histResume'); if (r) { S.hist = r.job; render(); histRun(); } } }, 'Resume') : null,
+        S.hist && ['stopped', 'error', 'done'].includes(S.hist.state) && S.hist.i > 0 ? el('button', { class: 'btn sm ai', type: 'button', onclick: async () => { const r = await histCall('histResume'); if (r) { S.hist = r.job; render(); histRun(); } } }, 'Resume') : null,
         !S.hist || ['done', 'stopped', 'error', 'counted'].includes(S.hist.state) ? el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.modal = { kind: 'hist' }; render(); } }, S.hist && S.hist.state === 'done' ? 'Import again' : S.hist && ['stopped', 'error'].includes(S.hist.state) ? 'Start over' : 'Import past emails') : null) : null,
+      A ? catchBlock() : null,
       el('div', { class: 'btns' }, el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.modal = { kind: 'mailoff' }; render(); } }, 'Disconnect'), el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.modal = { kind: 'mailhow' }; render(); } }, 'How it works'))]
       : [el('p', { class: 'muted small', text: 'Connect your Zoho Mail and AI turns emails that need action into tasks, with a suggested reply. You check and send replies yourself.' }),
         el('div', { class: 'btns' }, el('button', { class: 'btn ai sm', type: 'button', onclick: (ev) => zohoGo(ev.currentTarget) }, ic('spark'), 'Connect with Zoho'), el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.modal = { kind: 'mailhow' }; render(); } }, 'Use a private link instead'))]);
