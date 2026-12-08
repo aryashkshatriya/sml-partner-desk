@@ -231,7 +231,7 @@ body{-webkit-user-select:none;user-select:none} input,textarea{-webkit-user-sele
 .wci-draft{border-top:1px dashed var(--line-2,var(--line));padding:10px 14px;background:var(--surface);max-height:48%;overflow-y:auto;flex-shrink:0} .wci-reply,.wci-chead,.wci-banner{flex-shrink:0} .linkbtn{border:0;background:none;padding:0;color:var(--brand);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline} .wci-reply{border-top:1px solid var(--line);padding:10px 14px;display:grid;gap:6px} .wci-reply textarea{width:100%;resize:vertical}
 .wci-side{border-left:1px solid var(--line);padding:16px;overflow-y:auto} .wci-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:0 0 14px;font-size:13px} .wci-dl dt{color:var(--ink-2)} .wci-dl dd{margin:0;overflow-wrap:anywhere} .wci-acts{display:grid;gap:8px}
 .wci-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px} .wci-stat{display:grid;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px} .wci-stat b{font-size:16px}
-.c-good{color:var(--good)} .c-crit{color:var(--crit)}
+.wci-nums{display:inline-flex;gap:2px;background:var(--sunk);border-radius:12px;padding:3px;margin-bottom:10px;flex-wrap:wrap} .wci-num{border:0;background:none;padding:7px 14px;border-radius:9px;font:inherit;font-weight:700;color:var(--ink-2);cursor:pointer} .wci-num.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)} .wm-acc{display:grid;gap:6px;margin-top:8px;justify-items:start} .c-good{color:var(--good)} .c-crit{color:var(--crit)}
 .wci-stabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;overflow-x:auto} .wci-stab{border:0;background:none;padding:10px 14px;font:inherit;font-weight:700;color:var(--ink-2);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap} .wci-stab.on{color:var(--ink);border-bottom-color:var(--brand)}
 .wci-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px} .wci-form .in{width:100%}
 .wci-play{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:start} .wci-try .wci-msgs{border-radius:10px;margin-top:8px;max-height:460px}
@@ -292,13 +292,16 @@ var B2C = (function () {
     var country = COUNTRIES.indexOf(a.country) >= 0 ? a.country : 'Other', source = SOURCES.indexOf(a.source) >= 0 ? a.source : 'Other';
     var key = phone.replace(/\D/g, '').slice(-9), twins = d.leads.filter(function (x) { return String(x.phone).replace(/\D/g, '').slice(-9) === key; }).map(function (x) { return x.id; });
     d.seq++;
-    var rep = route(d, country);
+    var rep = route(d, country), fbUsed = false;
+    /* her rule (9 Dec): until the first student rep is added, every new student goes to the person she chose (Rishi Jain) */
+    if (!rep && !d.users.some(function (x) { return x.role === 'rep' && x.active; })) { var fb = d.users.filter(function (x) { return x.fallback && x.active; })[0]; if (fb) { rep = fb; fbUsed = true; } }
     var l = { id: 'STU-' + ('000' + d.seq).slice(-Math.max(4, String(d.seq).length)), received: now, student: student, phone: phone, email: email, country: country, city: str(a.city, 60), uni: str(a.uni, 120), intake: str(a.intake, 30), movein: /^\d{4}-\d{2}-\d{2}$/.test(a.movein || '') ? a.movein : '', room: ROOMS.indexOf(a.room) >= 0 ? a.room : '', budget: str(a.budget, 40),
       source: source, partner: source === 'Consultancy' ? str(a.partner, 100) : '', partnerId: source === 'Consultancy' ? str(a.partnerId, 20) : '', counsellor: str(a.counsellor, 60), status: 'New', lost: '', revisit: '', nextAt: now + DAY, nextNote: 'First call to the student', shared: '', dupOf: twins.slice(0, 5), rep: rep ? rep.id : '', held: false, booking: null,
       timeline: [{ t: now, by: by, text: 'Lead received from ' + (source === 'Consultancy' ? (str(a.partner, 100) || 'a consultancy') : source === 'Website' ? 'the website' : 'another source') + '.' }] };
     /* the only rep on a country stops getting new students automatically once they have the claim limit of active students; the student waits with the managers instead */
     if (l.partnerId) l.pupdates = [{ t: now, by: 'Sort My Living', text: PTEXT.New }];
-    if (rep && openCount(d, rep.id) >= CLAIM_CAP) { l.rep = ''; l.held = true; l.timeline.push({ t: now, by: 'System', text: rep.name + ' covers ' + country + ' but already has ' + CLAIM_CAP + ' active students, so this student is with the co-founders and managers to transfer.' }); rep = null; }
+    if (rep && fbUsed) { l.timeline.push({ t: now, by: 'System', text: 'Assigned to ' + rep.name + ' (no student reps yet).' }); }
+    else if (rep && openCount(d, rep.id) >= CLAIM_CAP) { l.rep = ''; l.held = true; l.timeline.push({ t: now, by: 'System', text: rep.name + ' covers ' + country + ' but already has ' + CLAIM_CAP + ' active students, so this student is with the co-founders and managers to transfer.' }); rep = null; }
     else if (rep) { rep.lastGiven = now; l.timeline.push({ t: now, by: 'System', text: 'Assigned to ' + rep.name + ' (covers ' + country + ').' }); }
     else { var cv = covers(d, country); l.timeline.push({ t: now, by: 'System', text: cv.length ? cv.map(function (x) { return x.name; }).join(' and ') + ' cover ' + country + ': the first to claim this student gets it.' : 'No rep covers ' + country + ' yet, so any rep can claim this student.' }); }
     d.leads.push(l); return l;
@@ -312,7 +315,7 @@ var B2C = (function () {
 
     if (name === 'boot') {
       var mine = d.leads.filter(function (l) { return canSee(d, u, l); }).map(function (l) { return view(d, l, u); });
-      var out = { cap: CLAIM_CAP, myOpen: openCount(d, u.id), me: { id: u.id, name: u.name, role: u.role, countries: u.countries || [], supplier: seesSupplier(u) }, leads: mine, statuses: STATUSES, lost: LOST, countries: COUNTRIES, sources: SOURCES, rooms: ROOMS, operators: OPERATORS, currency: CURRENCY, fileKinds: FILE_KINDS, fileMax: FILE_MAX, now: now };
+      var out = { cap: CLAIM_CAP, myOpen: openCount(d, u.id), me: { id: u.id, name: u.name, role: u.role, countries: u.countries || [], supplier: seesSupplier(u) }, leads: mine, statuses: STATUSES, lost: LOST, countries: COUNTRIES, fallback: u.role === 'super' ? ((d.users.filter(function (x) { return x.fallback && x.active; })[0] || {}).id || '') : undefined, sources: SOURCES, rooms: ROOMS, operators: OPERATORS, currency: CURRENCY, fileKinds: FILE_KINDS, fileMax: FILE_MAX, now: now };
       if (mgr(u)) {
         out.team = d.users.map(function (x) { var own = d.leads.filter(function (l) { return l.rep === x.id; }), closed = own.filter(function (l) { return !isOpen(l); }).length, booked = own.filter(function (l) { return l.status === 'Booking Confirmed'; }).length;
           return { id: x.id, name: x.name, email: x.email, role: x.role, countries: x.countries || [], active: x.active, supplier: x.role === 'super' || !!x.supplier, open: own.filter(isOpen).length, due: own.filter(function (l) { return isOpen(l) && l.nextAt && l.nextAt <= now; }).length, booked: booked, conv: closed ? Math.round(booked / closed * 100) + '%' : 'n/a' }; });
@@ -365,7 +368,11 @@ var B2C = (function () {
       log('import', '', added + ' added, ' + skipped.length + ' skipped'); return { added: added, skipped: skipped.slice(0, 20) };
     }
     if (name === 'take') { var tk = d.leads.filter(function (x) { return x.id === a.id; })[0] || fail('That student was not found.'); if (tk.rep) fail('Someone claimed this student just before you: ' + (view(d, tk, u).repName || 'another rep') + '.'); if (u.role !== 'rep') fail('Only a rep claims a student. Managers assign it instead.'); if (!claimable(d, u, tk)) fail('This student is for the reps who cover ' + tk.country + '.'); if (openCount(d, u.id) >= CLAIM_CAP) fail('You already have ' + CLAIM_CAP + ' active students. Book or close some before claiming more.'); tk.rep = u.id; tk.timeline.push({ t: now, by: u.name, text: 'Taken by ' + u.name + '.' }); log('take', tk.id); return {}; }
-    if (name === 'assign') { if (!mgr(u)) fail('Only a manager can reassign a student.'); var as = lead(a.id), to = a.to ? (d.users.filter(function (x) { return x.id === a.to && x.active && x.role === 'rep'; })[0] || fail('Pick an active rep.')) : null; as.rep = to ? to.id : ''; as.held = false; as.timeline.push({ t: now, by: u.name, text: to ? 'Transferred to ' + to.name + '.' : 'Released for the reps who cover ' + as.country + ' to claim.' }); log('assign', as.id, to ? to.name : 'open'); return {}; }
+    /* super admin: give every open student with nobody on it to one person, and choose who gets new students while there are no reps */
+    if (name === 'assignAll') { if (u.role !== 'super') fail('Only the super admin can do this.'); var tp = d.users.filter(function (x) { return x.id === a.to && x.active && (x.role === 'rep' || x.role === 'manager' || x.role === 'cofounder'); })[0] || fail('Pick an active rep, manager or co-founder.'); var moved = 0;
+      d.leads.forEach(function (x) { if (!x.rep && isOpen(x)) { x.rep = tp.id; x.held = false; x.timeline.push({ t: now, by: u.name, text: 'Given to ' + tp.name + ' (all students without a rep).' }); moved++; } }); log('assignAll', '', tp.name + ': ' + moved); return { moved: moved }; }
+    if (name === 'fallback') { if (u.role !== 'super') fail('Only the super admin can do this.'); var fp = a.to ? (d.users.filter(function (x) { return x.id === a.to && x.active && (x.role === 'manager' || x.role === 'cofounder' || x.role === 'rep'); })[0] || fail('Pick an active manager or co-founder.')) : null; d.users.forEach(function (x) { if (fp && x.id === fp.id) x.fallback = true; else if (x.fallback) delete x.fallback; }); log('fallback', '', a.to || 'off'); return {}; }
+    if (name === 'assign') { if (!mgr(u)) fail('Only a manager can reassign a student.'); var as = lead(a.id), to = a.to ? (d.users.filter(function (x) { return x.id === a.to && x.active && (x.role === 'rep' || x.role === 'manager' || x.role === 'cofounder'); })[0] || fail('Pick an active rep, manager or co-founder.')) : null; as.rep = to ? to.id : ''; as.held = false; as.timeline.push({ t: now, by: u.name, text: to ? 'Transferred to ' + to.name + '.' : 'Released for the reps who cover ' + as.country + ' to claim.' }); log('assign', as.id, to ? to.name : 'open'); return {}; }
     if (name === 'update') {
       var l = lead(a.id); if (!canWork(u, l)) fail('Take this student first, then update it.');
       var status = STATUSES.indexOf(a.status) >= 0 ? a.status : l.status, note = str(a.note, 600), pnote = l.partnerId ? str(a.pnote, 600) : '';
@@ -950,7 +957,7 @@ function wcRender(toBottom) {
 setInterval(() => { if (!B || S.view !== 'chats' || WC.setup || document.hidden || BUSY) return; WC.poll++; if (WC.open) wcOpen(WC.open.key, true); if (WC.poll % 3 === 0) wcLoad(true); }, 5000);
 setInterval(async () => { if (!B || document.hidden || (S.view === 'chats' && !WC.setup)) return; const d = await wcCall('list', { countsOnly: true }, null, true); if (d && d.counts.need !== WC.need) { WC.need = d.counts.need; render(); } }, 60000);
 /* the inbox fills the screen below its tabs, so the chat scrolls inside it and the reply box stays in view */
-function wcFit() { document.body.classList.toggle('wc-chat-open', S.view === 'chats' && !WC.setup && !!WC.open); const n = document.querySelector('.wci'); if (!n) return; const top = n.getBoundingClientRect().top + window.scrollY; n.style.height = Math.max(window.innerWidth <= 760 ? 420 : 500, window.innerHeight - top - 14) + 'px'; }
+function wcFit() { document.body.classList.toggle('wc-chat-open', S.view === 'chats' && !WC.setup && !!(WC.num === 'main' ? WM.open : WC.open)); const n = document.querySelector('.wci'); if (!n) return; const top = n.getBoundingClientRect().top + window.scrollY; n.style.height = Math.max(window.innerWidth <= 760 ? 420 : 500, window.innerHeight - top - 14) + 'px'; }
 window.addEventListener('resize', () => wcFit());
 /* long messages (homes lists) show their first lines, with "Show all" */
 function wcText(text, id) { const t = String(text || ''); if (t.length <= 420 || (WC.exp || {})[id]) return el('div', { text: t }); return el('div', null, t.slice(0, 300).replace(/\s+\S*$/, '') + '… ', el('button', { class: 'linkbtn', type: 'button', text: 'Show all', onclick: () => { WC.exp = WC.exp || {}; WC.exp[id] = 1; wcRender(); } })); }
@@ -964,6 +971,63 @@ function wcLine(x) {
   if (x.draft) return ['Draft: ' + (x.dsnip || 'reply ready'), ''];
   return [(x.lastDir === 'in' ? 'Student: ' : x.by === 'bot' ? 'Bot: ' : x.by ? x.by + ': ' : '') + (x.snip || ''), ''];
 }
+/* the main business number (WhatsApp Business app, linked for context): its own private inbox, no bot. Only super admins and the access list see it. */
+const WM = { list: null, open: null, busy: false, tab: 'in', access: null, es: {}, sdk: false };
+async function wmLoad(quiet) { WM.busy = true; const d = await wcCall('mainList', {}, null, quiet); WM.busy = false; if (!d) return; const ch = JSON.stringify(d.chats) !== JSON.stringify(WM.list && WM.list.chats); WM.list = d; if (!quiet || ch) wcRender(); }
+async function wmOpen(key, quiet) { const d = await wcCall('mainOpen', { key }, null, quiet); if (!d) return; const fresh = !WM.open || WM.open.key !== key, ch = fresh || JSON.stringify(WM.open) !== JSON.stringify(d); WM.open = d; if (!quiet || ch) wcRender(ch); }
+setInterval(() => { if (!B || S.view !== 'chats' || WC.setup || WC.num !== 'main' || document.hidden || BUSY) return; if (WM.open) wmOpen(WM.open.key, true); if (WC.poll % 3 === 0) wmLoad(true); }, 5000);
+/* Meta's Embedded Signup, in its "connect your existing WhatsApp Business app" form (coexistence): never the flow that moves a number off the app */
+window.addEventListener('message', (e) => { let h = ''; try { h = new URL(e.origin).hostname; } catch (x) { return; } if (!/(^|\.)facebook\.com$/.test(h)) return; let d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; } if (d && d.type === 'WA_EMBEDDED_SIGNUP') { if (d.data) { WM.es.waba = d.data.waba_id || WM.es.waba; WM.es.phone = d.data.phone_number_id || WM.es.phone; } WM.es.event = d.event; } });
+function wmSdk(appId) { if (WM.sdk || !appId) return; WM.sdk = true; window.fbAsyncInit = () => { window.FB.init({ appId, autoLogAppEvents: true, xfbml: false, version: 'v23.0' }); }; const s = document.createElement('script'); s.src = 'https://connect.facebook.net/en_US/sdk.js'; s.async = true; s.defer = true; s.crossOrigin = 'anonymous'; document.body.append(s); }
+function wmLink(m) {
+  if (!m.configId) return toast('The Meta sign-up for linking is not switched on yet.', true);
+  if (!window.FB) return toast('Meta\'s sign-up is still loading. Try again in a few seconds.', true);
+  WM.es = {};
+  window.FB.login((resp) => { const code = resp && resp.authResponse && resp.authResponse.code; if (!code) { toast(WM.es.event === 'CANCEL' ? 'Linking was cancelled. Nothing changed on the number.' : 'Meta did not finish. Nothing changed on the number.', true); return; }
+    toast('Linking... keep this page open.'); wcCall('mainLink', { code, waba: WM.es.waba || '', phone: WM.es.phone || '' }).then((r) => { if (r) { toast('Linked ' + r.display + '. Old chats are being copied in; this can take a few minutes.'); WC.list = null; wcLoad(); } }); },
+  { config_id: m.configId, response_type: 'code', override_default_response_type: true, extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' } });
+}
+function wmCard(m) {
+  if (!m) return null;
+  if (!m.linked) wmSdk(m.appId);
+  if (WM.access == null && !WM.accBusy) { WM.accBusy = true; wcCall('mainAccess', {}, null, true).then((r) => { WM.accBusy = false; if (r) { WM.access = r; render(); } }); }
+  const acc = WM.access, h = m.history;
+  return el('section', { class: 'card', style: { marginTop: '12px' } }, el('h3', { class: 'sec', text: 'Main number (WhatsApp Business app)' }),
+    m.linked ? [el('p', { class: 'c-good', style: { fontWeight: 700 }, text: '✓ Linked: ' + m.display + ' since ' + fmtDT(m.t) + '. One-to-one chats come into the CRM for context. The bot never replies on this number, and groups stay only on the phone.' }),
+      el('p', { class: 'small muted', style: { marginTop: '6px' }, text: h ? 'Old chats copied in: ' + h.n + ' messages from ' + h.chats + ' chats (last update ' + fmtDT(h.t) + ').' : m.sync ? 'Old chats requested ' + fmtDT(m.syncAt) + ': ' + Object.values(m.sync).join(', ') + '. They arrive over the next few minutes.' : '' }),
+      Date.now() - m.t < 24 * 36e5 ? el('div', { class: 'row', style: { marginTop: '8px' } }, btn('Ask for the old chats again', async () => { const r = await wcCall('mainSync', {}, 'Asked again.'); if (r) wcLoad(); }, 'sm'), el('span', { class: 'tiny muted', text: 'Meta allows this only within 24 hours of linking.' })) : null] :
+      [el('p', { class: 'small', text: 'Copy the one-to-one chats of 91750 68910 into the CRM, so the team and the AI have context. The phone keeps WhatsApp, all chats and groups exactly as they are.' }),
+        el('ol', { class: 'small', style: { margin: '8px 0 10px 18px', padding: 0, lineHeight: 1.7 } }, el('li', { text: 'Update the WhatsApp Business app on the phone and take a chat backup.' }), el('li', { text: 'Press the button, log in to Meta, pick SortMyLiving and choose "Connect your existing WhatsApp Business app".' }), el('li', { text: 'Enter 91750 68910, approve on the phone, and say Yes to sharing chat history.' }), el('li', { text: 'Stop and tell us if any screen asks you to register the number, verify by SMS, or delete the app.' })),
+        btn('Link WhatsApp Business app', () => wmLink(m), 'primary')],
+    el('h3', { class: 'sec', style: { marginTop: '16px' }, text: 'Who can see the main number\'s chats' }),
+    el('p', { class: 'tiny muted', text: 'Super admins always can. Tick anyone else who should; reps and managers who are not ticked never see these chats.' }),
+    !acc ? el('p', { class: 'small muted', text: 'Loading...' }) : el('div', { class: 'wm-acc' }, acc.users.filter((u) => u.role !== 'super').map((u) => el('label', { class: 'small' }, el('input', { type: 'checkbox', class: 'wm-allow', value: u.id, checked: acc.allow.includes(u.id) }), ' ' + u.name + ' (' + u.email + ')')),
+      btn('Save access', async () => { const allow = Array.from(document.querySelectorAll('.wm-allow')).filter((x) => x.checked).map((x) => x.value); const r = await wcCall('mainAccess', { allow }, 'Saved.'); if (r) { WM.access = r; render(); } }, 'sm')));
+}
+function vMainChats(top, tabsNum) {
+  const m = WC.list && WC.list.status && WC.list.status.main;
+  if (!m || !m.linked) return [top, tabsNum, el('section', { class: 'card' }, el('p', { class: 'small', text: 'The main number is not linked yet.' + (B.me.role === 'super' ? ' Link it from Bot setup → Connection.' : '') }))];
+  if (!WM.list && !WM.busy) wmLoad();
+  const d = WM.list, c = WM.open, q = WC.q.trim().toLowerCase();
+  const all = d ? d.chats : [], waiting = all.filter((x) => x.lastDir === 'in');
+  const rows = (WM.tab === 'in' ? waiting : all).filter((x) => !q || [x.name, x.key, x.leadId].join(' ').toLowerCase().includes(q));
+  const tabs = el('div', { class: 'chips wci-tabs', role: 'tablist' }, [['in', 'Waiting for a reply', waiting.length], ['all', 'All', all.length]].map(([k, t, n]) => el('button', { class: 'chip' + (WM.tab === k ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': WM.tab === k ? 'true' : 'false', onclick: () => { WM.tab = k; wcRender(); } }, t, el('span', { class: 'cnt', text: String(n) }))));
+  const list = el('div', { class: 'wci-list', role: 'list' }, !d ? el('p', { class: 'muted', style: { padding: '14px' }, text: 'Loading...' }) : !rows.length ? el('div', { class: 'empty small', text: WM.tab === 'in' ? 'Nobody is waiting for a reply.' : 'No chats yet. Old chats arrive a few minutes after linking.' }) :
+    rows.map((x) => el('button', { class: 'wci-row' + (c && c.key === x.key ? ' on' : ''), type: 'button', role: 'listitem', onclick: () => { WC.mobileSide = false; wmOpen(x.key); } }, el('div', { class: 't' }, el('b', { text: x.name || ('+' + (x.wa || x.key)) }), el('span', { class: 'tiny muted', text: ago(x.t) })), el('div', { class: 's', text: (x.lastDir === 'in' ? '' : 'You: ') + (x.snip || '') }), x.leadId ? el('div', { class: 'tiny muted', text: 'Student ' + x.leadId }) : null)));
+  let chat, side;
+  if (c) {
+    const who = (x) => x.dir === 'in' ? (c.name || 'Them') : x.by === 'phone' ? 'From the phone' : (x.by || 'Team');
+    const left = c.lastIn ? 24 * 36e5 - (Date.now() - c.lastIn) : 0;
+    chat = el('div', { class: 'wci-chat' }, el('div', { class: 'wci-chead' }, el('button', { class: 'btn sm wci-back', type: 'button', text: '← Chats', onclick: () => { WM.open = null; render(); } }), el('div', { style: { flex: 1, minWidth: 0 } }, el('b', { text: c.name || ('+' + c.wa) }), el('div', { class: 'tiny muted', text: '+' + c.wa + ' · on ' + m.display })), el('button', { class: 'btn sm wci-info', type: 'button', text: 'Details', onclick: () => { WC.mobileSide = !WC.mobileSide; render(); } })),
+      el('div', { class: 'wci-msgs' }, c.msgs.map((x, i) => el('div', { class: 'bub ' + (x.dir === 'in' ? 'in' : 'out') }, wcText(x.text, 'm' + c.key + ':' + (x.id || i)), el('div', { class: 'who', text: who(x) + ' · ' + fmtDT(x.t) })))),
+      c.open ? el('div', { class: 'wci-reply' }, el('textarea', { class: 'in', id: 'wc_mnew', 'data-k': c.key, rows: 2, placeholder: 'Reply from ' + m.display + '...' }), el('div', { class: 'row', style: { justifyContent: 'space-between' } }, el('span', { class: 'tiny muted', text: 'Reply window open · ' + Math.max(1, Math.round(left / 36e5)) + 'h left · sends from the main number, and shows on the phone' }), btn('Send', async () => { const t = val('wc_mnew'); if (!t.trim()) return; const r = await wcCall('mainSend', { key: c.key, text: t }, 'Sent.'); if (r) { const n = document.getElementById('wc_mnew'); if (n) n.value = ''; WM.open = r; wmLoad(true); wcRender(true); } }, 'primary sm'))) :
+        el('div', { class: 'wci-reply small muted', text: 'More than 24 hours since they last wrote: reply from the phone.' }));
+    side = el('aside', { class: 'wci-side' }, el('button', { class: 'btn sm wci-info', type: 'button', text: '← Back to the chat', onclick: () => { WC.mobileSide = false; render(); } }), el('b', { text: c.name || ('+' + c.wa) }), el('div', { class: 'tiny muted', style: { margin: '2px 0 12px' }, text: '+' + c.wa }),
+      c.leadId ? btn('Open student ' + c.leadId, () => { WM.open = null; S.view = 'leads'; S.open = c.leadId; S.filter = 'All'; render(); window.scrollTo(0, 0); }, 'sm') : el('p', { class: 'tiny muted', text: 'Not a student in the CRM.' }),
+      el('p', { class: 'tiny muted', style: { marginTop: '14px' }, text: 'Private: only the people on the main number\'s access list see this chat. The bot does not reply here.' }));
+  }
+  return [top, tabsNum, tabs, el('div', { class: 'wci' + (c ? ' has-open' : '') + (WC.mobileSide ? ' side-open' : '') }, list, chat || el('div', { class: 'wci-chat wci-pick' }, el('div', { class: 'empty', text: rows.length ? 'Pick a chat to see it.' : '' })), side || el('div', { class: 'wci-side wci-pick' }))];
+}
 function vChats() {
   if (WC.setup && B.me.role === 'super' && !S.as) return vBotSetup();
   if (!WC.list && !WC.busy) wcLoad();
@@ -971,9 +1035,9 @@ function vChats() {
   const q = WC.q.trim().toLowerCase(), all = d ? d.chats : [];
   const rows = all.filter((x) => (WC.tab === 'all' || x.tab === WC.tab) && (!q || [x.student, x.name, x.key, x.leadId, x.uni, x.city].join(' ').toLowerCase().includes(q)))
     .sort((x, y) => WC.tab === 'need' || WC.tab === 'draft' ? (x.lastIn || x.t) - (y.lastIn || y.t) : y.t - x.t);
-  const statusChip = !st ? null : !st.ready || !st.secretSet || !st.connected ? pill('Not connected' + (B.me.role === 'super' ? ': open Bot setup' : ': tell Dhruvi'), 'crit') : st.on ? pill('Bot on · ' + (st.mode === 'auto' ? 'Auto replies' : 'Draft mode'), 'good') : pill('Bot off · messages recorded only', '');
+  const statusChip = !st ? null : WC.num === 'main' && st.main ? pill('No bot on this number · private', 'blue') : !st.ready || !st.secretSet || !st.connected ? pill('Not connected' + (B.me.role === 'super' ? ': open Bot setup' : ': tell Dhruvi'), 'crit') : st.on ? pill('Bot on · ' + (st.mode === 'auto' ? 'Auto replies' : 'Draft mode'), 'good') : pill('Bot off · messages recorded only', '');
   const top = el('div', { class: 'wci-top' },
-    el('div', { class: 'wci-title' }, el('h1', { text: 'WhatsApp chats' }), statusChip, st ? el('span', { class: 'small muted', text: st.number }) : null),
+    el('div', { class: 'wci-title' }, el('h1', { text: 'WhatsApp chats' }), statusChip),
     el('div', { class: 'wci-tools' }, input({ id: 'wc_q', type: 'search', placeholder: 'Search name, number, STU-ID, university', value: WC.q, 'aria-label': 'Search chats', oninput: (e) => { WC.q = e.target.value; wcRender(); } }),
       B.me.role === 'super' && !S.as ? btn('Bot setup', () => { WC.setup = true; render(); window.scrollTo(0, 0); }, 'sm') : null));
   const tabs = el('div', { class: 'chips wci-tabs', role: 'tablist' }, WC_TABS.map(([k, t]) => { const n = d ? d.counts[k] : 0; return el('button', { class: 'chip' + (WC.tab === k ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': WC.tab === k ? 'true' : 'false', onclick: () => { WC.tab = k; wcRender(); } }, t, d ? el('span', { class: 'cnt' + (k === 'need' && n ? ' hot' : ''), text: String(n) }) : null); }));
@@ -983,7 +1047,9 @@ function vChats() {
       el('div', { class: 't' }, el('b', { text: x.student || x.name || ('+' + x.key) }), el('span', { class: 'tiny muted', text: ago(x.t) })),
       el('div', { class: 's ' + kind, text: line }),
       el('div', { class: 'tiny muted', text: [x.leadId, x.repName ? (x.mine ? 'You' : x.repName) : 'No rep yet', x.uni || x.city].filter(Boolean).join(' · ') })); }));
-  return [top, tabs, el('div', { class: 'wci' + (c ? ' has-open' : '') + (WC.mobileSide ? ' side-open' : '') }, list, c ? wcChat(c) : el('div', { class: 'wci-chat wci-pick' }, el('div', { class: 'empty', text: rows.length ? 'Pick a chat to see it.' : '' })), c ? wcSide(c) : el('div', { class: 'wci-side wci-pick' }))];
+  const mainOk = st && st.main, numTabs = mainOk ? el('div', { class: 'wci-nums', role: 'tablist', 'aria-label': 'Number' }, [['students', 'Students · ' + st.number], ['main', 'Main number' + (st.main.linked ? ' · ' + st.main.display : ' (not linked)')]].map(([k, t]) => el('button', { class: 'wci-num' + ((WC.num || 'students') === k ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': (WC.num || 'students') === k ? 'true' : 'false', onclick: () => { WC.num = k; WC.mobileSide = false; render(); wcLoad(true); if (k === 'main') wmLoad(true); }, text: t }))) : null;
+  if (mainOk && WC.num === 'main') return vMainChats(top, numTabs);
+  return [top, numTabs, tabs, el('div', { class: 'wci' + (c ? ' has-open' : '') + (WC.mobileSide ? ' side-open' : '') }, list, c ? wcChat(c) : el('div', { class: 'wci-chat wci-pick' }, el('div', { class: 'empty', text: rows.length ? 'Pick a chat to see it.' : '' })), c ? wcSide(c) : el('div', { class: 'wci-side wci-pick' }))];
 }
 const wcHandBack = (k) => btn('Hand back to the bot', async () => { const r = await wcCall('mode', { key: k, mode: '' }, 'The bot will answer this student again.'); if (r) { WC.open = r; wcLoad(); } }, 'sm');
 function wcChat(c) {
@@ -1023,7 +1089,7 @@ function wcSide(c) {
 function vBotSetup() {
   if (!WC.list && !WC.busy) wcLoad();
   const st = WC.list && WC.list.settings;
-  const head = el('div', { class: 'wci-top' }, el('div', { class: 'wci-title' }, btn('← Chats', () => { WC.setup = false; render(); window.scrollTo(0, 0); }, 'sm'), el('h1', { text: 'Bot setup' })));
+  const head = el('div', { class: 'wci-top' }, el('div', { class: 'wci-title' }, btn('← Chats', () => { WC.setup = false; render(); window.scrollTo(0, 0); wcLoad(true); }, 'sm'), el('h1', { text: 'Bot setup' })));
   if (!st) return [head, el('p', { class: 'muted', text: 'Loading...' })];
   const ok = st.ready && st.secretSet && st.conn && st.conn.registered && st.conn.subscribed, tdy = st.today || {}, ap = WC.tpl ? WC.tpl.filter((x) => x.status === 'APPROVED').length : null;
   if (WC.tpl == null && ok && !WC.tplAsked) { WC.tplAsked = true; wcCall('templates', {}, null, true).then((r) => { if (r) { WC.tpl = r.templates; render(); } }); }
@@ -1033,14 +1099,11 @@ function vBotSetup() {
   let body;
   if (WC.stab === 'conn') {
     const keyPill = ([k2, v]) => pill(k2 + (v ? ' ✓' : ' missing'), v ? 'good' : 'warn');
-    body = el('section', { class: 'card' },
+    body = [el('section', { class: 'card' },
       ok ? el('p', { class: 'c-good', style: { fontWeight: 700 }, text: '✓ Connected: ' + WC.list.status.number + ' since ' + fmtDT(st.conn.t) + '. Messages arrive and replies go out.' }) : el('p', { class: 'c-crit', style: { fontWeight: 700 }, text: !st.ready ? 'Not connected: WA_TOKEN and WA_PHONE_ID are missing in Supabase.' : !st.secretSet ? 'WA_APP_SECRET is missing in Supabase, so messages from WhatsApp are refused.' : 'The keys are in. Connect the number below.' }),
       st.lastError ? el('p', { class: 'small c-crit', style: { marginTop: '6px' }, text: 'Last problem (' + st.lastError.at + '): ' + st.lastError.e }) : null,
       el('div', { class: 'small', style: { margin: '10px 0' } }, 'Keys in Supabase: ', [['WA_TOKEN', st.ready], ['WA_PHONE_ID', st.ready], ['WA_APP_SECRET', st.secretSet], ['WA_VERIFY_TOKEN', st.verifySet]].map(keyPill)),
-      st.ready && !(st.conn && st.conn.registered && st.conn.subscribed) ? el('div', { class: 'row', style: { alignItems: 'flex-end', flexWrap: 'wrap', margin: '6px 0 10px' } }, field('WhatsApp account ID (Messaging account ID in the Meta app)', input({ id: 'wc_waba', placeholder: '1407997524539133', style: { width: '220px' } })), field('Choose a 6-digit PIN for this number', input({ id: 'wc_pin', type: 'password', inputmode: 'numeric', maxlength: 6, style: { width: '140px' } })), btn('Connect number', async () => { if (await wcCall('connect', { waba: val('wc_waba'), pin: val('wc_pin') }, 'Connected. Messages to this number now come into the CRM.')) wcLoad(); }, 'primary')) : null,
-      el('h3', { class: 'sec', style: { marginTop: '14px' }, text: 'Old chats' }),
-      el('p', { class: 'small muted', text: st.history ? 'Copied in: ' + st.history.n + ' messages from ' + st.history.chats + ' chats.' : 'For a number that also runs on the WhatsApp Business app: copy the last 6 months of one-to-one chats, so the bot knows each student\'s history. Works once, within 24 hours of linking the number.' }),
-      el('div', { class: 'row', style: { marginTop: '8px' } }, btn('Copy old chats in', async () => { if (await wcCall('importHistory', {}, 'Asked WhatsApp. The chats arrive over the next few minutes.')) wcLoad(); }, 'sm')));
+      st.ready && !(st.conn && st.conn.registered && st.conn.subscribed) ? el('div', { class: 'row', style: { alignItems: 'flex-end', flexWrap: 'wrap', margin: '6px 0 10px' } }, field('WhatsApp account ID (Messaging account ID in the Meta app)', input({ id: 'wc_waba', placeholder: '1407997524539133', style: { width: '220px' } })), field('Choose a 6-digit PIN for this number', input({ id: 'wc_pin', type: 'password', inputmode: 'numeric', maxlength: 6, style: { width: '140px' } })), btn('Connect number', async () => { if (await wcCall('connect', { waba: val('wc_waba'), pin: val('wc_pin') }, 'Connected. Messages to this number now come into the CRM.')) wcLoad(); }, 'primary')) : null), wmCard(WC.list.status.main)];
   } else if (WC.stab === 'beh') {
     body = el('section', { class: 'card' }, el('div', { class: 'wci-form' },
       field('Bot', select('wc_on', [['1', 'On'], ['0', 'Off (messages are only recorded)']], st.on ? '1' : '0')),
@@ -1222,7 +1285,7 @@ function detail(l) {
     l.partnerId && l.query && l.query.open ? el('div', { class: 'note', style: { marginTop: '10px', background: 'var(--warn-soft)', color: 'var(--warn)' } }, el('b', { text: (l.partner || 'The consultancy') + ' asked: ' }), l.query.text || '', el('div', { class: 'small', text: 'Answer it in "Update for ' + (l.partner || 'the consultancy') + '" below.' })) : null,
     b && B.me.supplier ? supplierBox(l) : null,
     !l.rep && !isMgr() ? el('div', { class: 'row', style: { marginTop: '12px' } }, btn('Claim this student', () => api('take', { id: l.id }, 'This student is now yours.'), 'primary'), el('span', { class: 'small muted', text: 'You have ' + B.myOpen + ' of ' + B.cap + ' active students.' })) : null,
-    isMgr() ? el('div', { class: 'row', style: { marginTop: '12px', alignItems: 'flex-end' } }, field('Transfer to', select('ld_to', [['', 'Release for reps to claim']].concat(B.team.filter((x) => x.role === 'rep' && x.active).map((x) => [x.id, x.name + ' (' + x.countries.join(', ') + ')'])), l.rep)), btn('Transfer', () => api('assign', { id: l.id, to: val('ld_to') }, 'Transferred.'), 'sm')) : null,
+    isMgr() ? el('div', { class: 'row', style: { marginTop: '12px', alignItems: 'flex-end' } }, field('Transfer to', select('ld_to', [['', 'Release for reps to claim']].concat(B.team.filter((x) => (x.role === 'rep' || x.role === 'manager' || x.role === 'cofounder') && x.active !== false).map((x) => [x.id, x.name + (x.role === 'rep' ? ' (' + (x.countries || []).join(', ') + ')' : ' (' + (x.role === 'cofounder' ? 'co-founder' : 'manager') + ')')])), l.rep)), btn('Transfer', () => api('assign', { id: l.id, to: val('ld_to') }, 'Transferred.'), 'sm')) : null,
     can ? el('div', { style: { display: 'grid', gap: '10px', marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--line)' } }, el('h3', { class: 'sec', text: 'Log a call or message' }),
       field('Status after this', select('ld_status', B.statuses, st, (e) => { S.status = e.target.value; render(); })),
       st === 'Lost' ? field('Why was it lost', select('ld_lost', [['', 'Choose']].concat(B.lost), l.lost || '')) : null,
@@ -1352,6 +1415,12 @@ function vTeam() {
     el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Team and countries' }), el('div', { class: 'sub', text: 'Who covers which destination country, and how each person is doing.' })), su ? btn('Add a person', () => { S.uform = { role: 'rep', countries: [] }; render(); }, 'primary') : null),
     form,
     su && B.fx ? fxCard() : null,
+    su ? (() => { const owners = (B.team || []).filter((x) => x.active && (x.role === 'cofounder' || x.role === 'manager')), noRep = !(B.team || []).some((x) => x.active && x.role === 'rep'), loose = B.leads.filter((l) => !l.rep && B2C.isOpen(l)).length;
+      return el('section', { class: 'card', style: { marginBottom: '12px' } }, el('h3', { class: 'sec', text: 'While there are no student reps' }),
+        el('p', { class: 'small muted', style: { margin: '4px 0 10px' }, text: noRep ? 'New students go to the person chosen here, until the first rep is added. Then the usual country routing takes over.' : 'Reps are set up, so new students follow the country routing. This setting is not used.' }),
+        el('div', { class: 'row', style: { alignItems: 'flex-end', flexWrap: 'wrap' } }, field('New students go to', select('fb_to', [['', 'Nobody (any rep can claim)']].concat(owners.map((x) => [x.id, x.name])), B.fallback || '')), btn('Save', () => api('fallback', { to: val('fb_to') }, 'Saved.'), 'sm'),
+          loose ? btn('Give the ' + loose + ' students with no rep to this person', () => { const to = val('fb_to'); if (!to) return toast('Pick a person first.', true); if (confirm('Give all ' + loose + ' students who have no rep to ' + (owners.find((x) => x.id === to) || {}).name + '?')) api('assignAll', { to }, 'Done.'); }, 'primary sm') : el('span', { class: 'small muted', text: 'Every open student has someone on it.' })));
+    })() : null,
     B.uncovered.length ? el('div', { class: 'note', style: { background: 'var(--warn-soft)', color: 'var(--warn)' } }, el('b', { text: 'No rep covers: ' }), B.uncovered.join(', ') + '. Any rep can claim leads for these countries until someone is assigned.') : null,
     el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Person', 'Role', 'Countries', 'Open', 'Due now', 'Booked', 'Conversion', ''].map((h) => el('th', { text: h })))),
       el('tbody', null, B.team.map((x) => el('tr', null, el('td', null, el('b', { text: x.name }), x.active === false ? [' ', pill('Off', 'crit')] : null, x.supplier && x.role !== 'super' ? [' ', pill('Supplier commission', 'teal')] : null, el('div', { class: 'small muted', text: x.email })), el('td', { text: { super: 'Super admin', manager: 'Manager', cofounder: 'Co-founder', rep: 'B2C rep' }[x.role] }), el('td', null, x.role === 'rep' ? x.countries.map((c) => [pill(c, 'blue'), ' ']) : el('span', { class: 'muted', text: 'All' })), el('td', { class: 'num', text: x.role === 'rep' ? x.open : '' }), el('td', { class: 'num' }, x.role === 'rep' && x.due ? pill(String(x.due), 'crit') : (x.role === 'rep' ? '0' : '')), el('td', { class: 'num', text: x.role === 'rep' ? x.booked : '' }), el('td', { class: 'num', text: x.role === 'rep' ? x.conv : '' }),
