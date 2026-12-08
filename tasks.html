@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Sort My Living Tasks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--line:#E6E9EE;--sunk:#F4F6F8;--brand:#0066CC;--brand-soft:#EAF2FC;--text:#1D2939;--ink:#344054;--muted:#667085;--faint:#98A2B3;--bg:#F7F8FA;--red:#D92D20;--red-soft:#FEF3F2;--amber:#B54708;--amber-soft:#FFFAEB;--green:#067647;--green-soft:#ECFDF3;--gold:#F5A524;font-family:Lato,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box} html,body{margin:0;background:var(--bg);color:var(--text);font-size:15px;line-height:1.45} body.locked{overflow:hidden}
+h1,h2,h3,h4{font-family:Poppins,Lato,sans-serif;font-weight:600;margin:0} h1{font-size:24px;letter-spacing:-.01em} h2{font-size:19px} h3{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:10px} h4{font-size:13px}
+p{margin:4px 0} .muted{color:var(--muted)} .small{font-size:13px} .red{color:var(--red)} .amber{color:var(--amber)} .green{color:var(--green)} .b{font-weight:700} .pre{white-space:pre-wrap;margin:2px 0}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none} .i.gold{color:var(--gold);fill:var(--gold)}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 28px 80px}
+.tabs{display:flex;gap:4px;align-items:center;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;overflow-x:auto}
+.tabs .tbrand{font-family:Poppins,Lato,sans-serif;color:var(--text);text-decoration:none;margin-right:14px;white-space:nowrap} .tabs .tbrand b{color:var(--brand)}
+.tabs button{border:0;background:none;padding:8px 12px;border-radius:8px;font:600 14px Lato,sans-serif;color:var(--muted);cursor:pointer;white-space:nowrap} .tabs button.on{background:var(--brand-soft);color:var(--brand)}
+.vh{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px;flex-wrap:wrap} .vh p{max-width:640px;margin-top:4px} .vr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border:1px solid #CBD3DD;border-radius:9px;background:#fff;color:var(--text);font:600 14px Lato,sans-serif;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--sunk)} .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff} .btn.primary:hover{background:#0057AD} .btn.ghost{border-color:transparent;background:transparent} .btn.ghost:hover{background:var(--sunk)}
+.btn.sm{min-height:30px;padding:0 10px;font-size:13px} .btn.danger{color:var(--red)} .btn:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px} .kpi b{display:block;font:600 26px Poppins,Lato,sans-serif} .kpi span{color:var(--muted);font-size:13px}
+.kpi.red b{color:var(--red)} .kpi.amber b{color:var(--amber)} .kpi.blue b{color:var(--brand)} .kpi.green b{color:var(--green)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start} .cols.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .side{display:flex;flex-direction:column;gap:16px;position:sticky;top:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px} .wrap>.card,.cols .card{margin-bottom:22px} .side .card{margin-bottom:0} .card textarea{width:100%;margin:8px 0}
+.sec{margin-bottom:22px} .cnt{background:var(--sunk);color:var(--muted);border-radius:10px;padding:0 8px;font:700 12px Lato,sans-serif}
+.list{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line)} .row:first-child{border-top:0} .row:hover{background:#FAFBFC}
+.row .body{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit}
+.row .tt{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis} .row.done .tt{color:var(--faint);text-decoration:line-through}
+.tick{width:24px;height:24px;border-radius:50%;border:2px solid #CBD3DD;background:#fff;display:grid;place-items:center;cursor:pointer;color:transparent;flex:none;padding:0}
+.tick:hover:not(:disabled){border-color:var(--green);color:var(--green)} .tick.on{background:var(--green);border-color:var(--green);color:#fff} .tick .i{width:14px;height:14px;stroke-width:3}
+.star{background:none;border:0;cursor:pointer;color:#D0D5DD;padding:4px;border-radius:6px;display:grid;place-items:center} .star:hover{color:var(--gold)} .star.on{color:var(--gold)} .star.on .i{fill:var(--gold)} .star .i{width:18px;height:18px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--sunk);color:var(--ink);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis} .pill .i{width:12px;height:12px}
+.pill.p1{background:#FEE4E2;color:#B42318;font-weight:700} .pill.late{background:var(--red-soft);color:var(--red);font-weight:700} .pill.now{background:var(--amber-soft);color:var(--amber);font-weight:700}
+.pill.doing{background:var(--brand-soft);color:var(--brand)} .pill.wait{background:var(--amber-soft);color:var(--amber)} .pill.ask{background:#F4EBFF;color:#6941C6} .pill.inbox{background:#EEF4FF;color:#3538CD}
+.pill.proj{background:#F0F9FF;color:#026AA2} .pill.link{background:#F2F4F7} .pill.auto{background:#F9F5FF;color:#7F56D9} .pill.green{background:var(--green-soft);color:var(--green)} .pill.blue{background:var(--brand-soft);color:var(--brand)} .pill.amber{background:var(--amber-soft);color:var(--amber)} .pill.grey{background:var(--sunk);color:var(--muted)}
+.av{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;background:linear-gradient(135deg,#0066CC,#0EA5E9);color:#fff;font:600 11px Poppins,Lato,sans-serif;flex:none} .av.s{width:18px;height:18px;font-size:8.5px;margin-right:2px}
+.empty{color:var(--faint);font-size:14px;padding:6px 2px} .empty.sm{font-size:13px;text-align:center}
+.zero{background:#fff;border:1px dashed #D0D5DD;border-radius:12px;padding:28px;text-align:center}
+.asks .ask-card{display:flex;justify-content:space-between;gap:12px;align-items:center;background:#fff;border:1px solid #D9D6FE;border-left:4px solid #7A5AF8;border-radius:10px;padding:12px 14px;margin-bottom:8px;flex-wrap:wrap}
+.topsec .list{border-color:#FEDF89}
+.wins .win{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)} .wins .win:first-of-type{border-top:0} .we{font-size:18px} .win b{display:block;font-size:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap} .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:600 13px Lato,sans-serif;color:var(--ink);cursor:pointer}
+.chip.on{background:var(--text);border-color:var(--text);color:#fff} .chip.sm{padding:4px 10px;font-size:12.5px} .chip .lead{font-size:10px;opacity:.7;text-transform:uppercase;letter-spacing:.05em}
+.filters{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:-4px 0 16px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(220px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
+.col{background:#EEF1F5;border-radius:12px;padding:10px;min-height:200px} .col h4{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px;color:var(--ink)} .col .hint{margin:0 4px 8px}
+.col.c-inbox{background:#EEF4FF} .col.c-waiting{background:#FFF8EB} .col.c-done{background:#EEF8F2}
+.tcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.04)} .tcard:hover{border-color:#B2CCFF} .tcard.hot{border-left:3px solid #F04438} .tcard b{display:block;font-size:14px} .tcard .btns{margin-top:8px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-bottom:22px} .pgrid.one{grid-template-columns:1fr}
+.pcard{text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;font:inherit;color:inherit;display:flex;flex-direction:column;gap:6px} .pcard:hover{border-color:#B2CCFF} .pcard.static{cursor:default} .pcard.risk{border-left:4px solid var(--red)}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px} .ph b{font-size:15px}
+.bar{height:8px;background:var(--sunk);border-radius:99px;overflow:hidden} .bar i{display:block;height:100%;background:linear-gradient(90deg,#0066CC,#0EA5E9);border-radius:99px;transition:width .4s} .bar.big{height:10px;margin:6px 0}
+.pf{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.faces{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.back{background:none;border:0;color:var(--brand);font:600 14px Lato,sans-serif;cursor:pointer;padding:0;margin-bottom:12px} .about{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap}
+.linkbtn{background:none;border:0;color:var(--brand);font:600 13px Lato,sans-serif;cursor:pointer;padding:4px 0}
+.icard{display:flex;gap:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px} .ib{flex:1;min-width:0}
+.vote{align-self:flex-start;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:52px;min-height:58px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;color:var(--muted);flex:none} .vote b{font:600 16px Poppins,Lato,sans-serif;color:var(--text)}
+.vote.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)} .vote.on b{color:var(--brand)} .vote.sm{display:inline-flex;flex-direction:row;width:auto;min-height:0;padding:2px 8px;margin-right:8px;font-size:12px}
+.exp{display:flex;flex-direction:column;gap:2px;background:var(--sunk);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px} .res{margin:6px 0;font-size:13.5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.if{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap} .decide{margin-left:auto;display:flex;gap:6px}
+.mini-idea{display:flex;align-items:center;padding:6px 0}
+.ideaform{margin-bottom:18px} .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tablewrap{overflow-x:auto} table.load{width:100%;border-collapse:collapse;font-size:14px} .load th{text-align:left;font-size:12px;color:var(--muted);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line)} .load td{padding:8px;border-bottom:1px solid var(--line)} .load .nm{display:inline-flex;align-items:center;gap:6px}
+.upd{display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--line)} .upd:first-of-type{border-top:0} .upd p{margin:2px 0 0}
+.tog{display:flex;gap:10px;align-items:flex-start;padding:7px 0;margin:0;font-size:14px;font-weight:400;cursor:pointer} .tog input{width:18px;height:18px;margin-top:1px;flex:none}
+label{display:block;font-weight:700;font-size:13.5px;margin:12px 0 5px}
+input,select,textarea{width:100%;min-height:40px;border:1px solid #CBD3DD;border-radius:9px;padding:8px 10px;font:15px Lato,sans-serif;background:#fff;color:var(--text)} textarea{resize:vertical} input[type=checkbox]{width:auto;min-height:0}
+.scrim{position:fixed;inset:0;background:rgba(16,24,40,.35);z-index:20;display:flex;justify-content:flex-end} .scrim.top{z-index:30;justify-content:center;align-items:flex-start;padding:6vh 16px;overflow-y:auto}
+.drawer>*{flex-shrink:0} .drawer{width:min(560px,100%);height:100%;overflow-y:auto;background:#fff;padding:18px 22px 40px;box-shadow:-12px 0 32px rgba(16,24,40,.12);display:flex;flex-direction:column;gap:12px}
+.box{width:min(560px,100%);background:#fff;border-radius:14px;padding:18px 22px 22px;box-shadow:0 24px 48px rgba(16,24,40,.2)}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:10px} .x{background:none;border:0;cursor:pointer;color:var(--muted);padding:6px;border-radius:8px;display:grid;place-items:center} .x:hover{background:var(--sunk)} .x.sm{padding:2px}
+.title-in{font:600 19px Poppins,Lato,sans-serif;border-color:transparent;padding:4px 6px;margin:0 -6px} .title-in:hover{border-color:var(--line)}
+.note{background:var(--brand-soft);border-radius:9px;padding:10px 12px;font-size:14px} .note.amber{background:var(--amber-soft);color:var(--amber)} .note .btns{margin-top:8px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden} .seg button{border:0;border-left:1px solid var(--line);background:#fff;padding:9px 4px;font:600 13px Lato,sans-serif;color:var(--muted);cursor:pointer} .seg button:first-child{border-left:0}
+.seg button.on.s-todo{background:var(--sunk);color:var(--text)} .seg button.on.s-doing{background:var(--brand-soft);color:var(--brand)} .seg button.on.s-waiting{background:var(--amber-soft);color:var(--amber)} .seg button.on.s-done{background:var(--green-soft);color:var(--green)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px} .fld{display:flex;flex-direction:column;gap:4px;min-width:0} .fl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.with{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:40px}
+.pass{background:var(--sunk);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.inline{display:flex;gap:6px;align-items:center} .inline input,.inline select{flex:1;min-width:0}
+.chk{display:flex;justify-content:space-between;align-items:center} .chk label{display:flex;gap:8px;align-items:center;font-weight:400;margin:4px 0;font-size:14px} .struck{text-decoration:line-through;color:var(--faint)}
+.cmt{display:flex;gap:8px;padding:6px 0}
+.hist summary{cursor:pointer;color:var(--muted);font-size:13px} .del{align-self:flex-start;margin-top:6px}
+.frm .btns{margin-top:16px}
+.ptable{border:1px solid var(--line);border-radius:10px;max-height:320px;overflow-y:auto;margin-top:12px} .pth,.ptr{display:grid;grid-template-columns:1fr 70px 60px;align-items:center;padding:6px 10px;gap:6px} .pth{font-size:12px;font-weight:700;color:var(--muted);background:var(--sunk);position:sticky;top:0} .ptr{border-top:1px solid var(--line);font-size:14px} .ptr input{justify-self:center;width:18px;height:18px}
+.gate{max-width:440px;margin:12vh auto;padding:0 16px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--text);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:all .2s;z-index:50;max-width:90vw} .toast.show{opacity:1;transform:translateX(-50%)} .toast.bad{background:#B42318}
+.i.ai{color:#7F56D9} .btn.ai{background:linear-gradient(135deg,#F4EBFF,#EEF4FF);border-color:#D6BBFB;color:#53389E} .btn.ai:hover{background:#EBE0FF} .btn.ai .i{color:#7F56D9} .btn.busy{opacity:.75;cursor:progress}
+.quick textarea{border:0;min-height:38px;padding:8px 4px;resize:none;line-height:1.4} .quick textarea:focus-visible{outline:none} .mlist{display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto;margin-top:10px} .mrow{border:1px solid var(--line);border-radius:10px;padding:8px 10px} .mrow.bad{border-color:#FDA29B;background:var(--red-soft)} .mtop{display:flex;gap:6px;align-items:center} .mtop input{font-weight:700;min-height:36px} .mfields{display:grid;grid-template-columns:1.6fr 1fr 64px 92px;gap:6px;margin-top:6px} .mfields select,.mfields input{min-height:34px;padding:4px 8px;font-size:14px} .mrow p{margin:4px 2px 0}
+.quick{display:flex;gap:8px;align-items:flex-start;background:#fff;border:1px solid #D6BBFB;border-radius:12px;padding:6px 6px 6px 14px;margin:-4px 0 18px;box-shadow:0 1px 2px rgba(127,86,217,.08)} .quick input{border:0;min-height:38px;padding:4px} .quick input:focus-visible{outline:none} .quick:focus-within{outline:2px solid #9E77ED;outline-offset:1px}
+.ai-note{background:#F9F5FF;color:#53389E;display:block} .ai-note .i{width:14px;height:14px;vertical-align:-2px}
+.aibar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.challenge{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:linear-gradient(135deg,#F4EBFF 0%,#EEF4FF 100%);border:1px solid #E9D7FE;border-radius:14px;padding:18px 20px;margin-bottom:18px} .challenge.empty{background:#fff;border-style:dashed}
+.challenge h2{font-size:20px;margin:4px 0} .eyebrow{font:700 11px Lato,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#7F56D9} .chq{flex:1;min-width:260px}
+.ice{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap} .ice b{background:#F4EBFF;color:#53389E;border-radius:6px;padding:1px 7px;font-size:12.5px}
+.phr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.aitag{display:inline-flex;align-items:center;gap:2px;margin-left:8px;color:#7F56D9;font-weight:700;font-size:11px} .aitag .i{width:11px;height:11px}
+.more summary{cursor:pointer;color:var(--brand);font-size:13px;font-weight:700;margin:4px 0} .more ol{margin:4px 0 4px 18px;padding:0;font-size:14px}
+.learn{padding:12px 14px;border-top:1px solid var(--line)} .learn:first-child{border-top:0} .learn p{margin:4px 0}
+.aicard{border-color:#E9D7FE;background:linear-gradient(180deg,#FCFAFF,#fff)} .aicard .sum{font-size:15.5px;line-height:1.55;margin:4px 0 14px} .col3 h4{margin-bottom:4px} .col3 ul{margin:0;padding-left:18px;font-size:14px} .col3 li{margin:3px 0} .col3.green h4{color:var(--green)} .col3.red h4{color:var(--red)} .col3.blue h4{color:var(--brand)}
+.box .q{font:600 16px Poppins,Lato,sans-serif;margin:4px 0 8px}
+.blist{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;margin-top:10px} .bidea{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;font-weight:400;cursor:pointer} .bidea:hover{border-color:#D6BBFB} .bidea input{margin-top:3px;width:18px;height:18px;flex:none} .bidea p{margin:3px 0}
+.planbox{background:var(--sunk);border-radius:10px;padding:10px 12px;margin-top:14px} .planrow{display:grid;grid-template-columns:1fr 92px 62px 28px;gap:6px;align-items:center;margin-top:6px} .planrow input,.planrow select{min-height:34px;padding:4px 8px;font-size:14px} .dayin{display:flex;align-items:center;gap:4px;margin:0;font-size:12px;color:var(--muted)}
+.aiset .num,.capline .num{width:86px;min-height:34px;padding:4px 8px} .aiset td input[type=checkbox]{width:18px;height:18px} .capline{margin:8px 0 14px;gap:10px} .capline .num{flex:none} .m0{margin:0}
+@media (max-width:1000px){.cols,.cols.even{grid-template-columns:1fr} .side{position:static} .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.wrap{padding:16px 14px 80px} h1{font-size:21px} .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .kpi{padding:10px 12px} .kpi b{font-size:20px} .kpi span{font-size:12px} .two,.grid2,.three{grid-template-columns:1fr} .planrow{grid-template-columns:1fr 80px 56px 26px} .quick{flex-wrap:wrap;padding:8px} .quick textarea{flex:1} .mfields{grid-template-columns:1fr 1fr} .quick .btn{width:100%;justify-content:center} .board{grid-template-columns:repeat(5,82vw);scroll-snap-type:x mandatory} .col{scroll-snap-align:start} .vh .vr{width:100%} .drawer{padding:14px 16px 40px} .icard{gap:10px} .decide{margin-left:0}}
+@media (prefers-reduced-motion:reduce){.bar i,.toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>window.SML_TASKS = {"api":"https://yowiepmkuejknpulslmi.supabase.co/functions/v1/api","keys":{"pd":"sml_pd_token"},"crm":"./"};</script>
+<script>
+/* Sort My Living Tasks: the page inside the CRM. It signs in with whichever desk sign-in this browser already holds (B2C Desk or
+   Partner Desk), so there is no second login. Every change answers with the person's whole Tasks data, and the page redraws from it. */
+'use strict';
+const C = window.SML_TASKS; /* { api, keys: { pd }, crm } from the build */
+const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } } };
+const EMBED = (() => { try { return window.parent !== window && /[?&]embed=1\b/.test(location.search) && document.referrer.indexOf(location.origin) === 0; } catch (e) { return false; } })();
+const toCRM = (m) => { if (EMBED) try { window.parent.postMessage(Object.assign({ sml: 1, desk: 'tk' }, m), location.origin); } catch (e) { /* ignore */ } };
+const VIEWS = ['my', 'board', 'projects', 'ideas', 'review', 'teams'];
+const S = { B: null, view: 'my', team: '', who: '', open: null, modal: null, proj: null, busy: false, err: '', gate: null, ideaForm: false, showDone: false };
+{ const v0 = (location.search.match(/[?&]view=([a-z]+)/) || [])[1]; if (VIEWS.includes(v0)) S.view = v0; }
+
+async function call(name, args, fn) {
+  const r = await fetch(C.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn || 'tApi', args: [LS.get('sml_b2c_token'), LS.get('sml_b2c_device'), LS.get(C.keys.pd), LS.get('sml_pd_device'), name, args || {}] }), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+  const j = await r.json(); if (j.__error) throw new Error(j.__error); return j.result;
+}
+async function api(name, args, okMsg) {
+  if (S.busy && name !== 'boot') return null; S.busy = name !== 'boot';
+  try {
+    const r = await call(name, args);
+    if (!r.ok) { if (r.gate === 'login') { S.gate = 'login'; toCRM({ gate: 'login' }); render(); return null; } toast(r.error, true); return null; }
+    S.B = r.data; S.gate = null; if (okMsg) toast(okMsg); render(); report(); return r;
+  } catch (e) { toast('The server could not be reached. Check your connection and try again.', true); return null; }
+  finally { S.busy = false; }
+}
+/* AI help: drafts only. The button shows it is working; nothing is saved until the person posts or adds it. */
+async function ai(kind, args, btn) {
+  const was = btn ? btn.innerHTML : null;
+  if (btn) { btn.disabled = true; btn.classList.add('busy'); btn.textContent = 'Thinking…'; }
+  try {
+    const r = await call(kind, args, 'tAi');
+    if (!r.ok) { if (r.gate === 'login') { S.gate = 'login'; render(); return null; } toast(r.error, true); return null; }
+    return r.data;
+  } catch (e) { toast('The server could not be reached. Check your connection and try again.', true); return null; }
+  finally { if (btn && btn.isConnected) { btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = was; } }
+}
+function report() { const m = mine(); toCRM({ at: S.view, counts: { my: m.over.length + m.today.length || null, req: m.asks.length || null } }); }
+
+/* ---------- little helpers ---------- */
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => { if (v == null || v === false) return; if (k === 'text') n.textContent = v; else if (k === 'style' && typeof v === 'object') Object.entries(v).forEach(([a, b]) => { if (a.startsWith('--')) n.style.setProperty(a, b); else n.style[a] = b; }); else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'value') n.value = v; else n.setAttribute(k, v === true ? '' : v); });
+  kids.flat(9).forEach((c) => { if (c == null || c === false) return; n.append(c.nodeType ? c : document.createTextNode(String(c))); });
+  return n;
+}
+const ICON = { spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z', repeat: 'M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3', star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z', plus: 'M12 5v14M5 12h14', x: 'M18 6L6 18M6 6l12 12', check: 'M5 12l5 5L20 7', link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7', clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2', up: 'M12 19V5M5 12l7-7 7 7', flag: 'M4 22V4M4 4h13l-2 4 2 4H4', chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z', trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3' };
+const ic = (n, cls) => { const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'); g.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('class', 'i ' + (cls || '')); const p = document.createElementNS(ns, 'path'); p.setAttribute('d', ICON[n]); g.append(p); return g; };
+const who = (e) => { if (!e) return ''; if (e === 'system') return 'Automatic'; const p = (S.B.people || []).find((x) => x.email === e); return p ? p.name : e; };
+const first = (e) => who(e).split(' ')[0];
+const teamName = (id) => ((S.B.teams || []).find((t) => t.id === id) || {}).name || '';
+const projName = (id) => ((S.B.projects || []).find((p) => p.id === id) || {}).name || '';
+const ini = (e) => who(e).split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((x) => x[0].toUpperCase()).join('') || '?';
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const nice = (d) => { if (!d) return ''; const t = S.B.today, diff = Math.round((Date.parse(d) - Date.parse(t)) / 864e5); if (diff === 0) return 'Today'; if (diff === 1) return 'Tomorrow'; if (diff === -1) return 'Yesterday'; return Number(d.slice(8)) + ' ' + MON[Number(d.slice(5, 7)) - 1] + (d.slice(0, 4) !== t.slice(0, 4) ? ' ' + d.slice(0, 4) : ''); };
+const ago = (t) => { const m = Math.round((Date.now() - t) / 6e4); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + 'h ago'; const d = Math.round(h / 24); return d + (d === 1 ? ' day ago' : ' days ago'); };
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const SL = { todo: 'To do', doing: 'Doing', waiting: 'Waiting', done: 'Done' };
+let TT = null;
+function toast(msg, bad) { const t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast show' + (bad ? ' bad' : ''); clearTimeout(TT); TT = setTimeout(() => { t.className = 'toast'; }, bad ? 6000 : 2600); }
+
+/* ---------- the person's own lists ---------- */
+function mine() {
+  if (!S.B) return { over: [], today: [], week: [], later: [], asks: [], waiting: [], top: [], doneWeek: [] };
+  const e = S.B.me.email, t = S.B.today, wk = addDays(t, 7), T = S.B.tasks;
+  const open = T.filter((x) => x.owner === e && x.status !== 'done'), rest = open.filter((x) => x.top !== t);
+  return {
+    asks: T.filter((x) => x.pending && x.pending.to === e),
+    top: open.filter((x) => x.top === t),
+    over: open.filter((x) => x.due && x.due < t), today: open.filter((x) => x.due === t),
+    lOver: rest.filter((x) => x.due && x.due < t), lToday: rest.filter((x) => x.due === t),
+    week: rest.filter((x) => x.due > t && x.due <= wk), later: rest.filter((x) => !x.due || x.due > wk),
+    waiting: T.filter((x) => x.by === e && x.owner !== e && x.status !== 'done'),
+    doneWeek: T.filter((x) => x.owner === e && x.status === 'done' && x.doneAt > Date.now() - 7 * 864e5) };
+}
+const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.pri - b.pri;
+
+/* ---------- one task row and one board card ---------- */
+function pills(x, opts) {
+  opts = opts || {}; const t = S.B.today, late = x.due && x.due < t && x.status !== 'done';
+  return el('div', { class: 'meta' },
+    x.pri === 1 ? el('span', { class: 'pill p1', text: 'P1' }) : null,
+    x.status === 'doing' ? el('span', { class: 'pill doing', text: 'Doing' }) : null,
+    x.status === 'waiting' ? el('span', { class: 'pill wait', title: 'Waiting on ' + x.waitOn, text: 'Waiting: ' + x.waitOn }) : null,
+    x.due ? el('span', { class: 'pill due' + (late ? ' late' : x.due === t ? ' now' : '') }, ic('clock'), nice(x.due)) : null,
+    opts.owner !== false && x.owner && x.owner !== S.B.me.email ? el('span', { class: 'pill who' }, el('span', { class: 'av s', text: ini(x.owner) }), first(x.owner)) : null,
+    x.pending ? el('span', { class: 'pill ask', text: 'Asked ' + first(x.pending.to) }) : null,
+    !x.owner && !x.pending && x.team ? el('span', { class: 'pill inbox' }, ic('inbox'), teamName(x.team) + ' inbox') : null,
+    x.project && opts.project !== false ? el('span', { class: 'pill proj', text: projName(x.project) }) : opts.team !== false && x.team ? el('span', { class: 'pill team', text: teamName(x.team) }) : null,
+    x.link ? el('span', { class: 'pill link' }, ic('link'), x.link.label) : null,
+    x.checks && x.checks.length ? el('span', { class: 'pill', text: '☑ ' + x.checks.filter((c) => c.done).length + '/' + x.checks.length }) : null,
+    x.comments && x.comments.length ? el('span', { class: 'pill' }, ic('chat'), String(x.comments.length)) : null,
+    x.repeat ? el('span', { class: 'pill', title: 'Repeats ' + x.repeat }, ic('repeat'), x.repeat === 'weekly' ? 'Weekly' : 'Monthly') : null,
+    x.by === 'system' ? el('span', { class: 'pill auto', text: 'Auto' }) : x.ai ? el('span', { class: 'pill auto', title: 'Drafted by AI, checked by a person' }, ic('spark'), 'AI') : null);
+}
+function row(x, opts) {
+  const done = x.status === 'done', mineX = x.owner === S.B.me.email;
+  return el('div', { class: 'row' + (done ? ' done' : ''), 'data-id': x.id },
+    el('button', { class: 'tick' + (done ? ' on' : ''), type: 'button', title: done ? 'Reopen' : 'Mark done', 'aria-label': (done ? 'Reopen ' : 'Mark done: ') + x.title, disabled: !x.canEdit || !x.owner, onclick: () => api('status', { id: x.id, status: done ? 'todo' : 'done' }, done ? 'Reopened' : 'Done. Nice work.') }, ic('check')),
+    el('button', { class: 'body', type: 'button', onclick: () => { S.open = x.id; render(); } }, el('span', { class: 'tt', text: x.title }), pills(x, opts)),
+    mineX && !done ? el('button', { class: 'star' + (x.top === S.B.today ? ' on' : ''), type: 'button', title: x.top === S.B.today ? 'Take off today\'s top 3' : 'Make it one of today\'s top 3', 'aria-label': 'Top priority', onclick: () => api('top', { id: x.id, on: x.top !== S.B.today }) }, ic('star')) : null,
+    x.canPick ? el('button', { class: 'btn sm', type: 'button', onclick: () => api('pick', { id: x.id }, 'It is yours now') }, 'Pick up') : null);
+}
+function section(title, list, empty, opts) {
+  if (!list.length && !empty) return null; opts = opts || {};
+  return el('section', { class: 'sec' }, el('h3', null, title, list.length ? el('span', { class: 'cnt', text: String(list.length) }) : null), list.length ? el('div', { class: 'list' }, list.map((x) => row(x, opts))) : el('p', { class: 'empty', text: empty }));
+}
+
+/* ---------- My Day ---------- */
+function vMy() {
+  const m = mine(), B = S.B, upd = B.updates.find((u) => u.email === B.me.email && u.day === B.today);
+  const kpi = (n, label, cls) => el('div', { class: 'kpi ' + (cls || '') }, el('b', { text: String(n) }), el('span', { text: label }));
+  const hi = new Date().getHours();
+  return [
+    head((hi < 12 ? 'Good morning' : hi < 17 ? 'Good afternoon' : 'Good evening') + ', ' + B.me.name.split(' ')[0], 'Pick your top 3 for today with the star. Everything due, late or waiting on you is below.'),
+    B.ai.quick ? quickBar() : null,
+    el('div', { class: 'kpis' }, kpi(m.over.length, 'Overdue', m.over.length ? 'red' : ''), kpi(m.today.length, 'Due today', m.today.length ? 'amber' : ''), kpi(m.asks.length, 'Asked to take', m.asks.length ? 'blue' : ''), kpi(m.waiting.length, 'Waiting on others'), kpi(m.doneWeek.length, 'Done this week', 'green')),
+    el('div', { class: 'cols' },
+      el('div', { class: 'main' },
+        m.asks.length ? el('section', { class: 'sec asks' }, el('h3', null, 'Asked to take', el('span', { class: 'cnt', text: String(m.asks.length) })), m.asks.map((x) => el('div', { class: 'ask-card' },
+          el('div', null, el('b', { text: x.title }), el('p', { class: 'muted small', text: first(x.pending.from) + ' asked you' + (x.due ? ' · due ' + nice(x.due) : '') + (x.team ? ' · ' + teamName(x.team) : '') })),
+          el('div', { class: 'btns' }, el('button', { class: 'btn primary sm', type: 'button', onclick: () => api('answer', { id: x.id, yes: true }, 'Accepted') }, 'Accept'), el('button', { class: 'btn sm', type: 'button', onclick: () => { S.modal = { kind: 'decline', id: x.id }; render(); } }, 'Decline'), el('button', { class: 'btn ghost sm', type: 'button', onclick: () => { S.open = x.id; render(); } }, 'Open'))))) : null,
+        el('section', { class: 'sec topsec' }, el('h3', null, ic('star', 'gold'), 'Top 3 today'), m.top.length ? el('div', { class: 'list' }, m.top.map((x) => row(x))) : el('p', { class: 'empty', text: 'Star up to three tasks you will finish today, whatever else happens.' })),
+        section('Overdue', m.lOver.sort(byDue), null), section('Today', m.lToday.sort(byDue), m.lOver.length || m.top.length ? null : 'Nothing due today.'),
+        section('Next 7 days', m.week.sort(byDue), null), section('Later or no date', m.later.sort(byDue), null),
+        section('Waiting on others', m.waiting.sort(byDue), null, { owner: true }),
+        !m.top.length && !m.lOver.length && !m.lToday.length && !m.week.length && !m.later.length && !m.asks.length ? el('div', { class: 'zero' }, el('b', { text: 'Your list is clear.' }), el('p', { class: 'muted', text: 'Add a task with the New task button, or pick something up from your team\'s inbox on the Team board.' })) : null),
+      el('aside', { class: 'side' },
+        el('section', { class: 'card' }, el('h3', { text: 'Your update for today' }), el('p', { class: 'muted small', text: 'One line on what you got done. Your team lead sees it, so nobody has to chase you on WhatsApp.' }),
+          el('form', { onsubmit: (e) => { e.preventDefault(); api('update', { text: e.target.u.value }, 'Update saved'); } }, el('textarea', { name: 'u', rows: '3', maxlength: '500', placeholder: 'e.g. Called 30 consultancies, 2 contracts out, Pune list done', value: upd ? upd.text : '' }), el('button', { class: 'btn primary sm', type: 'submit' }, upd ? 'Save changes' : 'Post update'))),
+        winsCard(6))) ];
+}
+/* type a task in plain words; AI fills in the form, the person checks it and adds it */
+function quickBar() {
+  const go = async (f) => { const v = f.q.value.trim(); if (!v) return; const d = await ai('quick', { text: v }, f.querySelector('button')); if (!d) return; if (!d.tasks.length) { toast('No tasks found in that. Try writing who, what and when.', true); return; } f.q.value = ''; S.modal = d.tasks.length === 1 ? { kind: 'task', draft: d.tasks[0], said: v } : { kind: 'many', items: d.tasks, said: v }; render(); };
+  return el('form', { class: 'quick', onsubmit: (e) => { e.preventDefault(); go(e.target); } },
+    ic('spark', 'ai'), el('textarea', { name: 'q', rows: '1', maxlength: '4000', 'aria-label': 'Write tasks in plain words', placeholder: 'Write one task or a whole list: "Neha – Pune list by Friday, urgent. Rishi follow up Beta Overseas tomorrow…"',
+      oninput: (e) => { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 220) + 'px'; },
+      onkeydown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || (!e.shiftKey && !e.target.value.includes('\n')))) { e.preventDefault(); go(e.target.form); } } }),
+    el('button', { class: 'btn ai', type: 'submit' }, 'Sort it out'));
+}
+/* where a drafted task would go for this person: a person they can give or ask, or a team inbox */
+function whereFor(d) {
+  const B = S.B;
+  if (d.to && (d.to === B.me.email || B.direct.includes(d.to) || B.ask.includes(d.to))) return d.to;
+  if (d.to) { const t = B.teams.find((x) => x.active && x.members.concat(x.leads).includes(d.to)); if (t) return 'team:' + t.id; }
+  if (d.team) return 'team:' + d.team;
+  return B.me.email;
+}
+function whoOptions(val) {
+  const B = S.B;
+  return [el('option', { value: B.me.email, selected: val === B.me.email, text: 'Me' }),
+    el('optgroup', { label: 'Give directly' }, B.direct.filter((p) => p !== B.me.email).map((p) => el('option', { value: p, selected: val === p, text: who(p) }))),
+    B.ask.length ? el('optgroup', { label: 'Ask (they accept or decline)' }, B.ask.map((p) => el('option', { value: p, selected: val === p, text: who(p) }))) : null,
+    el('optgroup', { label: 'Team inbox' }, B.teams.filter((t) => t.active).map((t) => el('option', { value: 'team:' + t.id, selected: val === 'team:' + t.id, text: t.name + ' inbox' })))];
+}
+const itemFrom = (to, base) => { const B = S.B, a = Object.assign({}, base); if (to.startsWith('team:')) a.team = to.slice(5); else { a.to = to; if (to !== B.me.email) { const tt = B.teams.find((t) => t.active && t.members.concat(t.leads).includes(to) && (B.me.teams.includes(t.id) || B.me.top)); if (tt) a.team = tt.id; } } return a; };
+function winsCard(n) {
+  const W = S.B.wins.slice(0, n), ico = { signed: '🤝', booked: '🏠', task: '✅', project: '🏁' };
+  return el('section', { class: 'card wins' }, el('h3', null, ic('trophy', 'gold'), 'Wins'), W.length ? W.map((x) => el('div', { class: 'win' }, el('span', { class: 'we', text: ico[x.kind] || '🎉' }), el('div', null, el('b', { text: x.text }), el('small', { class: 'muted', text: (x.who ? x.who + ' · ' : '') + ago(x.t) })))) : el('p', { class: 'empty', text: 'Signed partners, confirmed bookings and big tasks done show up here.' }));
+}
+
+/* ---------- Team board ---------- */
+function vBoard() {
+  const B = S.B, teams = B.teams.filter((t) => t.active && (B.me.top || B.me.teams.includes(t.id)));
+  if (!teams.length) return [head('Team board', 'Your team\'s work in one place.'), el('div', { class: 'zero' }, el('b', { text: 'You are not in a team yet.' }), el('p', { class: 'muted', text: 'Ask the admin to add you to one in Teams and settings.' }))];
+  if (!teams.some((t) => t.id === S.team)) S.team = (teams.find((t) => B.me.teams.includes(t.id)) || teams[0]).id;
+  const tm = teams.find((t) => t.id === S.team), ppl = uniqP(tm.members.concat(tm.leads));
+  let ts = B.tasks.filter((x) => x.team === S.team);
+  if (S.who) ts = ts.filter((x) => x.owner === S.who || (x.pending && x.pending.to === S.who));
+  const weekAgo = Date.now() - 7 * 864e5;
+  const cols = [['inbox', 'Inbox', ts.filter((x) => !x.owner && x.status !== 'done')], ['todo', 'To do', ts.filter((x) => x.owner && x.status === 'todo')], ['doing', 'Doing', ts.filter((x) => x.status === 'doing')], ['waiting', 'Waiting', ts.filter((x) => x.status === 'waiting')], ['done', 'Done this week', ts.filter((x) => x.status === 'done' && x.doneAt > weekAgo)]];
+  return [
+    head('Team board', tm.about || 'Everything the team is working on.', el('div', { class: 'chips' }, teams.map((t) => el('button', { class: 'chip' + (t.id === S.team ? ' on' : ''), type: 'button', onclick: () => { S.team = t.id; S.who = ''; render(); } }, t.name)))),
+    el('div', { class: 'filters' }, el('span', { class: 'muted small', text: 'Show:' }), el('button', { class: 'chip sm' + (!S.who ? ' on' : ''), type: 'button', onclick: () => { S.who = ''; render(); } }, 'Everyone'), ppl.map((e) => el('button', { class: 'chip sm' + (S.who === e ? ' on' : ''), type: 'button', onclick: () => { S.who = e; render(); } }, el('span', { class: 'av s', text: ini(e) }), first(e), tm.leads.includes(e) ? el('small', { class: 'lead', text: 'lead' }) : null))),
+    el('div', { class: 'board' }, cols.map(([k, label, list]) => el('div', { class: 'col c-' + k }, el('h4', null, label, el('span', { class: 'cnt', text: String(list.length) })),
+      k === 'inbox' ? el('p', { class: 'muted small hint', text: 'Work sent to the team with nobody on it yet. The lead passes it on, or anyone in the team picks it up.' }) : null,
+      list.sort(byDue).map((x) => card(x)), !list.length ? el('p', { class: 'empty sm', text: k === 'inbox' ? 'Empty. Good.' : '—' }) : null)))];
+}
+const uniqP = (a) => a.filter((x, i) => a.indexOf(x) === i);
+function card(x) {
+  return el('div', { class: 'tcard' + (x.pri === 1 ? ' hot' : ''), tabindex: '0', role: 'button', onclick: (e) => { if (e.target.closest('button')) return; S.open = x.id; render(); }, onkeydown: (e) => { if (e.key === 'Enter') { S.open = x.id; render(); } } },
+    el('b', { text: x.title }), pills(x, { team: false }),
+    x.canPick || x.canRoute ? el('div', { class: 'btns' }, x.canPick ? el('button', { class: 'btn sm', type: 'button', onclick: () => api('pick', { id: x.id }, 'It is yours now') }, 'Pick up') : null, x.canRoute ? el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.open = x.id; render(); } }, 'Pass on…') : null) : null);
+}
+
+/* ---------- Projects ---------- */
+function vProjects() {
+  const B = S.B, canNew = B.me.top || B.me.leadOf.length;
+  if (S.proj) { const p = B.projects.find((x) => x.id === S.proj); if (p) return vProject(p); S.proj = null; }
+  const act = B.projects.filter((p) => p.status === 'active'), done = B.projects.filter((p) => p.status === 'done');
+  return [head('Projects', 'Bigger pieces of work, each with a lead, an end date and its tasks.', canNew ? el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'project' }; render(); } }, ic('plus'), 'New project') : null),
+    act.length ? el('div', { class: 'pgrid' }, act.map(pcard)) : el('div', { class: 'zero' }, el('b', { text: 'No projects yet.' }), el('p', { class: 'muted', text: canNew ? 'Start one from a template (partner onboarding, new city, monthly payout, campaign) or from scratch.' : 'Your team lead or a co-founder starts projects. Ideas marked "Try" become projects too.' })),
+    done.length ? el('details', { class: 'sec' }, el('summary', { text: 'Finished projects (' + done.length + ')' }), el('div', { class: 'pgrid' }, done.map(pcard))) : null];
+}
+function pcard(p) {
+  const left = p.due ? Math.round((Date.parse(p.due) - Date.parse(S.B.today)) / 864e5) : null;
+  return el('button', { class: 'pcard' + (p.risk ? ' risk' : ''), type: 'button', onclick: () => { S.proj = p.id; render(); } },
+    el('div', { class: 'ph' }, el('b', { text: p.name }), p.status === 'done' ? el('span', { class: 'pill green', text: 'Finished' }) : p.risk ? el('span', { class: 'pill late', text: 'At risk' }) : null),
+    el('p', { class: 'muted small', text: teamName(p.team) + ' · led by ' + who(p.lead) }),
+    el('div', { class: 'bar' }, el('i', { style: { width: p.pct + '%' } })),
+    el('div', { class: 'pf' }, el('span', { text: p.done + ' of ' + p.n + ' tasks done' }), el('span', { class: left != null && left < 0 && p.status !== 'done' ? 'red' : '', text: p.due ? (left < 0 ? Math.abs(left) + ' days over' : left === 0 ? 'Ends today' : left + ' days left') : 'No end date' })),
+    p.late ? el('p', { class: 'small red', text: p.late + ' task' + (p.late > 1 ? 's' : '') + ' overdue' }) : null);
+}
+function vProject(p) {
+  const ts = S.B.tasks.filter((x) => x.project === p.id), idea = p.idea && S.B.ideas.find((i) => i.id === p.idea);
+  return [el('button', { class: 'back', type: 'button', onclick: () => { S.proj = null; render(); } }, '← All projects'),
+    head(p.name, teamName(p.team) + ' · led by ' + who(p.lead) + (p.due ? ' · ends ' + nice(p.due) : ''), el('div', { class: 'btns' },
+      el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'task', project: p.id }; render(); } }, ic('plus'), 'Add task'),
+      p.canEdit ? el('button', { class: 'btn', type: 'button', onclick: () => api('pEdit', { id: p.id, status: p.status === 'done' ? 'active' : 'done' }, p.status === 'done' ? 'Reopened' : 'Project finished 🏁') }, p.status === 'done' ? 'Reopen' : 'Mark finished') : null)),
+    el('div', { class: 'bar big' }, el('i', { style: { width: p.pct + '%' } })), el('p', { class: 'muted small', text: p.pct + '% done · ' + p.done + ' of ' + p.n + ' tasks' }),
+    p.about ? el('p', { class: 'about', text: p.about }) : null,
+    idea ? el('p', { class: 'muted small', text: 'Started from the idea "' + idea.title + '" by ' + who(idea.by) + '.' }) : null,
+    section('Open', ts.filter((x) => x.status !== 'done').sort(byDue), 'No open tasks.', { team: false, project: false }), section('Done', ts.filter((x) => x.status === 'done'), null, { team: false, project: false })];
+}
+
+/* ---------- Ideas ---------- */
+const ICE_L = { impact: 'Impact', confidence: 'Confidence', ease: 'Ease' };
+function iceChips(i) { if (!i.ice) return null; return el('span', { class: 'ice', title: 'Impact ' + i.ice.impact + ', confidence ' + i.ice.confidence + ', ease ' + i.ice.ease + ' (out of 10)' }, el('b', { text: String(i.score) }), el('span', { text: 'I ' + i.ice.impact + ' · C ' + i.ice.confidence + ' · E ' + i.ice.ease })); }
+function iceInputs(v) { v = v || {}; return el('div', { class: 'three' }, Object.keys(ICE_L).map((k) => el('div', null, el('label', { for: 'ice-' + k, text: ICE_L[k] + ' (1–10)' }), el('input', { id: 'ice-' + k, name: 'ice-' + k, type: 'number', min: '1', max: '10', step: '1', value: v[k] != null ? String(v[k]) : '' })))); }
+function readIce(f) { const o = {}; let any = false; Object.keys(ICE_L).forEach((k) => { const n = f['ice-' + k] && f['ice-' + k].value; if (n) any = true; o[k] = n; }); return any ? o : null; }
+function vIdeas() {
+  const B = S.B, st = { new: ['Open for votes', 'blue'], try: ['Trying it', 'green'], later: ['Later', 'amber'], no: ['Not now', 'grey'] };
+  const D = S.draftIdea || {};
+  const form = el('form', { class: 'card ideaform', onsubmit: async (e) => { e.preventDefault(); const f = e.target; const r = await api('iNew', { title: f.t.value, text: f.x.value, hyp: f.h.value, metric: f.m.value, risks: f.rk.value, steps: f.st.value.split('\n'), ice: readIce(f), ai: !!D.ai }, 'Idea posted'); if (r) { S.ideaForm = false; S.draftIdea = null; render(); } } },
+    el('label', { for: 'it', text: 'Your idea, in one line' }), el('input', { id: 'it', name: 't', maxlength: '120', required: true, placeholder: 'e.g. Partner with IELTS coaching centres', value: D.title || '' }),
+    el('label', { for: 'ix', text: 'Why it could work' }), el('textarea', { id: 'ix', name: 'x', rows: '3', maxlength: '2000', value: D.text || '' }),
+    !B.ai.sharpen ? null : el('div', { class: 'aibar' }, el('button', { class: 'btn ai sm', type: 'button', onclick: async (ev) => { const f = ev.target.closest('form'); const d = await ai('sharpen', { title: f.t.value, text: f.x.value }, ev.currentTarget); if (d) { S.draftIdea = Object.assign({ ai: true }, d); render(); } } }, ic('spark'), 'Sharpen with AI'), el('span', { class: 'muted small', text: 'Turns a rough line into a clear idea with risks, first steps and a score. You can edit everything before posting.' })),
+    D.note || (D.similar && D.similar.length) ? el('div', { class: 'note ai-note' }, D.similar && D.similar.length ? el('p', null, el('b', { text: 'Looks like an idea already on the board: ' }), D.similar.map((id) => (B.ideas.find((x) => x.id === id) || {}).title).filter(Boolean).join('; ')) : null, D.note ? el('p', { text: D.note }) : null) : null,
+    el('div', { class: 'two' }, el('div', null, el('label', { for: 'ih', text: 'What we expect to happen' }), el('input', { id: 'ih', name: 'h', maxlength: '500', placeholder: 'e.g. 10 extra student leads a month', value: D.hyp || '' })), el('div', null, el('label', { for: 'im', text: 'How we will know' }), el('input', { id: 'im', name: 'm', maxlength: '200', placeholder: 'e.g. Leads tagged "IELTS" in the B2C Desk', value: D.metric || '' }))),
+    el('label', { for: 'irk', text: 'Risks or costs (optional)' }), el('input', { id: 'irk', name: 'rk', maxlength: '800', value: D.risks || '' }),
+    el('label', { for: 'ist', text: 'First steps (optional, one per line)' }), el('textarea', { id: 'ist', name: 'st', rows: '3', value: (D.steps || []).join('\n') }),
+    iceInputs(D.ice),
+    el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Post idea'), el('button', { class: 'btn ghost', type: 'button', onclick: () => { S.ideaForm = false; S.draftIdea = null; render(); } }, 'Cancel')));
+  const icard = (i) => {
+    const voted = i.votes.includes(B.me.email), p = i.project && B.projects.find((x) => x.id === i.project);
+    return el('div', { class: 'icard' },
+      el('button', { class: 'vote' + (voted ? ' on' : ''), type: 'button', title: voted ? 'Take back your vote' : 'Vote for this idea', 'aria-pressed': voted ? 'true' : 'false', onclick: () => api('iVote', { id: i.id }) }, ic('up'), el('b', { text: String(i.votes.length) })),
+      el('div', { class: 'ib' },
+        el('div', { class: 'ph' }, el('b', { text: i.title }), el('span', { class: 'phr' }, iceChips(i), el('span', { class: 'pill ' + st[i.state][1], text: st[i.state][0] }))),
+        i.text ? el('p', { text: i.text }) : null,
+        i.hyp || i.metric ? el('div', { class: 'exp' }, i.hyp ? el('span', null, el('b', { text: 'Expect: ' }), i.hyp) : null, i.metric ? el('span', null, el('b', { text: 'Measure: ' }), i.metric) : null) : null,
+        i.risks || (i.steps && i.steps.length) ? el('details', { class: 'more' }, el('summary', { text: 'Risks and first steps' }), i.risks ? el('p', null, el('b', { text: 'Risks: ' }), i.risks) : null, i.steps && i.steps.length ? el('ol', null, i.steps.map((t) => el('li', { text: t }))) : null) : null,
+        i.why ? el('p', { class: 'muted small', text: who(i.decidedBy) + ': ' + i.why }) : null,
+        p ? el('button', { class: 'linkbtn', type: 'button', onclick: () => { S.view = 'projects'; S.proj = p.id; render(); report(); } }, 'Project: ' + p.name + ' (' + p.pct + '% done) →') : null,
+        i.state === 'try' || i.result ? el('div', { class: 'res' }, el('b', { text: 'Result: ' }), i.result || el('span', { class: 'muted', text: 'not recorded yet' }), (B.me.top || i.by === B.me.email || (p && p.lead === B.me.email)) ? el('button', { class: 'btn ghost sm', type: 'button', onclick: () => { S.modal = { kind: 'result', id: i.id, text: i.result }; render(); } }, i.result ? 'Edit' : 'Record result') : null) : null,
+        el('div', { class: 'if' }, el('span', { class: 'muted small' }, who(i.by) + ' · ' + ago(i.at), i.ai ? el('span', { class: 'aitag', title: 'Drafted with AI help' }, ic('spark'), 'AI') : null),
+          el('button', { class: 'btn ghost sm', type: 'button', onclick: () => { S.modal = { kind: 'icomments', id: i.id }; render(); } }, ic('chat'), String(i.comments.length)),
+          (B.me.top || i.by === B.me.email) ? el('button', { class: 'btn ghost sm', type: 'button', onclick: () => { S.modal = { kind: 'ice', id: i.id }; render(); } }, i.ice ? 'Rescore' : 'Score it') : null,
+          B.me.top ? el('span', { class: 'decide' }, ['try', 'later', 'no'].filter((s) => s !== i.state).map((s) => el('button', { class: 'btn sm' + (s === 'try' ? ' primary' : ''), type: 'button', onclick: () => { if (s === 'try' && !i.project) { S.modal = { kind: 'try', id: i.id }; render(); } else { S.modal = { kind: 'why', id: i.id, state: s }; render(); } } }, { try: 'Try it', later: 'Later', no: 'Not now' }[s]))) : null)));
+  };
+  const sorts = { votes: (a, b) => b.votes.length - a.votes.length || (b.score || 0) - (a.score || 0), score: (a, b) => (b.score || 0) - (a.score || 0) || b.votes.length - a.votes.length, new: (a, b) => b.at - a.at };
+  const sort = sorts[S.isort] ? S.isort : 'votes', learned = B.ideas.filter((i) => i.result).sort((a, b) => (b.decidedAt || 0) - (a.decidedAt || 0));
+  const ch = B.challenge;
+  return [head('Ideas', 'Anyone can post. Vote for what you would try. Co-founders decide each week: Try, Later or Not now. Try turns it into a project.', el('button', { class: 'btn primary', type: 'button', onclick: () => { S.ideaForm = true; S.draftIdea = null; render(); setTimeout(() => { const i = document.getElementById('it'); if (i) i.focus(); }, 0); } }, ic('plus'), 'Post an idea')),
+    el('section', { class: 'challenge' + (ch ? '' : ' empty') },
+      el('div', { class: 'chq' }, el('span', { class: 'eyebrow', text: 'Question of the week' }), ch ? el('h2', { text: ch.q }) : el('h2', { class: 'muted', text: B.me.top ? 'Ask the team one question this week.' : 'No question this week yet.' }), ch ? el('p', { class: 'muted small', text: 'Asked by ' + who(ch.by) + ' · ' + ago(ch.at) + ' · ' + B.ideas.filter((i) => i.challenge === ch.q).length + ' ideas so far' }) : el('p', { class: 'muted small', text: 'A focused question gets better ideas than an open box. For example: "How do we get 50 more Pune students in January?"' })),
+      el('div', { class: 'btns' }, ch && B.ai.brainstorm ? el('button', { class: 'btn ai', type: 'button', onclick: () => { S.modal = { kind: 'brain' }; render(); } }, ic('spark'), 'Brainstorm with AI') : null, B.me.top ? el('button', { class: 'btn' + (ch ? ' ghost' : ' primary'), type: 'button', onclick: () => { S.modal = { kind: 'challenge' }; render(); } }, ch ? 'Change' : 'Set the question') : null)),
+    S.ideaForm ? form : null,
+    el('div', { class: 'filters' }, el('span', { class: 'muted small', text: 'Sort open ideas by:' }), [['votes', 'Votes'], ['score', 'Score'], ['new', 'Newest']].map(([k, l]) => el('button', { class: 'chip sm' + (sort === k ? ' on' : ''), type: 'button', onclick: () => { S.isort = k; render(); } }, l))),
+    [['new', 'Open for votes'], ['try', 'Trying'], ['later', 'Later'], ['no', 'Not now']].map(([s, label]) => { const L = B.ideas.filter((i) => i.state === s).sort(sorts[sort]); if (!L.length && s !== 'new') return null; return el('section', { class: 'sec' }, el('h3', null, label, el('span', { class: 'cnt', text: String(L.length) })), L.length ? L.map(icard) : el('p', { class: 'empty', text: 'No ideas yet. Be the first, or brainstorm with AI.' })); }),
+    learned.length ? el('section', { class: 'sec' }, el('h3', null, 'What we learned', el('span', { class: 'cnt', text: String(learned.length) })), el('p', { class: 'muted small', text: 'Ideas we tried and what happened, so nobody runs the same experiment twice.' }), el('div', { class: 'list' }, learned.map((i) => el('div', { class: 'learn' }, el('b', { text: i.title }), el('p', { text: i.result }), el('small', { class: 'muted', text: (i.metric ? 'Measured by: ' + i.metric + ' · ' : '') + 'posted by ' + who(i.by) }))))) : null];
+}
+
+/* ---------- Weekly review ---------- */
+function vReview() {
+  const B = S.B, R = B.review, byId = (id) => B.tasks.find((x) => x.id === id);
+  const L = (ids) => ids.map(byId).filter(Boolean);
+  const risky = B.projects.filter((p) => p.risk);
+  const kpi = (n, label, cls) => el('div', { class: 'kpi ' + (cls || '') }, el('b', { text: String(n) }), el('span', { text: label }));
+  return [head('Weekly review', B.me.top ? 'The whole team, this week. Takes 15 minutes: what got done, what slipped, what is stuck, and the ideas to decide.' : 'Your teams, this week.'),
+    el('div', { class: 'kpis' }, kpi(R.done.length, 'Done this week', 'green'), kpi(R.overdue.length, 'Overdue', R.overdue.length ? 'red' : ''), kpi(R.blocked.length, 'Waiting on someone', R.blocked.length ? 'amber' : ''), kpi(R.inbox.length, 'In inboxes, nobody on it', R.inbox.length ? 'blue' : ''), kpi(risky.length, 'Projects at risk', risky.length ? 'red' : '')),
+    !B.ai.review ? null : el('section', { class: 'card aicard' }, el('div', { class: 'ph' }, el('h3', null, ic('spark', 'ai'), 'The week in a few sentences'), el('button', { class: 'btn ai sm', type: 'button', onclick: async (ev) => { const d = await ai('review', { fresh: !!S.aiReview }, ev.currentTarget); if (d) { S.aiReview = d; render(); } } }, S.aiReview ? 'Write it again' : 'Write it with AI')),
+      S.aiReview ? [el('p', { class: 'sum', text: S.aiReview.summary }), el('div', { class: 'three' }, [['Wins', 'wins', 'green'], ['Slipping or stuck', 'risks', 'red'], ['Decisions and help needed', 'asks', 'blue']].map(([t, k, c]) => el('div', { class: 'col3 ' + c }, el('h4', { text: t }), S.aiReview[k].length ? el('ul', null, S.aiReview[k].map((x) => el('li', { text: x }))) : el('p', { class: 'muted small', text: 'Nothing this week.' }))))]
+        : el('p', { class: 'muted small', text: 'AI reads this week\'s tasks, projects, ideas and daily updates, and writes what moved, what is stuck and what needs a decision.' })),
+    el('section', { class: 'card' }, el('h3', { text: 'Who has how much' }), el('div', { class: 'tablewrap' }, el('table', { class: 'load' }, el('thead', null, el('tr', null, ['Person', 'Open', 'Overdue', 'Due in 7 days', 'Waiting', 'Done this week'].map((h) => el('th', { text: h })))),
+      el('tbody', null, R.load.filter((p) => p.open || p.done7).map((p) => el('tr', null, el('td', null, el('span', { class: 'nm' }, el('span', { class: 'av s', text: ini(p.email) }), p.name)), el('td', { text: String(p.open) }), el('td', { class: p.overdue ? 'red b' : '', text: String(p.overdue) }), el('td', { text: String(p.week) }), el('td', { class: p.waiting ? 'amber b' : '', text: String(p.waiting) }), el('td', { class: 'green b', text: String(p.done7) }))))))),
+    el('div', { class: 'cols even' }, el('div', null, section('Overdue', L(R.overdue).sort(byDue), 'Nothing overdue.'), section('Waiting on someone', L(R.blocked), 'Nothing stuck.'), section('In team inboxes, nobody on it', L(R.inbox), null)),
+      el('div', null, risky.length ? el('section', { class: 'sec' }, el('h3', { text: 'Projects at risk' }), el('div', { class: 'pgrid one' }, risky.map(pcard))) : null,
+        el('section', { class: 'sec' }, el('h3', { text: 'Ideas waiting for a decision' }), R.ideas.length ? R.ideas.map((id) => { const i = B.ideas.find((x) => x.id === id); return el('div', { class: 'mini-idea' }, el('span', { class: 'vote sm' }, ic('up'), String(i.votes.length)), el('b', { text: i.title })); }) : el('p', { class: 'empty', text: 'None.' }),
+          R.ideas.length ? el('button', { class: 'linkbtn', type: 'button', onclick: () => { S.view = 'ideas'; render(); report(); } }, 'Decide in Ideas →') : null),
+        el('section', { class: 'card' }, el('h3', { text: 'Updates this week' }), B.updates.length ? B.updates.slice(0, 25).map((u) => el('div', { class: 'upd' }, el('span', { class: 'av s', text: ini(u.email) }), el('div', null, el('b', { text: who(u.email) }), el('small', { class: 'muted', text: ' · ' + nice(u.day) }), el('p', { text: u.text })))) : el('p', { class: 'empty', text: 'No updates posted yet.' })),
+        winsCard(10)))];
+}
+
+/* ---------- Teams and settings (admin) ---------- */
+function vTeams() {
+  const B = S.B;
+  if (!B.me.admin) return [head('Teams', 'Who is in which team.'), el('div', { class: 'pgrid' }, B.teams.filter((t) => t.active).map(tcardRO))];
+  const s = B.settings;
+  const tog = (group, key, label) => el('label', { class: 'tog' }, el('input', { type: 'checkbox', checked: s[group][key], onchange: (e) => api('setSave', { [group]: { [key]: e.target.checked } }, 'Saved') }), el('span', { text: label }));
+  return [head('Teams and settings', 'Make teams, choose their leads, and decide what Tasks does by itself.', el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'team' }; render(); } }, ic('plus'), 'New team')),
+    el('div', { class: 'pgrid' }, B.teams.filter((t) => t.active).map((t) => el('div', { class: 'pcard static' }, el('div', { class: 'ph' }, el('b', { text: t.name }), el('button', { class: 'btn sm', type: 'button', onclick: () => { S.modal = { kind: 'team', id: t.id }; render(); } }, 'Edit')), el('p', { class: 'muted small', text: t.about }),
+      el('p', { class: 'small' }, el('b', { text: 'Lead: ' }), t.leads.length ? t.leads.map(who).join(', ') : el('span', { class: 'red', text: 'nobody (overdue alerts go to the admin)' })),
+      el('div', { class: 'faces' }, t.members.map((e) => el('span', { class: 'av', title: who(e), text: ini(e) })), !t.members.length ? el('span', { class: 'muted small', text: 'No members yet' }) : null)))),
+    B.teams.some((t) => !t.active) ? el('p', { class: 'muted small', text: 'Switched-off teams: ' + B.teams.filter((t) => !t.active).map((t) => t.name).join(', ') }) : null,
+    el('div', { class: 'cols even' },
+      el('section', { class: 'card' }, el('h3', { text: 'Automatic tasks' }), el('p', { class: 'muted small', text: 'Made from what happens in the Partner Desk and the B2C Desk, and closed by themselves when the reason goes away.' }), Object.keys(s.autoText).map((k) => tog('auto', k, s.autoText[k]))),
+      el('section', { class: 'card' }, el('h3', { text: 'Emails' }), el('p', { class: 'muted small', text: 'Sent from the partnerships account, like sign-in codes.' }),
+        tog('mail', 'assign', 'When someone gives or asks you a task, declines, or finishes what you asked for'), tog('mail', 'comments', 'When someone comments on your task'), tog('mail', 'daily', 'Morning email (after 8 am): your overdue and due tasks, and requests to answer'), tog('mail', 'escalate', 'Overdue alerts: team lead after 2 days, admin after 5; inbox items nobody picked up in 2 days'),
+        tog('mail', 'weekly', 'Monday 9 am: the week in review to the admin and co-founders'))),
+    aiSettings()];
+}
+/* AI by role, limits and usage (admin) */
+function aiSettings() {
+  const s = S.B.settings, a = s.ai, R = [['member', 'Reps'], ['lead', 'Team leads'], ['top', 'You and co-founders']];
+  const use = S.aiUse, sum = (u) => Object.values(u).reduce((n, k) => n + Object.values(k).reduce((x, y) => x + y, 0), 0);
+  return el('section', { class: 'card aiset' }, el('div', { class: 'ph' }, el('h3', null, ic('spark', 'ai'), 'AI by role'), el('span', { class: 'muted small', text: 'Each AI button press is one use. Drafts only: nothing is saved until a person adds it.' })),
+    el('div', { class: 'tablewrap' }, el('table', { class: 'load' }, el('thead', null, el('tr', null, el('th', { text: 'Feature' }), R.map(([, l]) => el('th', { text: l })))),
+      el('tbody', null, Object.keys(s.aiText).map((f) => el('tr', null, el('td', { text: s.aiText[f] }), R.map(([r]) => el('td', null, el('input', { type: 'checkbox', checked: a.on[f][r], 'aria-label': s.aiText[f] + ' for ' + r, onchange: (e) => api('setSave', { ai: { on: { [f]: { [r]: e.target.checked } } } }, 'Saved') }))))),
+        el('tr', null, el('td', null, el('b', { text: 'Uses a day, per person' })), R.map(([r]) => el('td', null, el('input', { type: 'number', min: '0', max: '1000', class: 'num', value: String(a.limit[r]), 'aria-label': 'Daily limit for ' + r, onchange: (e) => api('setSave', { ai: { limit: { [r]: e.target.value } } }, 'Saved') }))))))),
+    el('p', { class: 'small' }, el('b', { text: 'Brainstorm numbers: ' }), 'you and co-founders get all the totals; a Partner Desk team lead or B2C manager gets their desk\'s totals; reps get none. Totals only, never names or phone numbers.'),
+    el('div', { class: 'inline capline' }, el('label', { for: 'cap', class: 'm0', text: 'Company limit, all people together, per day' }), el('input', { id: 'cap', type: 'number', min: '0', max: '20000', class: 'num', value: String(a.cap), onchange: (e) => api('setSave', { ai: { cap: e.target.value } }, 'Saved') })),
+    el('div', { class: 'ph' }, el('h4', { text: 'Use in the last 7 days' }), el('button', { class: 'btn sm', type: 'button', onclick: async (ev) => { const d = await ai('usage', {}, ev.currentTarget); if (d) { S.aiUse = d.days; render(); } } }, use ? 'Refresh' : 'Show')),
+    use ? el('div', { class: 'tablewrap' }, el('table', { class: 'load' }, el('thead', null, el('tr', null, el('th', { text: 'Day' }), el('th', { text: 'Uses' }), el('th', { text: 'By person (feature: uses)' }))),
+      el('tbody', null, use.map((d) => el('tr', null, el('td', { text: nice(d.day) }), el('td', { class: 'b', text: String(sum(d.use)) }), el('td', { class: 'small', text: Object.entries(d.use).map(([e, k]) => who(e) + ' (' + Object.entries(k).map(([f, n]) => ({ quick: 'tasks', sharpen: 'sharpen', brainstorm: 'brainstorm', plan: 'plans', review: 'review' }[f] || f) + ': ' + n).join(', ') + ')').join(' · ') || '—' })))))) : null);
+}
+function tcardRO(t) { return el('div', { class: 'pcard static' }, el('b', { text: t.name }), el('p', { class: 'muted small', text: t.about }), el('p', { class: 'small' }, el('b', { text: 'Lead: ' }), t.leads.map(who).join(', ') || '—'), el('div', { class: 'faces' }, t.members.map((e) => el('span', { class: 'av', title: who(e), text: ini(e) })))); }
+
+/* ---------- the task drawer ---------- */
+function drawer(x) {
+  const B = S.B, e = B.me.email, ed = x.canEdit;
+  const peopleOpts = () => [el('option', { value: '', text: 'Choose a person…' }), el('optgroup', { label: 'Give directly' }, B.direct.filter((p) => p !== x.owner).map((p) => el('option', { value: p, text: p === e ? 'Me' : who(p) }))), B.ask.length ? el('optgroup', { label: 'Ask (they accept or decline)' }, B.ask.filter((p) => p !== x.owner).map((p) => el('option', { value: p, text: who(p) }))) : null];
+  const close = () => { S.open = null; render(); };
+  const fld = (label, node) => el('div', { class: 'fld' }, el('span', { class: 'fl', text: label }), node);
+  return el('div', { class: 'scrim', onclick: (ev) => { if (ev.target.classList.contains('scrim')) close(); } },
+    el('aside', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': x.title },
+      el('div', { class: 'dh' }, el('span', { class: 'muted small', text: x.id + (x.by === 'system' ? ' · made automatically' : ' · from ' + who(x.by)) }), el('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: close }, ic('x'))),
+      ed ? el('textarea', { class: 'title-in', rows: '2', maxlength: '140', value: x.title, onchange: (ev) => api('edit', { id: x.id, title: ev.target.value }, 'Saved') }) : el('h2', { text: x.title }),
+      x.pending ? el('div', { class: 'note' }, 'Waiting for ', el('b', { text: who(x.pending.to) }), ' to accept (asked by ' + who(x.pending.from) + ').', x.pending.to === e ? el('div', { class: 'btns' }, el('button', { class: 'btn primary sm', type: 'button', onclick: () => api('answer', { id: x.id, yes: true }, 'Accepted') }, 'Accept'), el('button', { class: 'btn sm', type: 'button', onclick: () => { S.modal = { kind: 'decline', id: x.id }; render(); } }, 'Decline')) : null) : null,
+      x.owner ? el('div', { class: 'seg', role: 'group', 'aria-label': 'Status' }, ['todo', 'doing', 'waiting', 'done'].map((s) => el('button', { type: 'button', class: (x.status === s ? 'on ' : '') + 's-' + s, disabled: !ed, 'aria-pressed': x.status === s ? 'true' : 'false', onclick: () => { if (s === 'waiting') { S.modal = { kind: 'wait', id: x.id }; render(); } else api('status', { id: x.id, status: s }, s === 'done' ? 'Done. Nice work.' : null); } }, s === 'waiting' ? '⏸ Blocked / waiting' : SL[s]))) : null,
+      x.status === 'waiting' ? el('p', { class: 'note amber', text: 'Waiting on: ' + x.waitOn }) : null,
+      el('div', { class: 'grid2' },
+        fld('With', el('div', { class: 'with' }, x.owner ? [el('span', { class: 'av', text: ini(x.owner) }), who(x.owner)] : x.team ? [ic('inbox'), teamName(x.team) + ' inbox'] : '—',
+          x.canPick ? el('button', { class: 'btn sm', type: 'button', onclick: () => api('pick', { id: x.id }, 'It is yours now') }, 'Pick up') : null)),
+        fld('Team', el('span', { text: teamName(x.team) || 'No team (only the people on it see it)' })),
+        fld('Due', el('input', { type: 'date', value: x.due, disabled: !ed, onchange: (ev) => api('edit', { id: x.id, due: ev.target.value }, 'Saved') })),
+        fld('Priority', el('select', { disabled: !ed, onchange: (ev) => api('edit', { id: x.id, pri: ev.target.value }, 'Saved') }, [[1, 'P1 · urgent'], [2, 'P2 · normal'], [3, 'P3 · when there is time']].map(([v, t]) => el('option', { value: String(v), selected: x.pri === v, text: t })))),
+        fld('Repeats', el('select', { disabled: !ed, onchange: (ev) => api('edit', { id: x.id, repeat: ev.target.value }, 'Saved') }, [['', 'Does not repeat'], ['weekly', 'Every week'], ['monthly', 'Every month']].map(([v, t]) => el('option', { value: v, selected: (x.repeat || '') === v, text: t })))),
+        fld('Project', el('select', { disabled: !ed, onchange: (ev) => api('edit', { id: x.id, project: ev.target.value }, 'Saved') }, el('option', { value: '', text: 'None' }), B.projects.filter((p) => p.status === 'active' || p.id === x.project).map((p) => el('option', { value: p.id, selected: x.project === p.id, text: p.name })))),
+        fld('Linked record', x.link ? el('span', { class: 'with' }, el('span', { class: 'pill link' }, ic('link'), x.link.label + (x.link.k === 'pd' ? ' · Partner Desk' : ' · B2C Desk')), EMBED ? el('button', { class: 'btn ghost sm', type: 'button', onclick: () => toCRM({ go: x.link.k === 'pd' ? 'pd:leads' : 'b2c:leads', rec: x.link.id }) }, 'Open') : null, ed ? el('button', { class: 'btn ghost sm', type: 'button', title: 'Remove the link', onclick: () => api('edit', { id: x.id, link: null }, 'Link removed') }, ic('x')) : null)
+          : ed ? el('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); api('edit', { id: x.id, link: { id: ev.target.l.value } }, 'Linked'); } }, el('input', { name: 'l', placeholder: 'Student id (STU-0012) or consultancy id', maxlength: '40' }), el('button', { class: 'btn sm', type: 'submit' }, 'Link')) : el('span', { class: 'muted', text: '—' }))),
+      (ed || x.canRoute) && x.status !== 'done' ? el('div', { class: 'pass' }, el('span', { class: 'fl', text: 'Pass it on' }), el('div', { class: 'inline' },
+        el('select', { 'aria-label': 'Give to a person', onchange: (ev) => { if (ev.target.value) api('give', { id: x.id, to: ev.target.value }, B.direct.includes(ev.target.value) ? 'Passed on' : 'Asked. They will accept or decline.'); } }, peopleOpts()),
+        el('select', { 'aria-label': 'Send to a team inbox', onchange: (ev) => { if (ev.target.value) api('give', { id: x.id, team: ev.target.value }, 'Sent to the team inbox'); } }, el('option', { value: '', text: 'Or send to a team inbox…' }), B.teams.filter((t) => t.active).map((t) => el('option', { value: t.id, text: t.name })))),
+        el('p', { class: 'muted small', text: B.me.top ? 'You can give tasks to anyone.' : B.me.leadOf.length ? 'You give tasks directly to people in teams you lead; for anyone else, use their team inbox.' : 'You can ask a teammate (they accept or decline). For another team, send it to their inbox and their lead passes it on.' })) : null,
+      el('div', { class: 'fld' }, el('span', { class: 'fl', text: 'Notes' }), ed ? el('textarea', { rows: '4', maxlength: '3000', value: x.notes, placeholder: 'Details, links, what "done" looks like…', onchange: (ev) => api('edit', { id: x.id, notes: ev.target.value }, 'Saved') }) : el('p', { class: 'pre', text: x.notes || '—' })),
+      el('div', { class: 'fld' }, el('span', { class: 'fl', text: 'Checklist' + (x.checks.length ? ' · ' + x.checks.filter((c) => c.done).length + '/' + x.checks.length : '') }),
+        x.checks.map((c, i) => el('div', { class: 'chk' }, el('label', null, el('input', { type: 'checkbox', checked: c.done, disabled: !ed, onchange: (ev) => api('check', { id: x.id, i, done: ev.target.checked }) }), el('span', { class: c.done ? 'struck' : '', text: c.t })), ed ? el('button', { class: 'x sm', type: 'button', 'aria-label': 'Remove ' + c.t, onclick: () => api('check', { id: x.id, del: i }) }, ic('x')) : null)),
+        ed ? el('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); const v = ev.target.c.value; if (v.trim()) api('check', { id: x.id, add: v }); } }, el('input', { name: 'c', placeholder: 'Add a step', maxlength: '140' }), el('button', { class: 'btn sm', type: 'submit' }, 'Add')) : null),
+      el('div', { class: 'fld' }, el('span', { class: 'fl', text: 'Comments' }),
+        (x.comments || []).map((c) => el('div', { class: 'cmt' }, el('span', { class: 'av s', text: ini(c.by) }), el('div', null, el('b', { text: who(c.by) }), el('small', { class: 'muted', text: ' · ' + ago(c.t) }), el('p', { class: 'pre', text: c.text })))),
+        el('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); const v = ev.target.m.value; if (v.trim()) api('comment', { id: x.id, text: v }); } }, el('input', { name: 'm', placeholder: 'Write a comment', maxlength: '1500' }), el('button', { class: 'btn sm', type: 'submit' }, 'Send'))),
+      el('details', { class: 'hist' }, el('summary', { text: 'History' }), (x.hist || []).slice().reverse().map((h) => el('p', { class: 'small' }, el('span', { class: 'muted', text: new Date(h.t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' }), h.d))),
+      (B.me.top || x.by === e || (x.team && B.me.leadOf.includes(x.team))) ? el('button', { class: 'btn danger ghost sm del', type: 'button', onclick: () => { if (confirmDel(x)) api('del', { id: x.id }, 'Deleted').then((r) => { if (r) { S.open = null; render(); } }); } }, 'Delete task') : null));
+}
+let DEL = null;
+function confirmDel(x) { if (DEL === x.id) { DEL = null; return true; } DEL = x.id; toast('Press Delete task again to delete it for good.'); setTimeout(() => { DEL = null; }, 4000); return false; }
+
+/* ---------- small forms in a box ---------- */
+function modal() {
+  const m = S.modal, B = S.B, close = () => { S.modal = null; render(); };
+  const box = (title, body) => el('div', { class: 'scrim top', onclick: (ev) => { if (ev.target.classList.contains('scrim')) close(); } }, el('div', { class: 'box', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, el('div', { class: 'dh' }, el('h2', { text: title }), el('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: close }, ic('x'))), body));
+  const done = async (p) => { const r = await p; if (r) { S.modal = null; render(); } };
+  const teamSel = (name, val) => el('select', { name, required: true }, el('option', { value: '', text: 'Choose a team…' }), B.teams.filter((t) => t.active && (B.me.top || B.me.leadOf.includes(t.id))).map((t) => el('option', { value: t.id, selected: val === t.id, text: t.name })));
+  const personSel = (name, val) => el('select', { name }, B.people.map((p) => el('option', { value: p.email, selected: (val || B.me.email) === p.email, text: p.email === B.me.email ? p.name + ' (me)' : p.name })));
+  if (m.kind === 'task') {
+    const proj = m.project && B.projects.find((p) => p.id === m.project), D = m.draft || {};
+    const toOk = D.to && (D.to === B.me.email || B.direct.includes(D.to) || B.ask.includes(D.to));
+    const toVal = toOk ? D.to : D.team ? 'team:' + D.team : B.me.email;
+    return box('New task', el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); const f = ev.target, to = f.to.value; const a = { title: f.t.value, notes: f.n.value, due: f.d.value, pri: f.p.value, project: f.pr.value, checks: f.c.value.split('\n').filter((s) => s.trim()) };
+      if (to.startsWith('team:')) a.team = to.slice(5); else { a.to = to; if (proj) a.team = proj.team; else if (to && to !== B.me.email) { const tt = B.teams.find((t) => t.active && t.members.concat(t.leads).includes(to) && (B.me.teams.includes(t.id) || B.me.top)); if (tt) a.team = tt.id; } }
+      if (f.l.value.trim()) a.link = { id: f.l.value.trim() };
+      a.repeat = f.rp.value; if (m.draft) a.ai = true;
+      done(api('add', a, to.startsWith('team:') ? 'Sent to the team inbox' : !to || to === B.me.email || B.direct.includes(to) ? 'Task added' : 'Asked. They will accept or decline.')); } },
+      m.draft ? el('div', { class: 'note ai-note' }, ic('spark', 'ai'), ' Filled in from: "' + m.said + '". Check it, then add it.', D.to && !toOk ? el('p', { class: 'small', text: who(D.to) + ' is not in your team, so this would go to their team\'s inbox. Choose it below.' }) : null) : null,
+      el('label', { for: 'nt', text: 'What needs doing' }), el('input', { id: 'nt', name: 't', required: true, maxlength: '140', placeholder: 'Start with a verb: Call…, Send…, Fix…', value: D.title || '' }),
+      el('label', { for: 'nto', text: 'Who does it' }), el('select', { id: 'nto', name: 'to' }, el('option', { value: B.me.email, text: 'Me' }),
+        el('optgroup', { label: 'Give directly' }, B.direct.filter((p) => p !== B.me.email).map((p) => el('option', { value: p, selected: toVal === p, text: who(p) }))),
+        B.ask.length ? el('optgroup', { label: 'Ask a teammate (they accept or decline)' }, B.ask.map((p) => el('option', { value: p, selected: toVal === p, text: who(p) }))) : null,
+        el('optgroup', { label: 'Send to a team inbox' }, B.teams.filter((t) => t.active).map((t) => el('option', { value: 'team:' + t.id, selected: toVal === 'team:' + t.id, text: t.name + ' inbox' })))),
+      el('div', { class: 'three' }, el('div', null, el('label', { for: 'nd', text: 'Due' }), el('input', { id: 'nd', name: 'd', type: 'date', value: D.due || '' })), el('div', null, el('label', { for: 'np', text: 'Priority' }), el('select', { id: 'np', name: 'p' }, [[1, 'P1 · urgent'], [2, 'P2 · normal'], [3, 'P3 · when there is time']].map(([v, t]) => el('option', { value: String(v), selected: (D.pri || 2) === v, text: t })))),
+        el('div', null, el('label', { for: 'nrp', text: 'Repeats' }), el('select', { id: 'nrp', name: 'rp' }, [['', 'No'], ['weekly', 'Every week'], ['monthly', 'Every month']].map(([v, t]) => el('option', { value: v, selected: (D.repeat || '') === v, text: t }))))),
+      el('label', { for: 'npr', text: 'Project' }), el('select', { id: 'npr', name: 'pr' }, el('option', { value: '', text: 'None' }), B.projects.filter((p) => p.status === 'active').map((p) => el('option', { value: p.id, selected: m.project === p.id, text: p.name }))),
+      el('label', { for: 'nn', text: 'Notes (optional)' }), el('textarea', { id: 'nn', name: 'n', rows: '3', maxlength: '3000', value: D.notes || '' }),
+      el('label', { for: 'nc', text: 'Checklist (optional, one step per line)' }), el('textarea', { id: 'nc', name: 'c', rows: '3', value: (D.checks || []).join('\n') }),
+      el('label', { for: 'nl', text: 'Link to a student or consultancy (optional)' }), el('input', { id: 'nl', name: 'l', maxlength: '40', placeholder: 'e.g. STU-0012' }),
+      el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Add task'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel'))));
+  }
+  if (m.kind === 'decline') return box('Decline this task', el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); done(api('answer', { id: m.id, yes: false, why: ev.target.w.value }, 'Declined. It is back with them.')); } }, el('label', { for: 'dw', text: 'Why? They will see this.' }), el('input', { id: 'dw', name: 'w', required: true, maxlength: '200', placeholder: 'e.g. Not my city. Try Neha.' }), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Decline'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel'))));
+  if (m.kind === 'wait') return box('Blocked: waiting on…', el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); done(api('status', { id: m.id, status: 'waiting', waitOn: ev.target.w.value }, 'Marked as waiting')); } }, el('label', { for: 'ww', text: 'Who or what is it waiting on?' }), el('input', { id: 'ww', name: 'w', required: true, maxlength: '100', placeholder: 'e.g. Siddharth to approve, partner to send documents' }), el('p', { class: 'muted small', text: 'It shows on the Team board and in the weekly review, so the right person can unblock it.' }), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Mark as waiting'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel'))));
+  if (m.kind === 'project') { const plan = m.plan || []; return box('New project', el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); const f = ev.target; const tasks = Array.from(f.querySelectorAll('.planrow')).map((r) => ({ title: r.querySelector('[name=pt]').value, day: Number(r.querySelector('[name=pdy]').value) || 0, pri: Number(r.querySelector('[name=ppr]').value) || 2 })).filter((t) => t.title.trim()); done(api('pNew', { name: f.n.value, team: f.t.value, lead: f.l.value, due: f.d.value, about: f.a.value, template: tasks.length ? '' : f.tp.value, start: f.s.value, tasks, ai: tasks.length > 0 }, 'Project started')); } },
+    el('label', { for: 'pt', text: 'Start from' }), el('select', { id: 'pt', name: 'tp', onchange: (ev) => { const t = B.templates.find((x) => x.id === ev.target.value), n = document.getElementById('pn'); if (t && !n.value) n.value = t.name + ': '; } }, el('option', { value: '', text: 'Blank project' }), B.templates.map((t) => el('option', { value: t.id, text: t.name + ' (' + t.n + ' tasks)' }))),
+    el('label', { for: 'pn', text: 'Project name' }), el('input', { id: 'pn', name: 'n', required: true, maxlength: '100', placeholder: 'e.g. Onboard Global Edu Pune', value: m.name || '' }),
+    el('div', { class: 'two' }, el('div', null, el('label', { for: 'pteam', text: 'Team' }), Object.assign(teamSel('t', m.team), { id: 'pteam' })), el('div', null, el('label', { for: 'pl', text: 'Project lead' }), Object.assign(personSel('l', m.lead), { id: 'pl' }))),
+    el('div', { class: 'two' }, el('div', null, el('label', { for: 'ps', text: 'Start date (tasks are dated from it)' }), el('input', { id: 'ps', name: 's', type: 'date', value: m.start || B.today })), el('div', null, el('label', { for: 'pd', text: 'End date (optional)' }), el('input', { id: 'pd', name: 'd', type: 'date', value: m.due || '' }))),
+    el('label', { for: 'pa', text: 'What is it for? (optional)' }), el('textarea', { id: 'pa', name: 'a', rows: '3', maxlength: '1500', value: m.about || '' }),
+    B.ai.plan ? el('div', { class: 'planbox' }, el('div', { class: 'ph' }, el('b', { text: plan.length ? 'Tasks drafted by AI (' + plan.length + ', editable)' : 'Or let AI draft the tasks' }), el('button', { class: 'btn ai sm', type: 'button', onclick: async (ev) => { const f = ev.target.closest('form'); if (!f.n.value.trim() || !f.t.value) { toast('Name the project and choose the team first.', true); return; } const d = await ai('plan', { name: f.n.value, about: f.a.value, team: f.t.value, start: f.s.value, due: f.d.value, fresh: plan.length > 0 }, ev.currentTarget); if (d) { S.modal = Object.assign({}, m, { plan: d.tasks, note: d.note, name: f.n.value, about: f.a.value, team: f.t.value, lead: f.l.value, start: f.s.value, due: f.d.value }); render(); } } }, ic('spark'), plan.length ? 'Draft again' : 'Draft tasks with AI')),
+      m.note ? el('p', { class: 'muted small', text: m.note }) : null,
+      plan.map((t, k) => el('div', { class: 'planrow' }, el('input', { name: 'pt', value: t.title, maxlength: '140', 'aria-label': 'Task ' + (k + 1) }), el('label', { class: 'dayin' }, 'Day ', el('input', { name: 'pdy', type: 'number', min: '0', max: '365', value: String(t.day), 'aria-label': 'Days after the start' })), el('select', { name: 'ppr', 'aria-label': 'Priority' }, [1, 2, 3].map((v) => el('option', { value: String(v), selected: t.pri === v, text: 'P' + v }))), el('button', { class: 'x sm', type: 'button', 'aria-label': 'Remove this task', onclick: (ev) => ev.currentTarget.closest('.planrow').remove() }, ic('x')))),
+      plan.length ? el('p', { class: 'muted small', text: 'These replace the template.' }) : null) : null,
+    el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Start project'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel')))); }
+  if (m.kind === 'try') { const i = B.ideas.find((x) => x.id === m.id), plan = m.plan || []; return box('Try it: make "' + i.title + '" a project', el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); const f = ev.target; const tasks = Array.from(f.querySelectorAll('.planrow')).map((r) => ({ title: r.querySelector('[name=pt]').value, day: Number(r.querySelector('[name=pdy]').value) || 0, pri: Number(r.querySelector('[name=ppr]').value) || 2 })).filter((t) => t.title.trim()); done(api('iDecide', { id: m.id, state: 'try', team: f.t.value, lead: f.l.value, due: f.d.value, why: f.w.value, tasks, ai: tasks.length > 0 }, 'It is a project now')); } },
+    el('div', { class: 'two' }, el('div', null, el('label', { for: 'tt', text: 'Team' }), Object.assign(teamSel('t', m.team), { id: 'tt' })), el('div', null, el('label', { for: 'tl', text: 'Who leads it' }), Object.assign(personSel('l', m.lead), { id: 'tl' }))),
+    el('label', { for: 'td', text: 'Try it until' }), el('input', { id: 'td', name: 'd', type: 'date', value: m.due || addDays(B.today, 30) }),
+    el('label', { for: 'tw', text: 'A note for the team (optional)' }), el('input', { id: 'tw', name: 'w', maxlength: '300', placeholder: 'e.g. One month. Judge it by leads a week.', value: m.w || '' }),
+    el('div', { class: 'planbox' }, el('div', { class: 'ph' }, el('b', { text: 'The plan' + (plan.length ? ' (' + plan.length + ' tasks, editable)' : '') }), el('button', { class: 'btn ai sm', type: 'button', onclick: async (ev) => { const f = ev.target.closest('form'); if (!f.t.value) { toast('Choose the team first.', true); return; } const d = await ai('plan', { id: m.id, team: f.t.value, due: f.d.value, fresh: plan.length > 0 }, ev.currentTarget); if (d) { S.modal = Object.assign({}, m, { plan: d.tasks, note: d.note, team: f.t.value, lead: f.l.value, due: f.d.value, w: f.w.value }); render(); } } }, ic('spark'), plan.length ? 'Draft again' : 'Draft the plan with AI')),
+      m.note ? el('p', { class: 'muted small', text: m.note }) : null,
+      plan.length ? plan.map((t, k) => el('div', { class: 'planrow' }, el('input', { name: 'pt', value: t.title, maxlength: '140', 'aria-label': 'Task ' + (k + 1) }), el('label', { class: 'dayin' }, 'Day ', el('input', { name: 'pdy', type: 'number', min: '0', max: '365', value: String(t.day), 'aria-label': 'Days after the start' })), el('select', { name: 'ppr', 'aria-label': 'Priority' }, [1, 2, 3].map((v) => el('option', { value: String(v), selected: t.pri === v, text: 'P' + v }))), el('button', { class: 'x sm', type: 'button', 'aria-label': 'Remove this task', onclick: (ev) => ev.currentTarget.closest('.planrow').remove() }, ic('x'))))
+        : el('p', { class: 'muted small', text: 'Optional. AI drafts the tasks to run this as an experiment, ending with writing down the result. Or start empty and add tasks yourself.' })),
+    el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Start the project'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel')))); }
+  if (m.kind === 'why') return box({ later: 'Later', no: 'Not now', new: 'Reopen' }[m.state] + ': a short reason', el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); done(api('iDecide', { id: m.id, state: m.state, why: ev.target.w.value }, 'Saved')); } }, el('label', { for: 'yw', text: 'Reason (whoever posted it is emailed)' }), el('input', { id: 'yw', name: 'w', maxlength: '300' }), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Save'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel'))));
+  if (m.kind === 'result') return box('What happened?', el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); done(api('iResult', { id: m.id, result: ev.target.r.value }, 'Result saved')); } }, el('label', { for: 'rr', text: 'The result, and what we learned' }), el('textarea', { id: 'rr', name: 'r', rows: '4', maxlength: '1500', value: m.text || '' }), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Save'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel'))));
+  if (m.kind === 'icomments') { const i = B.ideas.find((x) => x.id === m.id); return box(i.title, el('div', { class: 'frm' }, i.comments.length ? i.comments.map((c) => el('div', { class: 'cmt' }, el('span', { class: 'av s', text: ini(c.by) }), el('div', null, el('b', { text: who(c.by) }), el('small', { class: 'muted', text: ' · ' + ago(c.t) }), el('p', { class: 'pre', text: c.text })))) : el('p', { class: 'empty', text: 'No comments yet.' }),
+    el('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); if (ev.target.m.value.trim()) api('iComment', { id: m.id, text: ev.target.m.value }); } }, el('input', { name: 'm', placeholder: 'Add a thought', maxlength: '1500' }), el('button', { class: 'btn sm', type: 'submit' }, 'Send')))); }
+  if (m.kind === 'many') {
+    const fails = m.fails || {};
+    return box('Check ' + m.items.length + ' tasks, then add them', el('form', { class: 'frm', onsubmit: async (ev) => { ev.preventDefault(); const rows = Array.from(ev.target.querySelectorAll('.mrow'));
+      const items = rows.map((r) => itemFrom(r.querySelector('[name=w]').value, { ai: true, title: r.querySelector('[name=t]').value, due: r.querySelector('[name=d]').value, pri: r.querySelector('[name=p]').value, repeat: r.querySelector('[name=rp]').value, notes: r.dataset.notes || '', checks: JSON.parse(r.dataset.checks || '[]') }));
+      const r = await api('addMany', { items }); if (!r) return;
+      const bad = {}, left = []; r.made.forEach((x, i) => { if (!x.ok) { bad[left.length] = x.error; left.push(Object.assign({}, m.items[rows[i].dataset.i], { title: items[i].title, due: items[i].due, pri: Number(items[i].pri), repeat: items[i].repeat, where: rows[i].querySelector('[name=w]').value })); } });
+      const n = r.made.filter((x) => x.ok).length;
+      if (!left.length) { toast(n + ' tasks added'); S.modal = null; } else { toast(n + ' added. ' + left.length + ' need a change.', true); S.modal = { kind: 'many', items: left, said: m.said, fails: bad }; }
+      render(); } },
+      el('div', { class: 'note ai-note' }, ic('spark', 'ai'), ' Sorted from what you wrote. Change anything, remove what you don\'t want, then add them all.'),
+      el('div', { class: 'mlist' }, m.items.map((d, i) => { const w0 = d.where || whereFor(d); return el('div', { class: 'mrow' + (fails[i] ? ' bad' : ''), 'data-i': String(i), 'data-notes': d.notes || '', 'data-checks': JSON.stringify(d.checks || []) },
+        el('div', { class: 'mtop' }, el('input', { name: 't', value: d.title, maxlength: '140', required: true, 'aria-label': 'Task ' + (i + 1) }), el('button', { class: 'x sm', type: 'button', 'aria-label': 'Remove this task', onclick: (ev) => { const r = ev.currentTarget.closest('.mrow'); r.remove(); } }, ic('x'))),
+        el('div', { class: 'mfields' }, el('select', { name: 'w', 'aria-label': 'Who does it' }, whoOptions(w0)), el('input', { name: 'd', type: 'date', value: d.due || '', 'aria-label': 'Due' }), el('select', { name: 'p', 'aria-label': 'Priority' }, [1, 2, 3].map((v) => el('option', { value: String(v), selected: (d.pri || 2) === v, text: 'P' + v }))), el('select', { name: 'rp', 'aria-label': 'Repeats' }, [['', 'Once'], ['weekly', 'Weekly'], ['monthly', 'Monthly']].map(([v, t]) => el('option', { value: v, selected: (d.repeat || '') === v, text: t })))),
+        d.to && w0.startsWith('team:') && !d.team ? el('p', { class: 'small muted', text: who(d.to) + ' is not in your team, so it goes to their team inbox.' }) : null,
+        d.notes ? el('p', { class: 'small muted', text: d.notes }) : null,
+        fails[i] ? el('p', { class: 'small red', text: fails[i] }) : null); })),
+      el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Add all'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel'))));
+  }
+  if (m.kind === 'challenge') return box('Question of the week', el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); done(api('challenge', { q: ev.target.q.value }, ev.target.q.value.trim() ? 'Question set' : 'Question cleared')); } }, el('label', { for: 'cq', text: 'One question for the whole team' }), el('input', { id: 'cq', name: 'q', maxlength: '200', value: B.challenge ? B.challenge.q : '', placeholder: 'e.g. How do we get 50 more Pune students in January?' }), el('p', { class: 'muted small', text: 'Make it specific: a number, a city, a deadline. Leave it empty to clear it.' }), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Save'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel'))));
+  if (m.kind === 'brain') {
+    const res = m.res;
+    return box('Brainstorm with AI', el('form', { class: 'frm', onsubmit: async (ev) => { ev.preventDefault(); const f = ev.target;
+      if (!res) { const d = await ai('brainstorm', { more: f.more.value, fresh: !!m.again }, f.querySelector('button[type=submit]')); if (d) { S.modal = { kind: 'brain', res: d }; render(); } return; }
+      const pick = Array.from(f.querySelectorAll('input[name=pick]:checked')).map((x) => res.ideas[Number(x.value)]); if (!pick.length) { toast('Tick the ideas to post.', true); return; }
+      for (const i of pick) { const r = await api('iNew', Object.assign({ ai: true }, i)); if (!r) return; }
+      toast(pick.length + (pick.length > 1 ? ' ideas' : ' idea') + ' posted for votes'); S.modal = null; render(); } },
+      el('p', { class: 'q', text: '"' + (res ? res.q : B.challenge.q) + '"' }),
+      !res ? [el('p', { class: 'muted small', text: B.ai.numbers ? 'AI looks at your real numbers (totals only, never anyone\'s name or number) and the ideas already on the board, then suggests 6 to 8 ideas.' : 'AI uses how SML works and the ideas already on the board, then suggests 6 to 8 ideas.' }), el('label', { for: 'bm', text: 'Anything it should know? (optional)' }), el('input', { id: 'bm', name: 'more', maxlength: '500', placeholder: 'e.g. We have ₹20,000 and two people for this' })]
+        : [res.note ? el('div', { class: 'note ai-note', text: res.note }) : null, el('div', { class: 'blist' }, res.ideas.map((i, k) => el('label', { class: 'bidea' }, el('input', { type: 'checkbox', name: 'pick', value: String(k) }), el('div', null, el('div', { class: 'ph' }, el('b', { text: i.title }), iceChips(Object.assign({ score: i.ice ? Math.round((i.ice.impact + i.ice.confidence + i.ice.ease) / 3 * 10) / 10 : null }, i))), el('p', { class: 'small', text: i.text }), el('p', { class: 'small muted' }, el('b', { text: 'Expect: ' }), i.hyp, el('b', { text: ' · This week: ' }), i.steps[0] || '')))))],
+      el('div', { class: 'btns' }, el('button', { class: 'btn ' + (res ? 'primary' : 'ai'), type: 'submit' }, res ? 'Post the ones I ticked' : [ic('spark'), 'Brainstorm']), res ? el('button', { class: 'btn ghost', type: 'button', onclick: () => { S.modal = { kind: 'brain', again: true }; render(); } }, 'Try again') : null, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Close'))));
+  }
+  if (m.kind === 'ice') { const i = B.ideas.find((x) => x.id === m.id); return box('Score: ' + i.title, el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); done(api('iIce', { id: m.id, ice: readIce(ev.target) }, 'Scored')); } }, el('p', { class: 'muted small', text: 'Impact: how much it could move bookings or signed partners. Confidence: how sure we are it works. Ease: how easy for this team (10 = very easy).' }), iceInputs(i.ice), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Save'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel')))); }
+  if (m.kind === 'team') {
+    const t = m.id ? B.teams.find((x) => x.id === m.id) : { name: '', about: '', leads: [], members: [], active: true };
+    return box(m.id ? 'Edit ' + t.name : 'New team', el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); const f = ev.target, pick = (n) => Array.from(f.querySelectorAll('input[name=' + n + ']:checked')).map((i) => i.value); done(api('teamSave', { id: m.id, name: f.n.value, about: f.a.value, leads: pick('ld'), members: pick('mb'), active: !f.off.checked }, 'Team saved')); } },
+      el('label', { for: 'tn', text: 'Team name' }), el('input', { id: 'tn', name: 'n', required: true, maxlength: '60', value: t.name }),
+      el('label', { for: 'ta', text: 'What the team owns' }), el('input', { id: 'ta', name: 'a', maxlength: '200', value: t.about }),
+      el('div', { class: 'ptable' }, el('div', { class: 'pth' }, el('span', { text: 'Person' }), el('span', { text: 'Member' }), el('span', { text: 'Lead' })),
+        B.people.map((p) => el('div', { class: 'ptr' }, el('span', null, el('span', { class: 'av s', text: ini(p.email) }), p.name, el('small', { class: 'muted', text: ' ' + p.email })), el('input', { type: 'checkbox', name: 'mb', value: p.email, checked: t.members.includes(p.email), 'aria-label': p.name + ' is a member' }), el('input', { type: 'checkbox', name: 'ld', value: p.email, checked: t.leads.includes(p.email), 'aria-label': p.name + ' leads the team' })))),
+      el('p', { class: 'muted small', text: 'People come from the B2C Desk and the Partner Desk teams. To add someone new, add them on a desk first.' }),
+      m.id ? el('label', { class: 'tog' }, el('input', { type: 'checkbox', name: 'off', checked: !t.active }), el('span', { text: 'Switch this team off (its tasks stay)' })) : el('input', { type: 'hidden', name: 'off' }),
+      el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Save team'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel'))));
+  }
+  return null;
+}
+
+/* ---------- page frame ---------- */
+const TABS = [['my', 'My Day'], ['board', 'Team board'], ['projects', 'Projects'], ['ideas', 'Ideas'], ['review', 'Weekly review'], ['teams', 'Teams']];
+function head(title, sub, right) { return el('header', { class: 'vh' }, el('div', null, el('h1', { text: title }), sub ? el('p', { class: 'muted', text: sub }) : null), el('div', { class: 'vr' }, right || null, S.view !== 'teams' && !(S.view === 'projects' && S.proj) ? el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'task', project: '' }; render(); setTimeout(() => { const i = document.getElementById('nt'); if (i) i.focus(); }, 0); } }, ic('plus'), 'New task') : null)); }
+function render() {
+  const root = document.getElementById('app'); root.textContent = '';
+  if (S.gate === 'login' || !S.B) {
+    root.append(el('div', { class: 'gate' }, el('div', { class: 'card' }, el('h1', { text: S.gate === 'login' ? 'Sign in first' : 'Loading your tasks…' }), S.gate === 'login' ? el('p', { class: 'muted' }, 'Tasks opens with your CRM sign-in. ', el('a', { href: C.crm, text: 'Go to the CRM' }), ' and sign in, then come back.') : null)));
+    return;
+  }
+  const views = { my: vMy, board: vBoard, projects: vProjects, ideas: vIdeas, review: vReview, teams: vTeams };
+  root.append(...[
+    !EMBED ? el('nav', { class: 'tabs', 'aria-label': 'Tasks' }, el('a', { class: 'tbrand', href: C.crm }, 'Sort My Living ', el('b', { text: 'Tasks' })), TABS.map(([v, l]) => el('button', { type: 'button', class: S.view === v ? 'on' : '', 'aria-current': S.view === v ? 'page' : null, onclick: () => { S.view = v; S.proj = null; render(); window.scrollTo(0, 0); } }, l))) : null,
+    el('main', { class: 'wrap' }, views[S.view]())].filter(Boolean));
+  const x = S.open && S.B.tasks.find((t) => t.id === S.open); if (S.open && !x) S.open = null;
+  if (x) root.append(drawer(x));
+  if (S.modal) { const md = modal(); if (md) root.append(md); }
+  document.body.classList.toggle('locked', !!(x || S.modal));
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.modal || S.open)) { if (S.modal) S.modal = null; else S.open = null; render(); } });
+if (EMBED) window.addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || e.data.sml !== 1 || e.data.to !== 'tk') return; if (VIEWS.includes(e.data.view)) { S.view = e.data.view; S.proj = null; S.open = null; render(); window.scrollTo(0, 0); report(); } if (e.data.refresh) api('boot'); });
+/* other people's changes: look again every minute while the page is on screen */
+const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+setInterval(() => { if (document.visibilityState === 'visible' && S.B && !S.modal && !S.open && !S.busy && !typing()) api('boot'); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.B) api('boot'); });
+render(); api('boot');
+
+</script>
+</body>
+</html>
