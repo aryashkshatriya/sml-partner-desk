@@ -279,6 +279,7 @@ table.genrates tbody tr{border-bottom:1px solid #D5D8DC}
 .pp-booked{background:var(--good-soft);border-left:4px solid var(--good);border-radius:10px;padding:10px 12px;margin-top:10px}
 .pp-tl{list-style:none;margin:8px 0 0;padding:0 0 0 14px;border-left:2px solid var(--line);display:grid;gap:10px}
 @media (max-width:900px){ .pp-split{grid-template-columns:1fr} .pp-detail{position:static} }
+.btn-spin{display:inline-block;width:15px;height:15px;margin-right:8px;vertical-align:-3px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:btnspin .7s linear infinite}@keyframes btnspin{to{transform:rotate(360deg)}}button.is-loading,.btn.is-loading{opacity:.85!important;cursor:progress!important;pointer-events:none}
 
 </style>
 </head>
@@ -292,7 +293,7 @@ table.genrates tbody tr{border-bottom:1px solid #D5D8DC}
 /* First-login terms. Draft wording: have a lawyer review before the team accepts it. Lines starting with "## " are headings. */
 const DEFAULT_TERMS = [
   '## Partner Desk: confidentiality, acceptable use and privacy notice',
-  'This system belongs to SortMyLiving Private Limited ("Sort My Living"). By accepting, you agree to everything below each time you use it. If you do not agree, do not sign in.',
+  'This system belongs to SortMyLiving Private Limited and Sort My Travel, a partnership firm (each of them, and both together, "Sort My Living" in these terms). By accepting, you agree to everything below with both of them, each time you use it. If you do not agree, do not sign in.',
   '## Who these terms apply to',
   'These terms bind every person who is given access to this system, for any reason and for any length of time. They apply whether or not you are an employee of Sort My Living, whether or not you have any written contract, engagement or other agreement with Sort My Living, and whether you are a founder, employee, intern, freelancer, consultant, contractor, adviser, agency staff member, or anyone else. Being given access and selecting "I agree" is enough to make these terms binding on you personally. They stand on their own and do not depend on any other agreement existing.',
   '## 1. Everything here is confidential',
@@ -1780,6 +1781,8 @@ const S = { token: null, device: null, gate: null, loginMsg: '', login: { step: 
 const isMgr = () => S.boot && ['admin', 'lead'].includes(S.boot.me.role);
 const ROLE = { admin: 'Admin', lead: 'Team lead', rep: 'Rep', founder: 'Co-founder' };
 let pending = 0;
+/* sign-in buttons: show a spinner and lock the button while the server works, so nobody presses it twice */
+function holdBtn(ev, text) { const f = ev && ev.target && ev.target.closest ? ev.target.closest('form') : null; const b = (ev && ev.submitter) || (f && f.querySelector('[type=submit]')) || (ev && ev.currentTarget && ev.currentTarget.tagName === 'BUTTON' ? ev.currentTarget : null); if (!b) return () => {}; const old = b.textContent; b.disabled = true; b.setAttribute('aria-busy', 'true'); b.classList.add('is-loading'); b.textContent = ''; const s = document.createElement('span'); s.className = 'btn-spin'; s.setAttribute('aria-hidden', 'true'); b.append(s, document.createTextNode(text)); return () => { if (!b.isConnected) return; b.disabled = false; b.removeAttribute('aria-busy'); b.classList.remove('is-loading'); b.textContent = old; }; }
 function busy(d) { pending = Math.max(0, pending + d); document.body.classList.toggle('busy', pending > 0); }
 function server(fn) { const args = Array.prototype.slice.call(arguments, 1);
   if (!GAS) { /* own-domain page: call the Google back end with no Google sign-in attached, so it behaves the same in every browser */
@@ -1866,16 +1869,16 @@ function vLogin() {
   const L = S.login, demo = !LIVE;
   const err = el('div', { class: 'err', role: 'alert', text: S.loginMsg || '' }); S.loginMsg = '';
   const form = L.step === 'email'
-    ? el('form', { onsubmit: async (e) => { e.preventDefault(); const email = document.getElementById('lg_e').value.trim(); if (demo) { L.email = email || 'you@example.com'; L.step = 'code'; render(); return; } busy(1); try { const r = await server('authStart', email); if (!r.ok) { err.textContent = r.error; return; } L.email = email; L.step = 'code'; L.note = r.message; render(); } catch (x) { err.textContent = x.message; } finally { busy(-1); } } },
+    ? el('form', { onsubmit: async (e) => { e.preventDefault(); if (L.sending) return; const email = document.getElementById('lg_e').value.trim(); if (demo) { L.email = email || 'you@example.com'; L.step = 'code'; render(); return; } L.sending = true; const done = holdBtn(e, 'Sending your code…'); busy(1); try { const r = await server('authStart', email); if (!r.ok) { err.textContent = r.error; return; } L.email = email; L.step = 'code'; L.note = r.message; render(); } catch (x) { err.textContent = x.message; } finally { L.sending = false; done(); busy(-1); } } },
         field('Work email', input({ id: 'lg_e', type: 'email', required: true, autocomplete: 'email', placeholder: 'name@sortmyliving.com', value: L.email })), err, el('button', { class: 'btn primary', type: 'submit', style: { width: '100%' }, text: 'Email me a sign-in code' }))
-    : el('form', { onsubmit: async (e) => { e.preventDefault(); const code = document.getElementById('lg_c').value.trim(); if (demo) { S.demoLogin = false; render(); toast('Preview only. In the live version this checks the emailed code and your device.'); return; } busy(1); try { const r = await server('authVerify', L.email, code, S.device, navigator.userAgent); if (!r.ok) { err.textContent = r.error; return; } S.token = r.token; stash('sml_pd_token', r.token); S.login = { step: 'email', email: '' }; await refresh(); } catch (x) { err.textContent = x.message; } finally { busy(-1); } } },
+    : el('form', { onsubmit: async (e) => { e.preventDefault(); const code = document.getElementById('lg_c').value.trim(); if (demo) { S.demoLogin = false; render(); toast('Preview only. In the live version this checks the emailed code and your device.'); return; } if (L.sending) return; L.sending = true; const done = holdBtn(e, 'Signing you in…'); busy(1); try { const r = await server('authVerify', L.email, code, S.device, navigator.userAgent); if (!r.ok) { err.textContent = r.error; return; } S.token = r.token; stash('sml_pd_token', r.token); S.login = { step: 'email', email: '' }; await refresh(); } catch (x) { err.textContent = x.message; } finally { L.sending = false; done(); busy(-1); } } },
         el('p', { class: 'small muted', text: demo ? 'Preview: in the live version a 6-digit code is emailed to ' + L.email + '. Enter anything to continue.' : (L.note || 'Enter the 6-digit code we emailed you.') }),
         field('6-digit code', input({ id: 'lg_c', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, required: true, style: { letterSpacing: '.4em', fontSize: '22px', textAlign: 'center' } })), err,
         el('button', { class: 'btn primary', type: 'submit', style: { width: '100%' }, text: 'Sign in' }), el('button', { class: 'btn ghost', type: 'button', style: { width: '100%' }, onclick: () => { L.step = 'email'; render(); }, text: 'Use a different email' }));
   form.className = 'gate-form';
   return el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('div', { class: 'brand', style: { padding: 0, color: 'var(--ink)' } }, el('div', { class: 'mark', style: { border: '1px solid var(--line)' } }, el('img', { src: LOGO, alt: '' })), el('div', null, el('b', { text: 'Partner Desk' }), el('span', { class: 'muted small', text: 'Sort My Living' }))),
     el('h1', { text: 'Sign in' }), el('p', { class: 'muted', text: 'Only people added by the admin can sign in, and only from their registered devices. Every sign-in is recorded.' }), form,
-    LIVE && stash('sml_pd_trust') ? el('button', { class: 'btn', type: 'button', style: { width: '100%', marginTop: '10px' }, onclick: async () => { busy(1); try { if (await trustedIn(null)) await refresh(); else render(); } finally { busy(-1); } }, text: 'Continue as admin on this trusted device' }) : null,
+    LIVE && stash('sml_pd_trust') ? el('button', { class: 'btn', type: 'button', style: { width: '100%', marginTop: '10px' }, onclick: async (ev) => { const done = holdBtn(ev, 'Signing you in…'); busy(1); try { if (await trustedIn(null)) await refresh(); else render(); } finally { done(); busy(-1); } }, text: 'Continue as admin on this trusted device' }) : null,
     demo ? btn('Back to the preview', () => { S.demoLogin = false; render(); }, 'ghost sm') : null));
 }
 function vTerms() {

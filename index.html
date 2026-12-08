@@ -95,7 +95,7 @@ input:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--b
 .kick{display:inline-block;font:600 12px Poppins,Lato,sans-serif;letter-spacing:.04em;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:6px 12px;margin-bottom:16px}
 .tl-copy h1{font-size:46px;line-height:1.1;letter-spacing:-.02em} .lead{font-size:18px;color:var(--muted);line-height:1.55;margin:16px 0 18px;max-width:520px}
 .ticks{list-style:none;padding:0;margin:0;display:grid;gap:8px} .ticks li{display:flex;gap:10px;align-items:center;color:var(--ink)} .ticks li::before{content:"✓";width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#ECFDF3;color:#067647;font-size:12px;font-weight:700;flex:none}
-.tl .card h2{font-size:22px;margin-bottom:6px} button.primary.wide{width:100%}
+.tl .card h2{font-size:22px;margin-bottom:6px} button.primary.wide{width:100%} .btn-spin{display:inline-block;width:15px;height:15px;margin-right:8px;vertical-align:-3px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:btnspin .7s linear infinite}@keyframes btnspin{to{transform:rotate(360deg)}}button.is-loading,.btn.is-loading{opacity:.85!important;cursor:progress!important;pointer-events:none}
 .tl-stage{max-width:1000px;margin:24px auto 0;padding:0 28px 40px;perspective:1600px}
 .win{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(16,40,80,.25),0 8px 20px rgba(16,40,80,.06)}
 .wbar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);background:#FBFCFD} .wbar i{width:9px;height:9px;border-radius:50%;background:#E4E7EC} .wbar span{margin-left:10px;font-size:12px;color:var(--muted)}
@@ -385,14 +385,19 @@ function gate() {
   else { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('shown'); io.unobserve(e.target); } }), { threshold: 0.15 }); setTimeout(() => nodes.forEach((x) => io.observe(x)), 0); }
   return page;
 }
+/* sign-in buttons: show a spinner and lock the button while the server works, so nobody presses it twice */
+function holdBtn(ev, text) { const f = ev && ev.target && ev.target.closest ? ev.target.closest('form') : null; const b = (ev && ev.submitter) || (f && f.querySelector('[type=submit]')) || (ev && ev.currentTarget && ev.currentTarget.tagName === 'BUTTON' ? ev.currentTarget : null); if (!b) return () => {}; const old = b.textContent; b.disabled = true; b.setAttribute('aria-busy', 'true'); b.classList.add('is-loading'); b.textContent = ''; const s = document.createElement('span'); s.className = 'btn-spin'; s.setAttribute('aria-hidden', 'true'); b.append(s, document.createTextNode(text)); return () => { if (!b.isConnected) return; b.disabled = false; b.removeAttribute('aria-busy'); b.classList.remove('is-loading'); b.textContent = old; }; }
 async function start(ev) {
-  ev.preventDefault(); const e = document.getElementById('e').value.trim().toLowerCase(); S.email = e; S.err = '';
+  ev.preventDefault(); if (S.sending) return; const e = document.getElementById('e').value.trim().toLowerCase(); S.email = e; S.err = '';
+  S.sending = true; const done = holdBtn(ev, 'Sending your code…');
   try { const r = await call('crmStart', [e]); if (!r.ok) { S.err = r.error; return render(); } S.gate = 'code'; render(); const c = document.getElementById('c'); if (c) c.focus(); }
   catch (x) { S.err = 'The server could not be reached. Check your connection and try again.'; render(); }
+  finally { S.sending = false; done(); }
 }
 async function verify(ev) {
-  ev.preventDefault(); S.err = ''; const code = document.getElementById('c').value.replace(/\D/g, '');
+  ev.preventDefault(); if (S.sending) return; S.err = ''; const code = document.getElementById('c').value.replace(/\D/g, '');
   if (code.length !== 6) { S.err = 'Enter the 6-digit code from the email.'; return render(); }
+  S.sending = true; const done = holdBtn(ev, 'Signing you in…');
   try {
     const r = await call('crmVerify', [S.email, code, DEVB, DEVP, navigator.userAgent]);
     if (!r.ok) { S.err = r.error; return render(); }
@@ -401,6 +406,7 @@ async function verify(ev) {
     S.msg = (r.data.refused || []).length ? 'Some of your access was refused: ' + r.data.refused.join(' ') : '';
     await check();
   } catch (x) { S.err = 'The server could not be reached. Check your connection and try again.'; render(); }
+  finally { S.sending = false; done(); }
 }
 async function check(again) {
   let r; try { r = await call('crmWho', [LS.get(K.b2c), DEVB, LS.get(K.pd), DEVP, LS.get(K.pp)]); } catch (e) { if (!S.who) { S.gate = 'email'; S.err = 'The server could not be reached. Check your connection and reload.'; render(); } return; }
