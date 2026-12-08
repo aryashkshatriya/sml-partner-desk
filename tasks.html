@@ -131,6 +131,8 @@ input,select,textarea{width:100%;min-height:40px;border:1px solid #CBD3DD;border
 const C = window.SML_TASKS; /* { api, keys: { pd }, crm } from the build */
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } } };
 const EMBED = (() => { try { return window.parent !== window && /[?&]embed=1\b/.test(location.search) && document.referrer.indexOf(location.origin) === 0; } catch (e) { return false; } })();
+/* opened on its own on the live site (an old bookmark or link): go to the same place inside the CRM, so there is one look and one sign-in. ?solo=1 keeps the old page. */
+(function toCRM() { try { if (window.parent === window && location.hostname === 'crm.strategichousingcorp.com' && /\/tasks\.html$/.test(location.pathname) && !/[?&]solo=1\b/.test(location.search)) location.replace('/?go=' + encodeURIComponent('tk:' + (new URLSearchParams(location.search).get('view') || 'my'))); } catch (e) { /* stay here */ } })();
 const toCRM = (m) => { if (EMBED) try { window.parent.postMessage(Object.assign({ sml: 1, desk: 'tk' }, m), location.origin); } catch (e) { /* ignore */ } };
 const VIEWS = ['my', 'board', 'projects', 'ideas', 'review', 'teams'];
 const S = { B: null, view: 'my', team: '', who: '', open: null, modal: null, proj: null, busy: false, err: '', gate: null, ideaForm: false, showDone: false };

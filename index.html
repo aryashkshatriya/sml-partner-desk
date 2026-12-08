@@ -156,6 +156,7 @@ const dev = (k) => { let d = LS.get(k); if (!/^[A-Za-z0-9_-]{16,64}$/.test(d || 
 const DEVB = dev(K.devB), DEVP = dev(K.devP);
 const S = { who: null, at: null, counts: { pd: {}, b2c: {}, tk: {} }, gate: 'load', email: '', msg: '', err: '', menu: false, frames: {}, mini: false, glide: null };
 S.mini = LS.get(K.mini) === '1';
+(function () { const g = new URLSearchParams(location.search).get('go'); if (g && /^(pd|b2c|tk|crm):[\w-]*$/.test(g)) { LS.set(K.last, g); try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } } })();
 
 async function call(fn, args) {
   const r = await fetch(C.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
@@ -212,7 +213,7 @@ function menu() {
     groups.push({ label: 'Students', sub: 'Students looking for a home abroad', items: [
       { id: 'b2c:leads', icon: 'people', label: mgr ? 'All students' : 'My students', tip: mgr ? 'Every student lead and the rep working on it' : 'The students you are working on' },
       { id: 'b2c:open', icon: 'inbox', label: mgr ? 'Waiting for a rep' : 'Students to claim', tip: mgr ? 'Students no rep has taken yet' : 'New students in your countries you can take', n: (S.counts.b2c || {}).open },
-      { id: 'b2c:chats', icon: 'phone', label: 'WhatsApp chats', tip: 'Chats with students on the WhatsApp number: bot drafts to check, chats handed to you' },
+      { id: 'b2c:chats', icon: 'phone', label: 'WhatsApp chats', tip: 'Chats with students on the WhatsApp number: the number shows chats that need you', n: (S.counts.b2c || {}).chats },
       mgr ? { id: 'b2c:bookings', icon: 'key', label: 'Bookings', tip: 'Confirmed bookings, rent and commission' } : null,
       mgr ? { id: 'b2c:team', icon: 'globe', label: 'Reps and countries', tip: 'Who handles students from which country' } : null,
       b.role === 'super' ? { id: 'b2c:reports', icon: 'chart', label: 'Homes shared report', tip: 'Homes sent on WhatsApp, by person, partner and home, and how many were booked' } : null, b.role === 'super' ? { id: 'b2c:wabot', icon: 'phone', label: 'WhatsApp assistant', tip: 'The assistant number in partner and supplier groups: groups, questions waiting, payment details' } : null] });

@@ -1768,6 +1768,8 @@ const store = {
 const HOME_DOMAINS = ['strategichousingcorp.com'];
 /* inside the Sort My Living CRM page: no menu of our own; the CRM's left menu says which screen to show, and we tell it where we are */
 const EMBED = (() => { try { return window.parent !== window && /[?&]embed=1\b/.test(location.search) && document.referrer.indexOf(location.origin) === 0; } catch (e) { return false; } })();
+/* opened on its own on the live site (an old bookmark or link): go to the same place inside the CRM, so there is one look and one sign-in. ?solo=1 keeps the old page. */
+(function toCRM() { try { if (window.parent === window && location.hostname === 'crm.strategichousingcorp.com' && /\/pd\.html$/.test(location.pathname) && !/[?&]solo=1\b/.test(location.search)) location.replace('/?go=' + encodeURIComponent('pd:' + (location.hash.slice(1) || 'today'))); } catch (e) { /* stay here */ } })();
 const toCRM = (m) => { if (EMBED) try { window.parent.postMessage(Object.assign({ sml: 1, desk: 'pd' }, m), location.origin); } catch (e) { /* ignore */ } };
 if (EMBED) window.addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || e.data.sml !== 1 || e.data.to !== 'pd') return; if (e.data.view && typeof e.data.view === 'string') go(e.data.view); if (e.data.refresh) refresh(); });
 function framedOk() { try { const a = location.ancestorOrigins; if (!a || !a.length) return true; if (a[a.length - 1] === location.origin) return true; const top = new URL(a[a.length - 1]).hostname; return /(^|\.)google\.com$/.test(top) || /(^|\.)googleusercontent\.com$/.test(top) || HOME_DOMAINS.some((d) => top === d || top.endsWith('.' + d)); } catch (e) { return true; } }
