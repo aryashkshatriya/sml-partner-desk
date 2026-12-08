@@ -255,6 +255,7 @@ function vMy() {
         !m.top.length && !m.lOver.length && !m.lToday.length && !m.week.length && !m.later.length && !m.asks.length ? el('div', { class: 'zero' }, el('b', { text: 'Your list is clear.' }), el('p', { class: 'muted', text: 'Add a task with the New task button, or pick something up from your team\'s inbox on the Team board.' })) : null),
       el('aside', { class: 'side' },
         mailCard(),
+        driveCard(),
         B.viewAs ? null : el('section', { class: 'card' }, el('h3', { text: 'Your update for today' }), el('p', { class: 'muted small', text: 'One line on what you got done. Your team lead sees it, so nobody has to chase you on WhatsApp.' }),
           el('form', { onsubmit: (e) => { e.preventDefault(); api('update', { text: e.target.u.value }, 'Update saved'); } }, el('textarea', { name: 'u', rows: '3', maxlength: '500', placeholder: 'e.g. Called 30 consultancies, 2 contracts out, Pune list done', value: upd ? upd.text : '' }), el('button', { class: 'btn primary sm', type: 'submit' }, upd ? 'Save changes' : 'Post update'))),
         winsCard(6))) ];
@@ -308,6 +309,36 @@ function histLine(H) {
   if (H.state === 'stopped') return 'Import stopped.';
   if (H.state === 'error') return 'Import stopped: ' + H.err;
   return '';
+}
+/* Drive knowledge (full co-founders only): docs and sheets of the company Google accounts, read by the CRM's Google scripts */
+async function drvRun() {
+  if (S.drvRunning) return; S.drvRunning = true;
+  try { for (let n = 0; n < 4000; n++) { const r = await histCall('driveStep'); if (!r) break; S.drv = r.job; render(); if (!r.job || r.job.state !== 'read') break; await new Promise((ok) => setTimeout(ok, r.busy ? 5000 : 500)); } }
+  finally { S.drvRunning = false; if (S.drv && S.drv.state === 'done') { toast('Drive read. AI now knows ' + S.drv.read + ' more documents.'); api('boot'); } if (S.drv && S.drv.state === 'approve') toast('Drive reading reached its $' + S.drv.cap + ' budget. Continue on My Day.'); }
+}
+function drvLine(D) {
+  if (!D) return 'Not read yet.';
+  const errs = Object.entries(D.errs || {}).map(([a, m]) => a.split('@')[0] + ': ' + m).join(' · ');
+  if (D.state === 'counted') return D.n + ' docs and sheets to read' + (D.same ? ' (' + D.same + ' unchanged since last time)' : '') + ', about $' + D.est + ' with Claude Sonnet. Big sheets are skipped.' + (errs ? ' Not reached: ' + errs : '');
+  if (D.state === 'read') return 'Reading Drive: ' + D.i + ' of ' + D.n + ' (' + D.read + ' saved, ' + D.big + ' big and ' + (D.other || 0) + ' not SortMyLiving skipped). $' + D.spent + ' used.' + (D.err ? ' Last problem: ' + D.err : '');
+  if (D.state === 'approve') return 'Paused at ' + D.i + ' of ' + D.n + ': $' + D.spent + ' used, the $' + D.cap + ' budget is reached.';
+  if (D.state === 'done') return 'Read ' + D.read + ' SortMyLiving docs and sheets ($' + D.spent + '); skipped ' + D.big + ' big, ' + (D.other || 0) + ' not about SortMyLiving, ' + D.skipped + ' empty, template or ID files.' + (D.failed ? ' ' + D.failed + ' could not be read.' : '');
+  if (D.state === 'stopped') return 'Stopped at ' + D.i + ' of ' + D.n + '.';
+  if (D.state === 'error') return 'Stopped: ' + D.err;
+  return '';
+}
+function driveCard() {
+  if (S.B.know == null) return null;
+  if (!S.drvLoaded) { S.drvLoaded = true; histCall('driveState').then((r) => { if (r) { S.drv = r.job; S.drvAdmin = r.admin; S.drvAccts = r.readers || []; render(); if (r.job && r.job.state === 'read') drvRun(); } }); }
+  const D = S.drv, A = S.drvAdmin, b = (txt, cls, fn) => el('button', { class: 'btn sm ' + cls, type: 'button', onclick: async (ev) => { ev.currentTarget.disabled = true; await fn(); render(); } }, txt);
+  return el('section', { class: 'card mailcard' }, el('h3', null, ic('spark', 'ai'), 'Company Drive'),
+    el('p', { class: 'muted small', text: 'AI reads the SortMyLiving docs and sheets of the company Google accounts (' + ((S.drvAccts || []).map((a) => a.split('@')[0]).join(', ') || 'partnerships') + ') and uses them when it reads your email. Only full co-founders get this.' }),
+    el('p', { class: 'small' }, drvLine(D), ' ', S.B.know ? el('a', { href: '#', onclick: (ev) => { ev.preventDefault(); S.modal = { kind: 'know' }; render(); histCall('driveKnow').then((r) => { if (r && S.modal && S.modal.kind === 'know') { S.modal.list = r.list; render(); } }); } }, 'See what AI knows from Drive (' + S.B.know + ')') : null),
+    A ? el('div', { class: 'btns' },
+      !D || ['done', 'stopped', 'error', 'counted'].includes(D.state) ? b(D && D.state === 'done' ? 'Check for new or changed files' : 'Count files', 'ghost', async () => { toast('Counting… this can take a minute.'); const r = await histCall('driveCount'); if (r) S.drv = r.job; }) : null,
+      D && ['counted', 'stopped', 'error'].includes(D.state) && D.n > D.i ? b('Start reading', 'ai', async () => { const r = await histCall('driveStart'); if (r) { S.drv = r.job; drvRun(); } }) : null,
+      D && D.state === 'read' ? b('Stop', 'ghost', async () => { const r = await histCall('driveStop'); if (r) S.drv = r.job; }) : null,
+      D && D.state === 'approve' ? [b('Continue (+$10)', 'ai', async () => { const r = await histCall('driveApprove', { more: true }); if (r) { S.drv = r.job; drvRun(); } }), b('Finish here', 'ghost', async () => { const r = await histCall('driveApprove', { more: false }); if (r) S.drv = r.job; })] : null) : null);
 }
 function mailCard() {
   const M = S.B.mail; if (!M.allowed) return null;
@@ -665,6 +696,14 @@ function modal() {
         el('div', { class: 'btns' }, el('button', { class: 'btn ai', type: 'button', onclick: async () => { const r = await histCall('histStart', { model: S.histModel || H.modelKey || 'sonnet' }); if (r) { S.hist = r.job; S.modal = null; render(); histRun(); } } }, ic('spark'), 'Start the import'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Not now'))] : null,
       H && ['collect', 'sum'].includes(H.state) ? [el('p', { class: 'small', text: histLine(H) }), el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', onclick: async () => { const r = await histCall('histStop'); if (r) { S.hist = r.job; render(); } } }, 'Stop'))] : null,
       !H || H.state !== 'counted' ? el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Close')) : null));
+  }
+  if (m.kind === 'know') {
+    const L = m.list;
+    return box('What AI knows from the company Drive', el('div', { class: 'frm' },
+      el('p', { class: 'muted small', text: 'Short notes made from the docs and sheets. AI adds the matching ones when it reads an email about that company or person. Forget anything it should not use.' }),
+      !L ? el('p', { class: 'muted small', text: 'Loading…' }) : !L.length ? el('p', { class: 'muted small', text: 'Nothing yet.' }) : el('div', { class: 'notelist' }, L.map((n) => el('div', { class: 'ask-card' }, el('div', null, el('b', null, n.url ? el('a', { href: n.url, target: '_blank', rel: 'noopener', text: n.title }) : n.title), el('p', { class: 'muted small', text: n.acct.split('@')[0] + (n.about && n.about.length ? ' · about: ' + n.about.join(', ') : '') }), el('p', { class: 'small', text: n.text })),
+        el('button', { class: 'btn sm ghost', type: 'button', onclick: async () => { const r = await histCall('driveForget', { id: n.id }); if (r) { S.modal = { kind: 'know', list: L.filter((x) => x.id !== n.id) }; api('boot'); render(); } } }, 'Forget')))),
+      el('div', { class: 'btns' }, L && L.length && S.drvAdmin ? el('button', { class: 'btn danger ghost sm', type: 'button', onclick: async () => { if (!confirm('Forget all ' + L.length + ' Drive notes? This cannot be undone.')) return; const r = await histCall('driveForget', { all: true }); if (r) { S.modal = { kind: 'know', list: [] }; api('boot'); render(); } } }, 'Forget all') : null, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Close'))));
   }
   if (m.kind === 'notes') {
     const L = m.list;
