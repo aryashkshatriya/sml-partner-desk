@@ -256,6 +256,7 @@ window.addEventListener('message', (e) => {
   const m = e.data, desk = m.desk === 'pd' ? 'pd' : m.desk === 'b2c' ? 'b2c' : m.desk === 'tk' ? 'tk' : null; if (!desk) return;
   if (desk === 'tk' && typeof m.go === 'string' && allIds().includes(m.go)) { open(m.go); return; } /* a task's linked record: open that desk */
   if (m.counts) S.counts[desk] = m.counts;
+  if (m.who) { check(); return; } /* the admin switched whose view this is */
   if (m.gate === 'login') { check(true); return; } /* a desk lost its sign-in: re-check them all */
   if (m.at && S.at && S.at.split(':')[0] === desk) { const id = desk + ':' + m.at; if (allIds().includes(id)) S.at = id; }
   paintMenu();
@@ -285,7 +286,8 @@ function rail() {
       el('button', { class: 'menu-btn', type: 'button', 'aria-label': 'Menu', 'aria-expanded': S.menu ? 'true' : 'false', onclick: () => { S.menu = !S.menu; render(); } }, '☰')),
     el('div', { class: 'panel' }, el('div', { class: 'items', id: 'items' }, items()),
       el('div', { class: 'foot' }, el('span', { class: 'av', 'aria-hidden': 'true', title: name, text: ini }), el('div', { class: 'who' }, el('b', { text: name }), el('span', { text: roles() })),
-        el('button', { class: 'out', type: 'button', onclick: signOut, title: 'Sign out', 'aria-label': 'Sign out' }, exit, el('span', { class: 'tx', text: 'Sign out' })))));
+        w.pd && w.pd.as ? el('button', { class: 'out', type: 'button', onclick: backToMe, title: 'Back to my own view', 'aria-label': 'Back to my own view' }, exit, el('span', { class: 'tx', text: 'Back to me' }))
+          : el('button', { class: 'out', type: 'button', onclick: signOut, title: 'Sign out', 'aria-label': 'Sign out' }, exit, el('span', { class: 'tx', text: 'Sign out' })))));
   if (first) setTimeout(() => nav.classList.remove('first'), 1200);
   return nav;
 }
@@ -301,6 +303,7 @@ function items() {
 function paintMenu() { const box = document.getElementById('items'); if (box) { box.textContent = ''; box.append(...items().flat(9)); } }
 function roles() {
   const w = S.who, out = [];
+  if (w.pd && w.pd.as) return 'Viewing as them · view only';
   const B = { super: 'Super admin', manager: 'Manager', cofounder: 'Co-founder', rep: 'B2C rep' }, P = { admin: 'Admin', lead: 'Team lead', founder: 'Co-founder', rep: 'B2B rep' };
   if (w.b2c) out.push(B[w.b2c.role] || w.b2c.role);
   if (w.pd && !(w.b2c && P[w.pd.role] === B[w.b2c.role])) out.push(P[w.pd.role] || w.pd.role);
@@ -402,12 +405,17 @@ async function verify(ev) {
 async function check(again) {
   let r; try { r = await call('crmWho', [LS.get(K.b2c), DEVB, LS.get(K.pd), DEVP, LS.get(K.pp)]); } catch (e) { if (!S.who) { S.gate = 'email'; S.err = 'The server could not be reached. Check your connection and reload.'; render(); } return; }
   const w = (r && r.data) || {};
-  if (!w.b2c) LS.set(K.b2c, null); if (!w.pd) LS.set(K.pd, null); if (!w.partner) LS.set(K.pp, null);
+  if (!w.b2c && !(w.pd && w.pd.as)) LS.set(K.b2c, null); if (!w.pd) LS.set(K.pd, null); if (!w.partner) LS.set(K.pp, null);
   if (!w.b2c && !w.pd && w.partner) { location.replace(C.portal); return; } /* partners: their portal only */
   if (!w.b2c && !w.pd) { S.who = null; S.frames = {}; S.gate = 'email'; if (again) S.msg = 'Your sign-in has ended. Sign in again.'; render(); return; }
   const before = JSON.stringify(S.who); S.who = w; S.gate = null;
   if (before !== JSON.stringify(w)) { S.frames = {}; if (STAGE) STAGE.textContent = ''; } /* roles or desks changed: start the frames afresh */
   open(LS.get(K.last) || S.at || allIds()[0]);
+}
+/* an admin viewing as someone (opened from the consultancies desk on a trusted device): back to their own sign-in */
+async function backToMe() {
+  try { const r = await call('trustIn', [LS.get('sml_pd_trust'), DEVP, null]); if (r && r.ok && r.token) { LS.set(K.pd, r.token); LS.set('sml_pd_as', null); S.frames = {}; if (STAGE) STAGE.textContent = ''; S.who = null; await check(); return; } } catch (e) { /* fall through */ }
+  LS.set(K.pd, null); LS.set('sml_pd_as', null); S.frames = {}; await check(true);
 }
 async function signOut() {
   const b = LS.get(K.b2c), p = LS.get(K.pd), pp = LS.get(K.pp);

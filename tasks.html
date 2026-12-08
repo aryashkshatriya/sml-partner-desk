@@ -254,7 +254,7 @@ function vMy() {
         !m.top.length && !m.lOver.length && !m.lToday.length && !m.week.length && !m.later.length && !m.asks.length ? el('div', { class: 'zero' }, el('b', { text: 'Your list is clear.' }), el('p', { class: 'muted', text: 'Add a task with the New task button, or pick something up from your team\'s inbox on the Team board.' })) : null),
       el('aside', { class: 'side' },
         mailCard(),
-        el('section', { class: 'card' }, el('h3', { text: 'Your update for today' }), el('p', { class: 'muted small', text: 'One line on what you got done. Your team lead sees it, so nobody has to chase you on WhatsApp.' }),
+        B.viewAs ? null : el('section', { class: 'card' }, el('h3', { text: 'Your update for today' }), el('p', { class: 'muted small', text: 'One line on what you got done. Your team lead sees it, so nobody has to chase you on WhatsApp.' }),
           el('form', { onsubmit: (e) => { e.preventDefault(); api('update', { text: e.target.u.value }, 'Update saved'); } }, el('textarea', { name: 'u', rows: '3', maxlength: '500', placeholder: 'e.g. Called 30 consultancies, 2 contracts out, Pune list done', value: upd ? upd.text : '' }), el('button', { class: 'btn primary sm', type: 'submit' }, upd ? 'Save changes' : 'Post update'))),
         winsCard(6))) ];
 }
@@ -657,7 +657,7 @@ function modal() {
 
 /* ---------- page frame ---------- */
 const TABS = [['my', 'My Day'], ['board', 'Team board'], ['projects', 'Projects'], ['ideas', 'Ideas'], ['review', 'Weekly review'], ['teams', 'Teams']];
-function head(title, sub, right) { return el('header', { class: 'vh' }, el('div', null, el('h1', { text: title }), sub ? el('p', { class: 'muted', text: sub }) : null), el('div', { class: 'vr' }, right || null, S.view !== 'teams' && !(S.view === 'projects' && S.proj) ? el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'task', project: '' }; render(); setTimeout(() => { const i = document.getElementById('nt'); if (i) i.focus(); }, 0); } }, ic('plus'), 'New task') : null)); }
+function head(title, sub, right) { return el('header', { class: 'vh' }, el('div', null, el('h1', { text: title }), sub ? el('p', { class: 'muted', text: sub }) : null), el('div', { class: 'vr' }, S.B && S.B.viewAs ? el('span', { class: 'pill priv', text: 'Viewing as ' + S.B.me.name + ' · view only' }) : right || null, !(S.B && S.B.viewAs) && S.view !== 'teams' && !(S.view === 'projects' && S.proj) ? el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'task', project: '' }; render(); setTimeout(() => { const i = document.getElementById('nt'); if (i) i.focus(); }, 0); } }, ic('plus'), 'New task') : null)); }
 function render() {
   const root = document.getElementById('app'); root.textContent = '';
   if (S.gate === 'login' || !S.B) {

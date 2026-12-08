@@ -1794,7 +1794,7 @@ async function trustedIn(as) {
     S.token = r.token; stash('sml_pd_token', r.token); stash('sml_pd_as', r.as || null); try { sessionStorage.removeItem('sml_pd_last'); } catch (e) { /* ignore */ } return true; }
   catch (e) { toast(e.message, true); return false; }
 }
-async function viewAs(userId) { busy(1); try { if (await trustedIn(userId ? { user: userId } : null)) { S.boot = null; S.admin = null; S.gate = null; S.view = 'today'; S.leadId = null; if (typeof PP !== 'undefined') { PP.data = null; PP.open = null; } render(); await refresh(); } } finally { busy(-1); } }
+async function viewAs(userId) { busy(1); try { if (await trustedIn(userId ? { user: userId } : null)) { S.boot = null; S.admin = null; S.gate = null; S.view = 'today'; S.leadId = null; if (typeof PP !== 'undefined') { PP.data = null; PP.open = null; } if (EMBED) { toCRM({ who: 1 }); return; } render(); await refresh(); } } finally { busy(-1); } }
 async function apiRaw(name, args, again) {
   if (!LIVE) { try { if (/^p_/.test(name)) return { ok: true, data: core.raw((st, h) => PORTAL.teamCall(st, h.user(S.act), name, args, h)).data }; return { ok: true, data: core.call(name, args, S.act) }; } catch (e) { return { ok: false, error: e.message }; } }
   try { const r = await server('api', S.token, S.device, name, JSON.parse(JSON.stringify(args || {}))); if (!r.ok && r.gate === 'login') { if (!again && stash('sml_pd_trust') && await trustedIn(null)) return apiRaw(name, args, true); S.token = null; stash('sml_pd_token', null); S.boot = null; S.gate = null; S.loginMsg = 'Your session has ended. Sign in again.'; render(); } return r; }
