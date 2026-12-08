@@ -178,12 +178,14 @@ function doPost(e) {
    so calling this script's address reads nothing by itself. Sheets with more cells than the CRM's limit are reported as big and not read. */
 function relayDrive_(key) {
   var t = sb_('driveTask', [String(key || '')]); if (!t || !t.ok) return { ok: false };
-  var me = Session.getEffectiveUser().getEmail(), out;
+  var me = driveMe_(), out;
   if (t.op === 'list') out = { me: me, files: driveList_() };
   else if (t.op === 'read') out = { me: me, docs: (t.ids || []).slice(0, 3).map(function (id) { try { return driveRead_(id, t.big || 20000); } catch (err) { return { id: id, err: String((err && err.message) || err).slice(0, 120) }; } }) };
   else return { ok: false };
   var r = sb_('drivePut', [String(key), out]); return { ok: !!(r && r.ok) };
 }
+/* which account this runs in, without asking Google for the extra 'see your email address' permission */
+function driveMe_() { try { return Session.getEffectiveUser().getEmail(); } catch (e) { return DriveApp.getRootFolder().getOwner().getEmail(); } }
 function driveList_() {
   var q = "'me' in owners and trashed = false and (mimeType = 'application/vnd.google-apps.document' or mimeType = 'application/vnd.google-apps.spreadsheet')";
   var it = DriveApp.searchFiles(q), out = [];
