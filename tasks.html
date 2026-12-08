@@ -315,10 +315,10 @@ function mailBlock(x) {
   const m = x.mail, R = x.reply ? x.reply.text : '';
   const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copied. Paste it into your reply in Zoho.'); } catch (e) { toast('Select the text and copy it.', true); } };
   return el('div', { class: 'mailbox' },
-    el('div', { class: 'ph' }, el('b', null, ic('mail'), ' From ' + (m.fromName || m.from)), m.url ? el('a', { class: 'btn sm ghost', href: m.url, target: '_blank', rel: 'noopener' }, 'Open in Zoho') : null),
+    el('div', { class: 'ph' }, el('b', null, ic('mail'), m.sent ? ' You emailed ' + (m.to || '') : ' From ' + (m.fromName || m.from)), m.url ? el('a', { class: 'btn sm ghost', href: m.url, target: '_blank', rel: 'noopener' }, 'Open in Zoho') : null),
     el('p', { class: 'small', text: m.subject }), m.summary ? el('p', { class: 'muted small', text: m.summary }) : null,
     el('details', null, el('summary', { text: 'Show the email' }), el('p', { class: 'pre small', text: m.text })),
-    el('div', { class: 'replybox' }, el('span', { class: 'fl', text: 'Suggested reply' + (x.reply ? ' · ' + ago(x.reply.at) : '') }),
+    m.sent && !R ? el('p', { class: 'muted small', text: 'Waiting for their answer. When they reply, this moves back to your list with what they said.' }) : el('div', { class: 'replybox' }, el('span', { class: 'fl', text: 'Suggested reply' + (x.reply ? ' · ' + ago(x.reply.at) : '') }),
       el('textarea', { id: 'rep', rows: '7', maxlength: '4000', value: R, placeholder: 'No reply needed? Click "Write a reply" if you want one.' }),
       el('div', { class: 'btns' }, el('button', { class: 'btn primary sm', type: 'button', onclick: () => copy(document.getElementById('rep').value) }, 'Copy'),
         el('button', { class: 'btn sm', type: 'button', onclick: () => api('edit', { id: x.id, reply: document.getElementById('rep').value }, 'Reply saved') }, 'Save my changes')),
