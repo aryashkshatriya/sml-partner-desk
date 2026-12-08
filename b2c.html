@@ -259,6 +259,10 @@ var B2C = (function () {
   function isoDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || '') && !isNaN(Date.parse(v)) ? v : ''; }
   function fileOf(l, id) { return (l.files || []).filter(function (f) { return f.id === id; })[0] || fail('That file was not found.'); }
 
+  var NOTE_MIN = 15, FILLER = /^(ok|okay|done|called|follow ?up|will update|noted|options shared|shared options|no response|pending|na|n\/a)$/;
+  function words(t) { t = String(t || '').trim(); return t ? t.split(/\s+/).length : 0; }
+  /* a note that says something: NOTE_MIN words, not the same word repeated, not a filler phrase */
+  function fullNote(t) { t = String(t || '').trim(); var w = t.toLowerCase().split(/\s+/).filter(Boolean), uniq = {}; w.forEach(function (x) { uniq[x.replace(/[^a-z0-9]/g, '')] = 1; }); return w.length >= NOTE_MIN && Object.keys(uniq).length >= Math.ceil(NOTE_MIN / 2) && !FILLER.test(t.toLowerCase().replace(/[^a-z\/ ]/g, '').trim()); }
   function newLead(d, a, by, now) {
     var student = str(a.student, 80), phone = str(a.phone, 30); if (!student || phone.replace(/\D/g, '').length < 7) fail('Add the student\'s name and a phone number.');
     var email = str(a.email, 120).toLowerCase(); if (email && !emailOk(email)) fail('That email does not look right.');
@@ -343,7 +347,9 @@ var B2C = (function () {
       var l = lead(a.id); if (!canWork(u, l)) fail('Take this student first, then update it.');
       var status = STATUSES.indexOf(a.status) >= 0 ? a.status : l.status, note = str(a.note, 600), pnote = l.partnerId ? str(a.pnote, 600) : '';
       if (l.payout && l.payout.paid && status !== 'Booking Confirmed') fail('The consultancy\'s payout on this booking is marked as paid. Ask an admin to mark it unpaid in the Partner Desk before changing the status.');
-      if (!note && !pnote && status === l.status && !a.booking) fail('Write what happened on this call or message.');
+      /* her rule (8 Dec): every update carries a proper team note, and for a consultancy's student a proper update for them, each at least NOTE_MIN words and not filler */
+      if (!fullNote(note)) fail('Write at least ' + NOTE_MIN + ' words in the team note: the options you shared, how the student sounded, budget, worries and what is next.');
+      if (l.partnerId && !fullNote(pnote)) fail('Write at least ' + NOTE_MIN + ' words in the update for ' + (l.partner || 'the consultancy') + ': what you did for the student and what happens next.');
       if (status === 'Lost') { if (LOST.indexOf(a.lost) < 0) fail('Pick why this student was lost.'); l.lost = a.lost; l.nextAt = 0; l.nextNote = ''; }
       else if (status === 'On Hold') { if (!/^\d{4}-\d{2}-\d{2}$/.test(a.revisit || '')) fail('On hold needs a date to look at this student again.'); l.revisit = a.revisit; l.nextAt = Date.parse(a.revisit + 'T05:30:00Z'); l.nextNote = 'Revisit: ' + (note || 'on hold'); }
       else if (status === 'Booking Confirmed') {
@@ -417,7 +423,7 @@ var B2C = (function () {
     return l;
   }
   function ask(st, l, text, byName, now) { var d = ensure(st); text = str(text, 400); if (text.length < 3) fail('Write your question or message first.'); if (l.query && l.query.open) fail('Your earlier message on this student is still waiting for a reply from our team.'); l.query = { open: true, t: now, text: text }; l.pupdates = l.pupdates || []; l.pupdates.push({ t: now, by: byName, text: text, from: 'partner' }); l.timeline.push({ t: now, by: byName, text: 'Question from the consultancy: ' + text }); l.nextAt = Math.min(l.nextAt || now, now); l.nextNote = 'Reply to ' + byName; d.log.push({ t: now, by: 'partner', a: 'p_ask', lead: l.id, d: '' }); return l; }
-  return { canWork: canWork, canSee: canSee, mgr: mgr, PTEXT: PTEXT, external: external, fromWeb: fromWeb, webCountry: webCountry, webRoom: webRoom, ask: ask, OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route };
+  return { NOTE_MIN: NOTE_MIN, fullNote: fullNote, canWork: canWork, canSee: canSee, mgr: mgr, PTEXT: PTEXT, external: external, fromWeb: fromWeb, webCountry: webCountry, webRoom: webRoom, ask: ask, OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route };
 })();
 
 /* ---------- Share homes on WhatsApp: the picker, the "recent shares" list and the shares on a B2C student.
@@ -1004,9 +1010,9 @@ function detail(l) {
         el('div', { class: 'form-grid', id: 'ld_feebox', style: { display: b && b.noCommission ? '' : 'none' } }, field('Booking fee (₹, excluding GST)', input({ id: 'ld_fee', type: 'number', min: 1, value: b && b.fee ? b.fee : '' })), field('Booking fee from the student', select('ld_feerec', [['no', 'Not received yet'], ['yes', 'Received']], b && b.feeReceived ? 'yes' : 'no')), field('Received on', input({ id: 'ld_feeon', type: 'date', value: b && b.feeReceivedOn ? b.feeReceivedOn : '' })),
           l.partnerId ? el('div', { class: 'small muted', text: (l.partner || 'The consultancy') + ' gets its share of the fee once it is received (40% by the agreement unless changed).' }) : null), el('p', { class: 'small muted', text: 'Weeks are worked out from the move-in and move-out dates when both are filled in. Upload the contract copy after saving.' })] : null,
       !['Lost', 'On Hold', 'Booking Confirmed'].includes(st) ? el('div', { class: 'form-grid' }, field('Next follow-up', input({ id: 'ld_next', type: 'datetime-local', value: localInput(Math.max(l.nextAt || 0, NOW() + DAY)) })), field('What to do then', input({ id: 'ld_nnote', value: '' })), field('Options shared so far', input({ id: 'ld_shared', value: l.shared || '' }))) : null,
-      field('What happened (team only)', el('textarea', { class: 'in', id: 'ld_note', rows: 3, placeholder: 'Spoke to the student, she wants...' })),
-      l.partnerId ? field('Update for ' + (l.partner || 'the consultancy') + ' (they will see this in their portal)', el('textarea', { class: 'in', id: 'ld_pnote', rows: 2, placeholder: 'Leave empty to send a standard line about the new status' })) : null,
-      el('div', { class: 'row' }, btn('Save', () => { const a = { id: l.id, status: val('ld_status'), note: val('ld_note'), lost: val('ld_lost'), revisit: val('ld_revisit'), nextAt: val('ld_next') ? new Date(val('ld_next')).getTime() : 0, nextNote: val('ld_nnote'), pnote: val('ld_pnote') }; if (document.getElementById('ld_shared')) a.shared = val('ld_shared'); if (a.status === 'Booking Confirmed') a.booking = { property: val('ld_prop'), operator: val('ld_op'), city: val('ld_city'), room: val('ld_room'), moveIn: val('ld_in'), moveOut: val('ld_out'), weeks: val('ld_weeks'), rent: val('ld_rent'), rentUnit: val('ld_unit'), ref: val('ld_ref'), depositPaid: val('ld_dep') === 'yes', depositAmount: val('ld_depamt'), noCommission: val('ld_nc') === 'yes', fee: val('ld_fee'), feeReceived: val('ld_feerec') === 'yes', feeReceivedOn: val('ld_feeon') }; if (a.status === 'Booking Confirmed' && l.status === 'Booking Confirmed' && !a.note) a.note = 'Booking details updated.'; api('update', a).then((r) => { if (r) { S.status = null; toast('Saved.'); } }); }, 'primary'))) : null,
+      field('Team note (internal, at least ' + B2C.NOTE_MIN + ' words)', el('div', null, el('textarea', { class: 'in', id: 'ld_note', rows: 3, oninput: () => noteCount('ld_note'), placeholder: 'Which options you shared, how the student sounded, budget, worries, what is next' }), el('div', { class: 'small muted', id: 'ld_note_n', text: '0 of ' + B2C.NOTE_MIN + ' words' }))),
+      l.partnerId ? field('Update for ' + (l.partner || 'the consultancy') + ' (they see this in their portal, at least ' + B2C.NOTE_MIN + ' words)', el('div', null, el('textarea', { class: 'in', id: 'ld_pnote', rows: 2, oninput: () => noteCount('ld_pnote'), placeholder: 'Shared 3 options near the university from £152 a week; the family is deciding by Friday and we follow up then.' }), el('div', { class: 'small muted', id: 'ld_pnote_n', text: '0 of ' + B2C.NOTE_MIN + ' words' }))) : null,
+      el('div', { class: 'row' }, btn('Save', () => { const a = { id: l.id, status: val('ld_status'), note: val('ld_note'), lost: val('ld_lost'), revisit: val('ld_revisit'), nextAt: val('ld_next') ? new Date(val('ld_next')).getTime() : 0, nextNote: val('ld_nnote'), pnote: val('ld_pnote') }; if (document.getElementById('ld_shared')) a.shared = val('ld_shared'); if (a.status === 'Booking Confirmed') a.booking = { property: val('ld_prop'), operator: val('ld_op'), city: val('ld_city'), room: val('ld_room'), moveIn: val('ld_in'), moveOut: val('ld_out'), weeks: val('ld_weeks'), rent: val('ld_rent'), rentUnit: val('ld_unit'), ref: val('ld_ref'), depositPaid: val('ld_dep') === 'yes', depositAmount: val('ld_depamt'), noCommission: val('ld_nc') === 'yes', fee: val('ld_fee'), feeReceived: val('ld_feerec') === 'yes', feeReceivedOn: val('ld_feeon') }; api('update', a).then((r) => { if (r) { S.status = null; delete DRAFT[l.id]; toast('Saved.'); } }); }, 'primary'))) : null,
     l.partnerId && (l.pupdates || []).length ? [el('h3', { class: 'sec', style: { marginTop: '16px' }, text: 'What ' + (l.partner || 'the consultancy') + ' has been told' }), el('ul', { class: 'tl' }, l.pupdates.slice().reverse().map((e) => el('li', null, el('div', { class: 'small muted', text: fmtDT(e.t) + ' · ' + e.by + (e.from === 'partner' ? ' (consultancy)' : '') }), el('div', { text: e.text }))))] : null,
     SH.onLead(l, () => shareFrom(l)),
     el('h3', { class: 'sec', style: { marginTop: '16px' }, text: 'History (team only)' }), el('ul', { class: 'tl' }, l.timeline.slice().reverse().map((e) => el('li', null, el('div', { class: 'small muted', text: fmtDT(e.t) + ' · ' + e.by }), el('div', { text: e.text })))));
@@ -1092,6 +1098,8 @@ function vLeads() {
   ];
 }
 
+/* live word count under the two note boxes; the server checks the same rule (B2C.fullNote) */
+function noteCount(id) { const t = val(id), n = (t.trim() ? t.trim().split(/\s+/).length : 0), x = document.getElementById(id + '_n'); if (!x) return; const ok = B2C.fullNote(t); x.textContent = ok ? n + ' words' : n + ' of ' + B2C.NOTE_MIN + ' words' + (n >= B2C.NOTE_MIN ? ': say what actually happened' : ''); x.style.color = ok ? 'var(--good, #2e7d4f)' : ''; }
 function payoutBox(l) {
   const p = l.payout, inr = (v) => '₹' + Number(v).toLocaleString('en-IN');
   if (p.kind === 'fee') return el('div', { class: 'card', style: { marginTop: '10px', padding: '12px' } }, el('h3', { class: 'sec', text: 'Payout to ' + (l.partner || 'the consultancy') + ': booking fee' }),
@@ -1127,7 +1135,13 @@ function vTeam() {
   ];
 }
 
-function render() {
+/* what a rep has typed on a student's update form survives a redraw (an error message, a toast clearing), until it is saved */
+const DRAFT = {};
+const keepDraft = (e) => { const t = e.target; if (S.open && t && t.id && /^ld_/.test(t.id) && t.type !== 'file') (DRAFT[S.open] = DRAFT[S.open] || {})[t.id] = t.value; };
+document.addEventListener('input', keepDraft, true); document.addEventListener('change', keepDraft, true);
+function restoreDraft() { const d = S.open && DRAFT[S.open]; if (!d) return; Object.keys(d).forEach((id) => { const x = document.getElementById(id); if (x && x.tagName !== 'SELECT' && x.value !== d[id]) x.value = d[id]; }); ['ld_note', 'ld_pnote'].forEach((id) => { if (document.getElementById(id)) noteCount(id); }); }
+function render() { renderPage(); restoreDraft(); }
+function renderPage() {
   const app = document.getElementById('app'); app.textContent = '';
   if (!B) return add(app, gate());
   if (SH_ME !== B.me.id) { SH_ME = B.me.id; SH.forget(); SH.start(null); }
