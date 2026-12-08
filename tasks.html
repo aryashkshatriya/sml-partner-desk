@@ -194,8 +194,9 @@ function mine() {
     top: open.filter((x) => x.top === t),
     over: open.filter((x) => x.due && x.due < t), today: open.filter((x) => x.due === t),
     lOver: rest.filter((x) => x.due && x.due < t), lToday: rest.filter((x) => x.due === t),
-    week: rest.filter((x) => x.due > t && x.due <= wk), later: rest.filter((x) => !x.due || x.due > wk),
-    waiting: T.filter((x) => x.by === e && x.owner !== e && x.status !== 'done'),
+    week: rest.filter((x) => x.due > t && x.due <= wk && x.status !== 'waiting'), later: rest.filter((x) => (!x.due || x.due > wk) && x.status !== 'waiting'),
+    /* tasks I gave to someone else, and my own tasks that are waiting on someone (e.g. an email I sent); late ones also stay under Overdue / Due today */
+    waiting: T.filter((x) => x.status !== 'done' && ((x.by === e && x.owner !== e) || (x.owner === e && x.status === 'waiting' && !(x.due && x.due <= t)))),
     doneWeek: T.filter((x) => x.owner === e && x.status === 'done' && x.doneAt > Date.now() - 7 * 864e5) };
 }
 const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.pri - b.pri;
@@ -290,6 +291,23 @@ async function zohoGo(btn) {
   catch (e) { toast('The server could not be reached. Check your connection and try again.', true); }
   if (btn) { btn.disabled = false; btn.textContent = 'Connect with Zoho'; }
 }
+/* the history import: the open page drives it step by step (the hourly job carries on if the page closes) */
+async function histCall(name, args) { try { const r = await call(name, args || {}); if (!r || !r.ok) { toast((r && r.error) || 'That did not work.', true); return null; } return r; } catch (e) { toast('The server could not be reached. Check your connection and try again.', true); return null; } }
+async function histRun() {
+  if (S.histRunning) return; S.histRunning = true;
+  try { for (let n = 0; n < 2000; n++) { const r = await histCall('histStep'); if (!r) break; S.hist = r.job; if (!S.modal) render(); else if (S.modal.kind === 'hist') render(); if (!r.job || !['collect', 'sum'].includes(r.job.state)) break; await new Promise((ok) => setTimeout(ok, r.busy ? 4000 : 600)); } }
+  finally { S.histRunning = false; if (S.hist && S.hist.state === 'done') { toast('Past emails imported. AI now knows your history with ' + (S.B.mail.notes || 0) + ' people and companies.'); api('boot'); } }
+}
+function histLine(H) {
+  if (!H) return 'Not imported yet.';
+  if (H.state === 'counted') return H.kept + ' emails from the last ' + H.months + ' months are ready to import.';
+  if (H.state === 'collect') return 'Reading past emails: ' + H.i + ' of ' + H.kept + '…';
+  if (H.state === 'sum') return 'Writing memory notes: ' + H.j + ' of ' + H.todo + '…';
+  if (H.state === 'done') return 'Imported ' + H.kept + ' emails from the last ' + H.months + ' months.';
+  if (H.state === 'stopped') return 'Import stopped.';
+  if (H.state === 'error') return 'Import stopped: ' + H.err;
+  return '';
+}
 function mailCard() {
   const M = S.B.mail; if (!M.allowed) return null;
   const A = M.api;
@@ -299,6 +317,8 @@ function mailCard() {
     M.on ? [el('p', { class: 'small' }, el('span', { class: 'dot on' }), 'Connected. ', M.last ? 'Last email ' + ago(M.last) + '.' : 'Waiting for the first email.'),
       el('p', { class: 'muted small', text: M.n + ' tasks made from email so far; ' + M.skipped + ' emails skipped (your own sent mail, newsletters, codes, notifications). Tasks from your email are private to you.' }),
       apiLine,
+      A ? el('p', { class: 'small' }, el('b', { text: 'Past emails: ' }), histLine(S.hist), ' ', M.notes ? el('a', { href: '#', onclick: (ev) => { ev.preventDefault(); S.modal = { kind: 'notes' }; render(); histCall('notes').then((r) => { if (r && S.modal && S.modal.kind === 'notes') { S.modal.list = r.notes; render(); } }); } }, 'See what AI remembers (' + M.notes + ')') : null,
+        !S.hist || ['done', 'stopped', 'error', 'counted'].includes(S.hist.state) ? el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.modal = { kind: 'hist' }; render(); } }, S.hist && S.hist.state === 'done' ? 'Import again' : 'Import past emails') : null) : null,
       el('div', { class: 'btns' }, el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.modal = { kind: 'mailoff' }; render(); } }, 'Disconnect'), el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.modal = { kind: 'mailhow' }; render(); } }, 'How it works'))]
       : [el('p', { class: 'muted small', text: 'Connect your Zoho Mail and AI turns emails that need action into tasks, with a suggested reply. You check and send replies yourself.' }),
         el('div', { class: 'btns' }, el('button', { class: 'btn ai sm', type: 'button', onclick: (ev) => zohoGo(ev.currentTarget) }, ic('spark'), 'Connect with Zoho'), el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.modal = { kind: 'mailhow' }; render(); } }, 'Use a private link instead'))]);
@@ -627,6 +647,26 @@ function modal() {
           el('ol', { class: 'small how' }, el('li', null, 'In Zoho Mail, open ', el('b', { text: 'Settings → Developer Space → Integrations → Outgoing Webhooks' }), ', and add a new one.'), el('li', { text: 'Name it "Sort My Living CRM" and paste the link as the URL.' }), el('li', { text: 'Choose your Inbox and "new email" as what triggers it, and save.' }), el('li', { text: 'Send yourself a test email from another address. Within a minute it should show here as "Last email just now".' }))],
       el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', onclick: close }, url ? 'Done' : 'Close'))));
   }
+  if (m.kind === 'hist') {
+    const H = S.hist;
+    return box('Import your past emails', el('div', { class: 'frm' },
+      el('ul', { class: 'small how' }, el('li', { text: 'The CRM reads your Inbox and Sent emails from the months you choose (newsletters, codes and notifications are skipped) and writes one short memory note per person or company you have emailed with twice or more.' }), el('li', { text: 'AI then uses that note whenever a new email from them arrives, so its tasks and replies know the history: what was agreed, what is open, who owes what.' }), el('li', { text: 'Notes are private to you. No old email becomes a task, nothing is sent, and you can see and delete every note.' })),
+      !H || ['done', 'stopped', 'error'].includes(H.state) ? el('form', { class: 'inline', onsubmit: async (ev) => { ev.preventDefault(); const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Counting… (up to a minute)'; const r = await histCall('histCount', { months: Number(ev.target.mo.value) }); if (r) S.hist = r.job; render(); } },
+        el('label', { for: 'mo', class: 'm0', text: 'How far back' }), el('select', { id: 'mo', name: 'mo', class: 'num' }, [3, 6, 8, 10, 12].map((n) => el('option', { value: String(n), selected: n === 8, text: n + ' months' }))), el('button', { class: 'btn primary sm', type: 'submit' }, 'Count my emails')) : null,
+      H && H.state === 'counted' ? [el('p', { class: 'small' }, el('b', { text: H.total + ' emails' }), ' in the last ' + H.months + ' months; ', el('b', { text: H.kept }), ' are real emails with ' + H.people + ' people and companies. ', el('b', { text: H.notes }), ' of them get a memory note.'),
+        el('p', { class: 'small' }, 'Estimated AI cost: ', el('b', { text: 'about $' + H.cost.toFixed(2) }), ' (Claude Haiku). Takes roughly ' + Math.max(5, Math.round(H.kept / 60 + H.notes / 10)) + ' minutes; keep My Day open to finish faster, or it carries on every hour.'),
+        el('div', { class: 'btns' }, el('button', { class: 'btn ai', type: 'button', onclick: async () => { const r = await histCall('histStart'); if (r) { S.hist = r.job; S.modal = null; render(); histRun(); } } }, ic('spark'), 'Start the import'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Not now'))] : null,
+      H && ['collect', 'sum'].includes(H.state) ? [el('p', { class: 'small', text: histLine(H) }), el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', onclick: async () => { const r = await histCall('histStop'); if (r) { S.hist = r.job; render(); } } }, 'Stop'))] : null,
+      !H || H.state !== 'counted' ? el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Close')) : null));
+  }
+  if (m.kind === 'notes') {
+    const L = m.list;
+    return box('What AI remembers from your email', el('div', { class: 'frm' },
+      el('p', { class: 'muted small', text: 'Only you see these. AI reads the matching note when a new email from that person or company arrives. Delete anything you do not want it to know.' }),
+      !L ? el('p', { class: 'muted small', text: 'Loading…' }) : !L.length ? el('p', { class: 'muted small', text: 'Nothing yet.' }) : el('div', { class: 'notelist' }, L.map((n) => el('div', { class: 'ask-card' }, el('div', null, el('b', { text: n.name || n.key }), el('p', { class: 'muted small', text: n.key + ' · ' + n.n + ' emails · last ' + (n.last || '') }), el('p', { class: 'small', text: n.text })),
+        el('button', { class: 'btn sm ghost', type: 'button', onclick: async () => { const r = await api('noteDel', { id: n.id }, 'Forgotten'); if (r) { S.modal = { kind: 'notes', list: L.filter((x) => x.id !== n.id) }; render(); } } }, 'Forget')))),
+      el('div', { class: 'btns' }, L && L.length ? el('button', { class: 'btn danger ghost sm', type: 'button', onclick: async () => { if (!confirm('Forget all ' + L.length + ' notes? This cannot be undone.')) return; const r = await api('noteDel', { all: true }, 'All notes forgotten'); if (r) { S.modal = { kind: 'notes', list: [] }; render(); } } }, 'Forget all') : null, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Close'))));
+  }
   if (m.kind === 'challenge') return box('Question of the week', el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); done(api('challenge', { q: ev.target.q.value }, ev.target.q.value.trim() ? 'Question set' : 'Question cleared')); } }, el('label', { for: 'cq', text: 'One question for the whole team' }), el('input', { id: 'cq', name: 'q', maxlength: '200', value: B.challenge ? B.challenge.q : '', placeholder: 'e.g. How do we get 50 more Pune students in January?' }), el('p', { class: 'muted small', text: 'Make it specific: a number, a city, a deadline. Leave it empty to clear it.' }), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Save'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel'))));
   if (m.kind === 'brain') {
     const res = m.res;
@@ -684,7 +724,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   if (z) { const why = decodeURIComponent((q.match(/[?&]why=([^&]*)/) || [])[1] || '').replace(/\+/g, ' ');
     setTimeout(() => toast(z === 'ok' ? 'Zoho connected. Your Inbox is checked every hour as a backup.' : (why || 'Zoho was not connected. Try again.'), z !== 'ok'), 600);
     try { const w = window.top || window; w.history.replaceState(null, '', w.location.pathname + w.location.hash); } catch (e) { /* not our window */ } } }
-render(); api('boot');
+render(); api('boot').then(() => { if (S.B && S.B.mail && S.B.mail.api) histCall('histState').then((r) => { if (r) { S.hist = r.job; render(); if (r.job && ['collect', 'sum'].includes(r.job.state)) histRun(); } }); });
 
 </script>
 </body>
