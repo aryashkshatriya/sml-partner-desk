@@ -258,6 +258,7 @@ function vMy() {
         !m.top.length && !m.lOver.length && !m.lToday.length && !m.week.length && !m.later.length && !m.asks.length ? el('div', { class: 'zero' }, el('b', { text: 'Your list is clear.' }), el('p', { class: 'muted', text: 'Add a task with the New task button, or pick something up from your team\'s inbox on the Team board.' })) : null),
       el('aside', { class: 'side' },
         mailCard(),
+        boxCard(),
         driveCard(),
         B.viewAs ? null : el('section', { class: 'card' }, el('h3', { text: 'Your update for today' }), el('p', { class: 'muted small', text: 'One line on what you got done. Your team lead sees it, so nobody has to chase you on WhatsApp.' }),
           el('form', { onsubmit: (e) => { e.preventDefault(); api('update', { text: e.target.u.value }, 'Update saved'); } }, el('textarea', { name: 'u', rows: '3', maxlength: '500', placeholder: 'e.g. Called 30 consultancies, 2 contracts out, Pune list done', value: upd ? upd.text : '' }), el('button', { class: 'btn primary sm', type: 'submit' }, upd ? 'Save changes' : 'Post update'))),
@@ -312,6 +313,26 @@ function histLine(H) {
   if (H.state === 'stopped') return 'Import stopped.';
   if (H.state === 'error') return 'Import stopped: ' + H.err;
   return '';
+}
+/* the shared bookings inbox: the admin connects it once (signing in to Zoho as that inbox); its email becomes tasks in the Bookings team */
+async function boxRun(bx) {
+  if (S.boxRunning) return; S.boxRunning = true;
+  try { for (let n = 0; n < 4000; n++) { const r = await histCall('histStep', { box: bx }); if (!r) break; S.bhist = r.job; if (!S.modal || S.modal.kind === 'hist') render(); if (r.job && r.job.state === 'approve') { toast('Attachments reached the budget. Approve more on My Day, or finish without them.'); break; } if (!r.job || !['collect', 'sum'].includes(r.job.state)) break; await new Promise((ok) => setTimeout(ok, r.busy ? 4000 : 600)); } }
+  finally { S.boxRunning = false; if (S.bhist && S.bhist.state === 'done') { toast('Bookings inbox history imported.'); api('boot'); } }
+}
+function boxCard() {
+  const L = S.B.boxes || [], A = S.B.me.admin; if (!L.length && !A) return null;
+  const bx = L[0] ? L[0].box : 'bookings@sortmyliving.com', X = L[0] || null;
+  if (X && !S.bhistLoaded) { S.bhistLoaded = true; histCall('histState', { box: bx }).then((r) => { if (r) { S.bhist = r.job; render(); if (r.job && ['collect', 'sum'].includes(r.job.state)) boxRun(bx); } }); }
+  const H = S.bhist, conn = X && X.api;
+  return el('section', { class: 'card mailcard' }, el('h3', null, ic('mail', 'ai'), 'Bookings inbox'),
+    el('p', { class: 'muted small', text: 'AI reads ' + bx + ' (booking forms, payment links, confirmations, date changes, credit notes) and turns what needs doing into tasks in the ' + ((X && X.team) || 'Bookings') + ' team. Replies the team sends are added to the same task. Nothing is ever sent by AI.' }),
+    !conn ? el('div', { class: 'btns' }, A ? el('button', { class: 'btn ai sm', type: 'button', onclick: async (ev) => { ev.currentTarget.disabled = true; const r = await histCall('boxConnect', { box: bx }); if (r && r.url) { toast('Sign in to Zoho as ' + bx + ' on the next page.'); (window.top || window).location.href = r.url; } } }, 'Connect ' + bx) : el('p', { class: 'muted small', text: 'Not connected yet. The admin connects it.' })) :
+      el('p', { class: 'small' }, el('b', { text: 'Connected. ' }), X.n + ' tasks made, ' + X.skipped + ' automatic emails skipped' + (X.api.last ? ', last checked ' + new Date(X.api.last).toLocaleString('en-IN', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) : '') + '.' + (X.api.err ? ' Problem: ' + X.api.err : '')),
+    conn ? el('p', { class: 'small' }, el('b', { text: 'Past emails: ' }), histLine(H), ' ', X.notes ? el('a', { href: '#', onclick: (ev) => { ev.preventDefault(); S.modal = { kind: 'notes', box: bx }; render(); histCall('notes', { box: bx }).then((r) => { if (r && S.modal && S.modal.kind === 'notes') { S.modal.list = r.notes; render(); } }); } }, 'See what AI remembers (' + X.notes + ')') : null) : null,
+    conn && A ? el('div', { class: 'btns' },
+      !H || ['done', 'stopped', 'error', 'counted'].includes(H.state) ? el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.modal = { kind: 'hist', box: bx }; render(); } }, H && H.state === 'counted' ? 'Review and start' : 'Import past emails') : null,
+      H && ['stopped', 'error', 'done'].includes(H.state) && H.kept ? el('button', { class: 'btn sm ghost', type: 'button', onclick: async () => { const r = await histCall('histResume', { box: bx }); if (r) { S.bhist = r.job; render(); boxRun(bx); } } }, 'Resume') : null) : null);
 }
 /* Drive knowledge (full co-founders only): docs and sheets of the company Google accounts, read by the CRM's Google scripts */
 async function drvRun() {
@@ -688,16 +709,17 @@ function modal() {
       el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', onclick: close }, url ? 'Done' : 'Close'))));
   }
   if (m.kind === 'hist') {
-    const H = S.hist;
-    return box('Import your past emails', el('div', { class: 'frm' },
-      el('ul', { class: 'small how' }, el('li', { text: 'The CRM reads your Inbox and Sent emails from the months you choose (newsletters, codes and notifications are skipped) and writes one short memory note per person or company you have emailed with twice or more.' }), el('li', { text: 'AI then uses that note whenever a new email from them arrives, so its tasks and replies know the history: what was agreed, what is open, who owes what.' }), el('li', { text: 'Notes are private to you. No old email becomes a task, nothing is sent, and you can see and delete every note.' })),
-      !H || ['done', 'stopped', 'error'].includes(H.state) ? el('form', { class: 'inline', onsubmit: async (ev) => { ev.preventDefault(); const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Counting… (up to a minute)'; const r = await histCall('histCount', { months: Number(ev.target.mo.value) }); if (r) S.hist = r.job; render(); } },
+    const H = m.box ? S.bhist : S.hist, bx = m.box || '', ba = bx ? { box: bx } : {};
+    const setH = (j) => { if (bx) S.bhist = j; else S.hist = j; };
+    return box(bx ? 'Import past emails of ' + bx : 'Import your past emails', el('div', { class: 'frm' },
+      el('ul', { class: 'small how' }, el('li', { text: 'The CRM reads your Inbox and Sent emails from the months you choose (newsletters, codes and notifications are skipped) and writes one short memory note per person or company you have emailed with twice or more.' }), el('li', { text: 'AI then uses that note whenever a new email from them arrives, so its tasks and replies know the history: what was agreed, what is open, who owes what.' }), el('li', { text: bx ? 'Notes are shared with the Bookings team and the full co-founders. No old email becomes a task, nothing is sent, and every note can be seen and deleted.' : 'Notes are private to you. No old email becomes a task, nothing is sent, and you can see and delete every note.' })),
+      !H || ['done', 'stopped', 'error'].includes(H.state) ? el('form', { class: 'inline', onsubmit: async (ev) => { ev.preventDefault(); const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Counting… (up to a minute)'; const r = await histCall('histCount', Object.assign({ months: Number(ev.target.mo.value) }, ba)); if (r) setH(r.job); render(); } },
         el('label', { for: 'mo', class: 'm0', text: 'How far back' }), el('select', { id: 'mo', name: 'mo', class: 'num' }, [3, 6, 8, 10, 12].map((n) => el('option', { value: String(n), selected: n === 8, text: n + ' months' }))), el('button', { class: 'btn primary sm', type: 'submit' }, 'Count my emails')) : null,
       H && H.state === 'counted' ? [el('p', { class: 'small' }, el('b', { text: H.total + ' emails' }), ' in the last ' + H.months + ' months; ', el('b', { text: H.kept }), ' are real emails with ' + H.people + ' people and companies. ', el('b', { text: H.notes }), ' of them get a memory note.', H.atts ? ' ' + H.atts + ' emails have attachments: PDF and Word files are read (scanned PDFs and ID documents skipped), within the $' + ((S.att || {}).cap || 15) + ' attachment budget.' : ''),
         el('div', { class: 'inline capline' }, el('label', { for: 'hmod', class: 'm0', text: 'Model for the notes' }), el('select', { id: 'hmod', class: 'num wide', onchange: (ev) => { S.histModel = ev.target.value; render(); } }, [['opus', 'Opus 5.5 (deepest)'], ['sonnet', 'Sonnet 5.5 (sharp)'], ['haiku', 'Haiku 5.5 (cheapest)']].map(([v, t]) => el('option', { value: v, selected: (S.histModel || H.modelKey || 'sonnet') === v, text: t + ' · about $' + ((H.costs || {})[v] || 0).toFixed(2) })))),
         el('p', { class: 'small' }, 'Estimated AI cost: ', el('b', { text: 'about $' + (((H.costs || {})[S.histModel || H.modelKey || 'sonnet']) || H.cost).toFixed(2) }), '. Takes roughly ' + Math.max(5, Math.round(H.kept / 60 + H.notes / 10)) + ' minutes; keep My Day open to finish faster, or it carries on every hour.'),
-        el('div', { class: 'btns' }, el('button', { class: 'btn ai', type: 'button', onclick: async () => { const r = await histCall('histStart', { model: S.histModel || H.modelKey || 'sonnet' }); if (r) { S.hist = r.job; S.modal = null; render(); histRun(); } } }, ic('spark'), 'Start the import'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Not now'))] : null,
-      H && ['collect', 'sum'].includes(H.state) ? [el('p', { class: 'small', text: histLine(H) }), el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', onclick: async () => { const r = await histCall('histStop'); if (r) { S.hist = r.job; render(); } } }, 'Stop'))] : null,
+        el('div', { class: 'btns' }, el('button', { class: 'btn ai', type: 'button', onclick: async () => { const r = await histCall('histStart', Object.assign({ model: S.histModel || H.modelKey || 'sonnet' }, ba)); if (r) { setH(r.job); S.modal = null; render(); if (bx) boxRun(bx); else histRun(); } } }, ic('spark'), 'Start the import'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Not now'))] : null,
+      H && ['collect', 'sum'].includes(H.state) ? [el('p', { class: 'small', text: histLine(H) }), el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', onclick: async () => { const r = await histCall('histStop', ba); if (r) { setH(r.job); render(); } } }, 'Stop'))] : null,
       !H || H.state !== 'counted' ? el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Close')) : null));
   }
   if (m.kind === 'know') {
@@ -710,11 +732,12 @@ function modal() {
   }
   if (m.kind === 'notes') {
     const L = m.list;
-    return box('What AI remembers from your email', el('div', { class: 'frm' },
-      el('p', { class: 'muted small', text: 'Only you see these. AI reads the matching note when a new email from that person or company arrives. Delete anything you do not want it to know.' }),
+    const bx = m.box || '';
+    return box(bx ? 'What AI remembers from ' + bx : 'What AI remembers from your email', el('div', { class: 'frm' },
+      el('p', { class: 'muted small', text: bx ? 'The Bookings team and the full co-founders see these. AI reads the matching note when a new email from that person or company arrives.' : 'Only you see these. AI reads the matching note when a new email from that person or company arrives. Delete anything you do not want it to know.' }),
       !L ? el('p', { class: 'muted small', text: 'Loading…' }) : !L.length ? el('p', { class: 'muted small', text: 'Nothing yet.' }) : el('div', { class: 'notelist' }, L.map((n) => el('div', { class: 'ask-card' }, el('div', null, el('b', { text: n.name || n.key }), el('p', { class: 'muted small', text: n.key + ' · ' + n.n + ' emails · last ' + (n.last || '') }), el('p', { class: 'small', text: n.text })),
-        el('button', { class: 'btn sm ghost', type: 'button', onclick: async () => { const r = await api('noteDel', { id: n.id }, 'Forgotten'); if (r) { S.modal = { kind: 'notes', list: L.filter((x) => x.id !== n.id) }; render(); } } }, 'Forget')))),
-      el('div', { class: 'btns' }, L && L.length ? el('button', { class: 'btn danger ghost sm', type: 'button', onclick: async () => { if (!confirm('Forget all ' + L.length + ' notes? This cannot be undone.')) return; const r = await api('noteDel', { all: true }, 'All notes forgotten'); if (r) { S.modal = { kind: 'notes', list: [] }; render(); } } }, 'Forget all') : null, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Close'))));
+        el('button', { class: 'btn sm ghost', type: 'button', onclick: async () => { const r = await api('noteDel', bx ? { id: n.id, box: bx } : { id: n.id }, 'Forgotten'); if (r) { S.modal = { kind: 'notes', box: bx, list: L.filter((x) => x.id !== n.id) }; render(); } } }, 'Forget')))),
+      el('div', { class: 'btns' }, L && L.length ? el('button', { class: 'btn danger ghost sm', type: 'button', onclick: async () => { if (!confirm('Forget all ' + L.length + ' notes? This cannot be undone.')) return; const r = await api('noteDel', bx ? { all: true, box: bx } : { all: true }, 'All notes forgotten'); if (r) { S.modal = { kind: 'notes', box: bx, list: [] }; render(); } } }, 'Forget all') : null, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Close'))));
   }
   if (m.kind === 'challenge') return box('Question of the week', el('form', { class: 'frm', onsubmit: (ev) => { ev.preventDefault(); done(api('challenge', { q: ev.target.q.value }, ev.target.q.value.trim() ? 'Question set' : 'Question cleared')); } }, el('label', { for: 'cq', text: 'One question for the whole team' }), el('input', { id: 'cq', name: 'q', maxlength: '200', value: B.challenge ? B.challenge.q : '', placeholder: 'e.g. How do we get 50 more Pune students in January?' }), el('p', { class: 'muted small', text: 'Make it specific: a number, a city, a deadline. Leave it empty to clear it.' }), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit' }, 'Save'), el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel'))));
   if (m.kind === 'brain') {
