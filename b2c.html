@@ -986,9 +986,11 @@ function wmSdk(appId) { if (WM.sdk || !appId) return; WM.sdk = true; window.fbAs
 function wmLink(m) {
   if (!m.configId) return toast('The Meta sign-up for linking is not switched on yet.', true);
   if (!window.FB) return toast('Meta\'s sign-up is still loading. Try again in a few seconds.', true);
-  WM.es = {};
+  WM.es = {}; WM.ru = '';
+  /* the code is tied to the redirect_uri the SDK puts in its pop-up (a Facebook xd_arbiter address); catch it so the server can use the same one */
+  if (!WM.openWrapped) { WM.openWrapped = true; const o = window.open; window.open = function (u, ...r) { try { const q = new URL(u, location.href).searchParams.get('redirect_uri'); if (q && /facebook\.com/.test(new URL(u, location.href).hostname)) WM.ru = q; } catch (x) { /* not a URL */ } return o.call(window, u, ...r); }; }
   window.FB.login((resp) => { const code = resp && resp.authResponse && resp.authResponse.code; if (!code) { toast(WM.es.event === 'CANCEL' ? 'Linking was cancelled. Nothing changed on the number.' : 'Meta did not finish. Nothing changed on the number.', true); return; }
-    toast('Linking... keep this page open.'); wcCall('mainLink', { code, waba: WM.es.waba || '', phone: WM.es.phone || '', uri: location.href }).then((r) => { if (r) { toast('Linked ' + r.display + '. Old chats are being copied in; this can take a few minutes.'); WC.list = null; wcLoad(); } }); },
+    toast('Linking... keep this page open.'); wcCall('mainLink', { code, waba: WM.es.waba || '', phone: WM.es.phone || '', uri: WM.ru || location.href }).then((r) => { if (r) { toast('Linked ' + r.display + '. Old chats are being copied in; this can take a few minutes.'); WC.list = null; wcLoad(); } }); },
   { config_id: m.configId, response_type: 'code', override_default_response_type: true, extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' } });
 }
 function wmCard(m) {
