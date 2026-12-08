@@ -805,6 +805,9 @@ function makeCore(store, clock) {
       const x = user(a.id) || fail('Person not found.');
       if ((a.role || a.active === false) && u.role !== 'admin') fail('Only the admin can change roles or remove people.');
       if (x.id === u.id && (a.active === false || (a.role && a.role !== x.role))) fail('You can\'t change your own access.');
+      if (a.name != null) { if (u.role !== 'admin') fail('Only the admin can rename people.'); const nm = String(a.name).trim().slice(0, 80); if (!nm) fail('Add a name.'); x.name = nm; }
+      if (a.email != null) { if (u.role !== 'admin') fail('Only the admin can change a sign-in email.'); const em = String(a.email).toLowerCase().trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) fail('Add a valid email.'); if (st.users.some((y) => y.email === em && y.id !== x.id)) fail('That email is already on the team.'); if (em !== x.email) { x.email = em; x.sess = []; } }
+      if (a.role && ['rep', 'lead', 'founder', 'admin'].indexOf(a.role) < 0) fail('Unknown role.');
       if (a.role) x.role = a.role;
       if (a.paused != null) x.paused = !!a.paused;
       if (a.ownOnly != null) { if (u.role !== 'admin') fail('Only the admin changes what a co-founder can see.'); if (a.ownOnly) x.ownOnly = true; else delete x.ownOnly; }
@@ -1768,6 +1771,7 @@ const store = {
 const HOME_DOMAINS = ['strategichousingcorp.com'];
 /* inside the Sort My Living CRM page: no menu of our own; the CRM's left menu says which screen to show, and we tell it where we are */
 const EMBED = (() => { try { return window.parent !== window && /[?&]embed=1\b/.test(location.search) && document.referrer.indexOf(location.origin) === 0; } catch (e) { return false; } })();
+
 /* opened on its own on the live site (an old bookmark or link): go to the same place inside the CRM, so there is one look and one sign-in. ?solo=1 keeps the old page. */
 (function toCRM() { try { if (window.parent === window && location.hostname === 'crm.strategichousingcorp.com' && /\/pd\.html$/.test(location.pathname) && !/[?&]solo=1\b/.test(location.search)) location.replace('/?go=' + encodeURIComponent('pd:' + (location.hash.slice(1) || 'today'))); } catch (e) { /* stay here */ } })();
 const toCRM = (m) => { if (EMBED) try { window.parent.postMessage(Object.assign({ sml: 1, desk: 'pd' }, m), location.origin); } catch (e) { /* ignore */ } };
@@ -1837,12 +1841,12 @@ function render() {
   document.getElementById('mark').style.backgroundImage = '';
   if ((LIVE && !S.token) || S.demoLogin) { if (EMBED && LIVE && !S.demoLogin) toCRM({ gate: 'login' }); root.append(vLogin()); return; }
   if (S.gate) { root.append(vTerms()); return; }
-  if (!b) { root.append(el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('h1', { text: 'Loading Partner Desk' }), el('p', { class: 'muted', text: 'If this stays for more than a few seconds, check your connection and reload the page.' })))); return; }
+  if (!b) { root.append(el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('h1', { text: 'Loading consultancies' }), el('p', { class: 'muted', text: 'If this stays for more than a few seconds, check your connection and reload the page.' })))); return; }
   const mgr = isMgr(), founder = b.me.role === 'founder'; const pending = mgr ? S.admin.requests.filter((r) => r.status === 'pending').length : 0;
   const due = b.leads.filter((l) => l.next && l.next.at < T() + 0 && l.stage !== 'signed').length;
   const nav = (id, label, ic, count) => el('button', { class: 'nav-btn', type: 'button', 'aria-current': (S.view === id || (id === 'leads' && S.view === 'lead')) ? 'page' : null, onclick: () => go(id) }, icon(ic), el('span', { text: label }), count ? el('span', { class: 'count', text: count }) : null);
   const rail = el('nav', { class: 'rail', 'aria-label': 'Main' },
-    el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('div', { class: 'mark' }, el('img', { src: LOGO, alt: '' }))), el('div', null, el('b', { text: 'Partner Desk' }), el('span', { text: 'Sort My Living' }))),
+    el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('div', { class: 'mark' }, el('img', { src: LOGO, alt: '' }))), el('div', null, el('b', { text: 'Consultancies' }), el('span', { text: 'Sort My Living' }))),
     nav('today', 'Today', 'today', due), founder ? nav('directory', 'Directory', 'directory') : nav('pool', 'Pool', 'pool'), nav('leads', 'My list', 'leads', b.stats.active), nav('calendar', 'Calendar', 'calendar'), nav('contracts', 'Contracts', 'contracts'), nav('partners', 'Partner enquiries', 'team'), HOMES ? nav('inventory', 'Inventory', 'home') : null,
     mgr ? [el('div', { class: 'nav-label', text: 'Manage' }), nav('directory', 'Directory', 'directory'), nav('team', 'Team', 'team'), nav('records', 'All records', 'records'), nav('approvals', 'Approvals', 'approvals', pending), nav('activity', 'Activity', 'activity'), b.me.role === 'admin' ? nav('setup', 'Setup', 'setup') : null] : null,
     (LIVE && HOMES && S.hatB2C === undefined && S.token ? (S.hatB2C = null, server('hatSwitch', 'pd', S.token, S.device, 'b2c', null).then((r) => { S.hatB2C = !!(r && r.ok && r.data.available); if (S.hatB2C) render(); }).catch(() => {}), null) : null),
@@ -1878,7 +1882,7 @@ function vLogin() {
         field('6-digit code', input({ id: 'lg_c', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, required: true, style: { letterSpacing: '.4em', fontSize: '22px', textAlign: 'center' } })), err,
         el('button', { class: 'btn primary', type: 'submit', style: { width: '100%' }, text: 'Sign in' }), el('button', { class: 'btn ghost', type: 'button', style: { width: '100%' }, onclick: () => { L.step = 'email'; render(); }, text: 'Use a different email' }));
   form.className = 'gate-form';
-  return el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('div', { class: 'brand', style: { padding: 0, color: 'var(--ink)' } }, el('div', { class: 'mark', style: { border: '1px solid var(--line)' } }, el('img', { src: LOGO, alt: '' })), el('div', null, el('b', { text: 'Partner Desk' }), el('span', { class: 'muted small', text: 'Sort My Living' }))),
+  return el('div', { class: 'gate' }, el('div', { class: 'card gate-card' }, el('div', { class: 'brand', style: { padding: 0, color: 'var(--ink)' } }, el('div', { class: 'mark', style: { border: '1px solid var(--line)' } }, el('img', { src: LOGO, alt: '' })), el('div', null, el('b', { text: 'Consultancies' }), el('span', { class: 'muted small', text: 'Sort My Living' }))),
     el('h1', { text: 'Sign in' }), el('p', { class: 'muted', text: 'Only people added by the admin can sign in, and only from their registered devices. Every sign-in is recorded.' }), form,
     LIVE && stash('sml_pd_trust') ? el('button', { class: 'btn', type: 'button', style: { width: '100%', marginTop: '10px' }, onclick: async (ev) => { const done = holdBtn(ev, 'Signing you in…'); busy(1); try { if (await trustedIn(null)) await refresh(); else render(); } finally { done(); busy(-1); } }, text: 'Continue as admin on this trusted device' }) : null,
     demo ? btn('Back to the preview', () => { S.demoLogin = false; render(); }, 'ghost sm') : null));

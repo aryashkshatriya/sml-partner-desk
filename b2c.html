@@ -407,12 +407,12 @@ var B2C = (function () {
     }
     if (name === 'saveUser') {
       if (u.role !== 'super') fail('Only the super admin can add or change people.');
-      var nm = str(a.name, 80), em = str(a.email, 120).toLowerCase(), role = ['rep', 'manager', 'cofounder'].indexOf(a.role) >= 0 ? a.role : 'rep';
+      var nm = str(a.name, 80), em = str(a.email, 120).toLowerCase(), role = ['rep', 'manager', 'cofounder', 'super'].indexOf(a.role) >= 0 ? a.role : 'rep';
       if (!nm) fail('Add the person\'s name.'); if (!emailOk(em)) fail('Add the email address they will sign in with.');
       if (d.users.some(function (x) { return x.email === em && x.id !== a.id; })) fail('Someone already signs in with that email.');
       var cs = (a.countries || []).filter(function (c) { return COUNTRIES.indexOf(c) >= 0; }); if (role === 'rep' && !cs.length) fail('Pick at least one country this rep covers.');
       var p = a.id ? (d.users.filter(function (x) { return x.id === a.id; })[0] || fail('That person was not found.')) : null;
-      if (p && p.role === 'super') fail('The super admin is changed in Setup, not here.');
+      if (p && p.id === u.id && (role !== 'super' || a.active === false)) fail('You can\'t change your own access.');
       if (!p) { p = { id: 'B' + (d.users.length + 1) + now.toString(36).slice(-4), active: true, joinedAt: now }; d.users.push(p); }
       if (!p.active || a.active === false) { p.sess = []; }
       p.name = nm; p.email = em; p.role = role; p.countries = role === 'rep' ? cs : []; p.active = a.active !== false; p.supplier = !!a.supplier;
@@ -912,7 +912,7 @@ let SH_ME = '';
 function newDev() { const a = new Uint8Array(24); crypto.getRandomValues(a); return Array.from(a).map((x) => x.toString(16).padStart(2, '0')).join(''); }
 async function toPD() {
   let dev = LS.get('sml_pd_device'); if (!/^[A-Za-z0-9_-]{16,64}$/.test(dev || '')) { dev = newDev(); LS.set('sml_pd_device', dev); }
-  try { const r = await server('hatSwitch', ['b2c', TOKEN, DEV, 'pd', dev, navigator.userAgent]); if (!r.ok) return toast(r.error || 'Could not open the Partner Desk.', true); LS.set((window.SML_PD || {}).token || 'sml2_pd_token', r.data.token); location.href = new URL((window.SML_PD || {}).url || 'test/index.html', location.href).href; } catch (e) { toast('Could not reach the server.', true); }
+  try { const r = await server('hatSwitch', ['b2c', TOKEN, DEV, 'pd', dev, navigator.userAgent]); if (!r.ok) return toast(r.error || 'Could not open Consultancies.', true); LS.set((window.SML_PD || {}).token || 'sml2_pd_token', r.data.token); location.href = new URL((window.SML_PD || {}).url || 'test/index.html', location.href).href; } catch (e) { toast('Could not reach the server.', true); }
 }
 function shareFrom(l) { SH.start(l); S.view = 'share'; render(); window.scrollTo(0, 0); }
 /* super admin: homes shared on WhatsApp, per person, per partner and per home, and which ones students went on to book */
@@ -1328,7 +1328,7 @@ function noteCount(id) { const t = val(id), n = (t.trim() ? t.trim().split(/\s+/
 function payoutBox(l) {
   const p = l.payout, inr = (v) => '₹' + Number(v).toLocaleString('en-IN');
   if (p.kind === 'fee') return el('div', { class: 'card', style: { marginTop: '10px', padding: '12px' } }, el('h3', { class: 'sec', text: 'Payout to ' + (l.partner || 'the consultancy') + ': booking fee' }),
-    el('div', { class: 'small', text: inr(p.amount) + ' to them: ' + p.share + '% of the ' + inr(p.fee) + ' booking fee (' + ({ contract: '40% from the agreement', partner: 'set for this partner in the Partner Desk', booking: 'set for this booking' }[p.shareSet] || '') + '). Sort My Living keeps ' + inr(p.fee - p.amount) + '. Amounts exclude GST.' }),
+    el('div', { class: 'small', text: inr(p.amount) + ' to them: ' + p.share + '% of the ' + inr(p.fee) + ' booking fee (' + ({ contract: '40% from the agreement', partner: 'set for this partner in Consultancies', booking: 'set for this booking' }[p.shareSet] || '') + '). Sort My Living keeps ' + inr(p.fee - p.amount) + '. Amounts exclude GST.' }),
     el('div', { class: 'small', style: { marginTop: '4px' } }, p.paid ? pill('Paid' + (p.paidAt ? ' on ' + fmt(p.paidAt) : ''), 'good') : p.received ? pill('Fee received: payable to them', 'warn') : pill('Waiting for the fee', 'warn'), el('span', { class: 'muted', text: ' Marked paid in the Partner Desk. Only you see this here.' })),
     p.paid ? null : el('div', { class: 'row', style: { marginTop: '8px', alignItems: 'flex-end' } }, field('Their share for this booking (%)', input({ id: 'ld_share', type: 'number', min: 0, max: 100, step: 0.5, value: l.feeShare != null ? l.feeShare : '', placeholder: String(p.share) })), btn('Save share', () => api('feeShare', { id: l.id, share: val('ld_share') }, 'Share saved.'), 'sm'), l.feeShare != null ? btn('Use the default', () => api('feeShare', { id: l.id, share: '' }, 'Back to the default share.'), 'sm') : null));
   return el('div', { class: 'card', style: { marginTop: '10px', padding: '12px' } }, el('h3', { class: 'sec', text: 'Payout to ' + (l.partner || 'the consultancy') }),
@@ -1403,6 +1403,8 @@ function gate() {
 })();
 /* inside the Sort My Living CRM page: no header menu of our own; the CRM's left menu says which screen to show */
 const EMBED = (() => { try { return window.parent !== window && /[?&]embed=1\b/.test(location.search) && document.referrer.indexOf(location.origin) === 0; } catch (e) { return false; } })();
+
+if (EMBED) { try { const as = new URLSearchParams(location.search).get('as'); if (as && /^[\w-]{1,40}$/.test(as)) S.as = as; } catch (e) { /* ignore */ } }
 /* opened on its own on the live site (an old bookmark or link): go to the same place inside the CRM, so there is one look and one sign-in. ?solo=1 keeps the old page. */
 (function toCRM() { try { if (window.parent === window && location.hostname === 'crm.strategichousingcorp.com' && /\/b2c\.html$/.test(location.pathname) && !/[?&]solo=1\b/.test(location.search)) location.replace('/?go=' + encodeURIComponent('b2c:' + (new URLSearchParams(location.search).get('view') || 'leads'))); } catch (e) { /* stay here */ } })();
 const toCRM = (m) => { if (EMBED) try { window.parent.postMessage(Object.assign({ sml: 1, desk: 'b2c' }, m), location.origin); } catch (e) { /* ignore */ } };

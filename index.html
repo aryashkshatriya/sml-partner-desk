@@ -37,6 +37,12 @@
 .out{flex:none;background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer;font:13px Lato,sans-serif}
 .out:hover{background:var(--sunk)}
 .mini .brand{padding:16px 0 10px;flex-direction:column;gap:8px} .mini .brand .bn,.mini .label small,.mini .item .t,.mini .who,.mini .out .tx{display:none}
+.brand .home-link{gap:10px;line-height:normal;min-width:0;overflow:hidden} .mini .brand .home-link{gap:0}
+.msearch{display:flex;align-items:center;gap:8px;margin:2px 12px 8px;padding:0 10px;height:38px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--faint);cursor:text}
+.msearch:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px rgba(21,112,239,.12)} .msearch svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.msearch input:focus{outline:0!important;box-shadow:none!important;border:0!important} .msearch input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:14px Lato,sans-serif;color:var(--text);height:36px;padding:0}
+.msearch input::-webkit-search-cancel-button{cursor:pointer} .msearch kbd{font:600 11px Lato,sans-serif;color:var(--faint);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+.msearch:focus-within kbd{display:none} .msearch-ic{margin:2px auto 6px} .mnone{color:var(--faint);font-size:13px;padding:10px 16px;margin:0} #items [hidden]{display:none!important}
 .mini .fold{margin:0} .mini .label{padding:14px 0 4px;text-align:center} .mini .label span{font-size:0;height:1px;background:var(--line);margin:0 8px}
 .mini .item{justify-content:center;padding:0} .mini .item .n{position:absolute;top:2px;right:4px;font-size:10px;padding:0 5px}
 .mini .foot{flex-direction:column;padding:12px 0} .out .ix{display:none} .mini .out .ix{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -95,7 +101,32 @@ input:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--b
 .kick{display:inline-block;font:600 12px Poppins,Lato,sans-serif;letter-spacing:.04em;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:6px 12px;margin-bottom:16px}
 .tl-copy h1{font-size:46px;line-height:1.1;letter-spacing:-.02em} .lead{font-size:18px;color:var(--muted);line-height:1.55;margin:16px 0 18px;max-width:520px}
 .ticks{list-style:none;padding:0;margin:0;display:grid;gap:8px} .ticks li{display:flex;gap:10px;align-items:center;color:var(--ink)} .ticks li::before{content:"✓";width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#ECFDF3;color:#067647;font-size:12px;font-weight:700;flex:none}
-.tl .card h2{font-size:22px;margin-bottom:6px} button.primary.wide{width:100%} .btn-spin{display:inline-block;width:15px;height:15px;margin-right:8px;vertical-align:-3px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:btnspin .7s linear infinite}@keyframes btnspin{to{transform:rotate(360deg)}}button.is-loading,.btn.is-loading{opacity:.85!important;cursor:progress!important;pointer-events:none}
+.tl .card h2{font-size:22px;margin-bottom:6px} button.primary.wide{width:100%} button.trusted{width:100%;margin-top:10px;min-height:44px;border:1px solid #CBD3DD;border-radius:9px;background:#fff;font:600 14px Lato,sans-serif;cursor:pointer;color:#344054} .tm-form .row .ghost{min-height:44px} .crm-page{overflow:auto;background:var(--bg)} .tm{max-width:1100px;margin:0 auto;padding:28px 28px 60px;font-size:14px}
+.tm h1{font:600 26px Poppins,Lato,sans-serif;margin:0 0 4px} .tm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px} .tm-head .primary{margin:0}
+.tm .muted{color:var(--muted);margin:0} .tm .small{font-size:13px} .tm .note{background:#EAF2FC;border:1px solid #C7DDF7;border-radius:9px;padding:10px 12px;margin:0 0 12px} .tm .note.ok{background:#ECFDF3;border-color:#ABEFC6}
+.tm .err{background:#FEF3F2;border:1px solid #FECDCA;color:#B42318;border-radius:9px;padding:10px 12px;margin:10px 0}
+.tm-table{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto} .tm table{width:100%;border-collapse:collapse}
+.tm th{text-align:left;font:600 11px Poppins,Lato,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tm td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top} .tm tr:last-child td{border-bottom:0} .tm td b{display:block;font-weight:700} .tm td small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.tm td .none{color:var(--faint)} .tm td.warn{color:#B54708;font-weight:700} .tm .acts{white-space:nowrap;text-align:right}
+.tm button.sm,.tm button.ghost,.tm button.danger{min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:600 13px Lato,sans-serif;cursor:pointer;margin-left:6px}
+.tm button.sm:hover,.tm button.ghost:hover{background:var(--sunk)} .tm button.danger{color:#B42318;border-color:#FECDCA;margin-left:auto}
+.tm-form{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin:0 0 16px;box-shadow:0 2px 8px rgba(16,24,40,.06)} .tm-form h2{font:600 18px Poppins,Lato,sans-serif;margin:0 0 12px}
+.tm-form .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px} .tm-form label>span{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px}
+.tm-form input[type=email],.tm-form input:not([type]),.tm-form select{width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:14px Lato,sans-serif;background:#fff}
+.tm-form input[readonly]{background:var(--sunk);color:var(--muted)}
+.tm-form .side{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0} .tm-form .side.on{border-color:#9EC5F0;background:#F7FBFF}
+.tm-form .tick{display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer} .tm-form .tick input{width:18px;height:18px}
+.tm-form .sub{display:grid;gap:10px;margin:12px 0 0 28px;max-width:520px} .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:5px 10px;font-size:13px;cursor:pointer;background:#fff} .chip.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)} .chip input{margin:0}
+.tm-form .row{display:flex;align-items:center;gap:8px;margin-top:14px} .tm-form .row .primary{margin:0}
+.terms-wrap{max-width:820px;margin:0 auto;padding:24px 20px 60px} .terms{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px} .terms h2{font:600 22px Poppins,Lato,sans-serif;margin:0 0 6px}
+.terms-text{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:14px 0;font-size:14px;line-height:1.55;background:#FBFCFD}
+.terms .tick{display:flex;gap:10px;align-items:flex-start;font-weight:700;margin:8px 0;cursor:pointer} .terms .tick input{width:18px;height:18px;margin-top:2px}
+.terms .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .terms .row .primary{margin:0} .terms .ghost{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:pointer;font:600 14px Lato,sans-serif;color:var(--ink)}
+.terms .err:empty{display:none} .terms .err{background:#FEF3F2;border:1px solid #FECDCA;color:#B42318;border-radius:9px;padding:10px 12px;margin:8px 0}
+.tm label,.terms label{margin:0;font-size:14px} .tm input[type=checkbox],.terms input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--brand)} .chip{font-weight:600} .tm-form .sub>label>span{font-weight:400} .terms-text h3{font:600 15px Poppins,Lato,sans-serif;margin:14px 0 4px} .terms-text h3:first-child{margin-top:0} .terms-text p{margin:0 0 8px}
+@media (max-width:760px){.tm{padding:18px 14px 50px}.tm-form .two{grid-template-columns:1fr}.tm-head{flex-direction:column}.tm-form .sub{margin-left:0}} .btn-spin{display:inline-block;width:15px;height:15px;margin-right:8px;vertical-align:-3px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:btnspin .7s linear infinite}@keyframes btnspin{to{transform:rotate(360deg)}}button.is-loading,.btn.is-loading{opacity:.85!important;cursor:progress!important;pointer-events:none}
 .tl-stage{max-width:1000px;margin:24px auto 0;padding:0 28px 40px;perspective:1600px}
 .win{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(16,40,80,.25),0 8px 20px rgba(16,40,80,.06)}
 .wbar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);background:#FBFCFD} .wbar i{width:9px;height:9px;border-radius:50%;background:#E4E7EC} .wbar span{margin-left:10px;font-size:12px;color:var(--muted)}
@@ -228,30 +259,36 @@ function menu() {
       { id: 'pd:contracts', icon: 'doc', label: 'Contracts', tip: 'Make, send and file partner contracts' },
       { id: 'pd:partners', icon: 'handshake', label: "Partners' students", tip: 'Signed partners and the students they have referred' }] });
     if (mgr) groups.push({ label: 'Admin', sub: 'Team, approvals and settings', items: [
-      { id: 'pd:team', icon: 'team', label: 'Consultancy team', tip: 'The people who call consultancies, and their limits' }, { id: 'pd:records', icon: 'folder', label: 'All consultancies', tip: 'Every consultancy record, whoever owns it' },
+      { id: 'pd:team', icon: 'team', label: 'Consultancy calls', tip: 'Calls, contracts and limits for each person working on consultancies' }, { id: 'pd:records', icon: 'folder', label: 'All consultancies', tip: 'Every consultancy record, whoever owns it' },
       { id: 'pd:approvals', icon: 'check', label: 'Approvals', tip: 'Requests waiting for your decision', n: (S.counts.pd || {}).approvals }, { id: 'pd:activity', icon: 'clock', label: 'Activity log', tip: 'Who did what, and when' },
       p.role === 'admin' ? { id: 'pd:setup', icon: 'gear', label: 'Settings', tip: 'Commission plans, limits, terms and backups' } : null] });
   }
+  if (teamAdmin()) { let g = groups.find((x) => x.label === 'Admin'); if (!g) { g = { label: 'Admin', sub: 'Team, approvals and settings', items: [] }; groups.push(g); }
+    g.items.unshift({ id: 'crm:team', icon: 'people', label: 'Team', tip: 'Add a person once and choose what they work on: students, consultancies or both' }); }
   if (b || p) groups.push({ label: 'Homes', sub: 'Search homes and share them on WhatsApp', items: [{ id: (b ? 'b2c' : 'pd') + ':inventory', icon: 'home', label: 'Find and share homes', tip: 'Search homes by university, budget and move-in month, and send them on WhatsApp' }] });
   groups.forEach((g) => { g.items = g.items.filter(Boolean); });
   return groups;
 }
+const viewing = () => { const w = S.who || {}; return !!((w.pd && w.pd.as) || (w.b2c && w.b2c.as)); };
+const asInfo = () => { try { return JSON.parse(LS.get('sml_crm_as') || 'null'); } catch (e) { return null; } };
+function teamAdmin() { const w = S.who || {}; return !viewing() && ((w.b2c && w.b2c.role === 'super') || (w.pd && w.pd.role === 'admin')); }
 const allIds = () => menu().flatMap((g) => g.items.map((i) => i.id));
 
 /* ---------- the desks, each in its own frame, created on first use and then kept ---------- */
 function frameFor(desk) {
   if (S.frames[desk]) return S.frames[desk];
+  if (desk === 'crm') { const box = el('div', { class: 'desk crm-page' }); S.frames.crm = box; return box; }
   const view = (S.at || '').split(':')[1] || '';
-  const src = desk === 'pd' ? C.pd + '?embed=1#' + view : desk === 'tk' ? C.tasks + '?embed=1&view=' + view : C.b2c + '?embed=1&view=' + view;
-  const f = el('iframe', { src, title: desk === 'pd' ? 'Partner Desk' : desk === 'tk' ? 'Tasks' : 'B2C Desk', class: 'desk', referrerpolicy: 'same-origin' });
+  const src = desk === 'pd' ? C.pd + '?embed=1#' + view : desk === 'tk' ? C.tasks + '?embed=1&view=' + view : C.b2c + '?embed=1&view=' + view + (S.who && S.who.b2c && S.who.b2c.as ? '&as=' + encodeURIComponent(S.who.b2c.id) : '');
+  const f = el('iframe', { src, title: desk === 'pd' ? 'Consultancies' : desk === 'tk' ? 'Tasks' : 'B2C Desk', class: 'desk', referrerpolicy: 'same-origin' });
   S.frames[desk] = f; return f;
 }
 function open(id, keepMenu) {
   if (!allIds().includes(id)) id = allIds()[0];
   S.at = id; LS.set(K.last, id); if (!keepMenu) S.menu = false;
   const [desk, view] = id.split(':'), had = !!S.frames[desk], f = frameFor(desk);
-  if (had) try { f.contentWindow.postMessage({ sml: 1, to: desk, view }, location.origin); } catch (e) { /* ignore */ }
-  render();
+  if (had && desk !== 'crm') try { f.contentWindow.postMessage({ sml: 1, to: desk, view }, location.origin); } catch (e) { /* ignore */ }
+  render(); if (desk === 'crm') teamLoad();
 }
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || e.data.sml !== 1) return;
@@ -263,6 +300,96 @@ window.addEventListener('message', (e) => {
   if (m.at && S.at && S.at.split(':')[0] === desk) { const id = desk + ':' + m.at; if (allIds().includes(id)) S.at = id; }
   paintMenu();
 });
+
+
+/* ---------- Team: one list of everyone, from both sides. Add a person once and tick what they work on. ---------- */
+const TM = { data: null, form: null, err: '', note: '', busy: false };
+const B_ROLE = { rep: 'Student rep', manager: 'Manager', cofounder: 'Co-founder', super: 'Super admin' }, P_ROLE = { rep: 'Consultancy rep', lead: 'Team lead', founder: 'Co-founder', founder_own: 'Co-founder (own work only)', admin: 'Admin' };
+const pRole = (p) => p.role === 'founder' && p.ownOnly ? 'founder_own' : p.role;
+const ago = (t) => { if (!t) return 'Never'; const m = Math.round((Date.now() - t) / 6e4); return m < 2 ? 'Just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+async function teamCall(op, a) { return call('crmTeam', [LS.get(K.b2c), DEVB, LS.get(K.pd), DEVP, op, a || {}]); }
+async function teamLoad() { try { const r = await teamCall('list'); if (!r.ok) { TM.err = r.error; } else { TM.data = r.data; TM.err = ''; } } catch (e) { TM.err = 'The server could not be reached. Check your connection and try again.'; } teamPaint(); }
+function teamPaint() { const box = S.frames.crm; if (!box) return; box.textContent = ''; box.append(teamPage()); }
+function teamEdit(x) {
+  const D = TM.data; x = x || { email: '', name: '', b2c: null, pd: null };
+  const b = x.b2c && x.b2c.active ? x.b2c : null, p = x.pd && x.pd.active ? x.pd : null;
+  TM.form = { isNew: !x.email, email: x.email, oldEmail: x.email, name: x.name, hadP: !!p, bOn: !!b, bRole: b ? b.role : 'rep', bCountries: b ? b.countries.slice() : [], pOn: !!p, pRole: p ? pRole(p) : 'rep', handTo: '' };
+  if (D && !D.canB) TM.form.bOn = false; if (D && !D.canP) TM.form.pOn = false; TM.err = ''; TM.note = ''; teamPaint();
+}
+async function teamSave(ev, removeAll) {
+  const f = TM.form, D = TM.data; ev.preventDefault && ev.preventDefault(); if (TM.busy) return;
+  f.name = (document.getElementById('tm_n') || {}).value || f.name; f.email = ((document.getElementById('tm_e') || {}).value || f.email).trim().toLowerCase();
+  const a = { name: f.name.trim(), email: f.email, oldEmail: f.isNew ? null : f.oldEmail, handTo: f.handTo || null };
+  if (D.canB) a.b2c = !removeAll && f.bOn ? { role: f.bRole, countries: f.bRole === 'rep' ? f.bCountries : [] } : null;
+  if (D.canP) a.pd = !removeAll && f.pOn ? { role: f.pRole } : null;
+  if (!removeAll && !(a.b2c || a.pd)) { TM.err = 'Tick at least one: students or consultancies.'; return teamPaint(); }
+  TM.busy = true; const done = holdBtn(ev, removeAll ? 'Removing…' : 'Saving…');
+  try {
+    const r = await teamCall('save', a);
+    if (r.data && r.data.people) TM.data.people = r.data.people;
+    if (!r.ok) { TM.err = r.error; } else { TM.note = removeAll ? a.name + ' was removed from the team.' : f.isNew ? a.name + ' was added. They sign in at crm.strategichousingcorp.com with ' + a.email + '.' : 'Saved.'; TM.form = null; TM.err = ''; }
+  } catch (e) { TM.err = 'The server could not be reached. Check your connection and try again.'; }
+  finally { TM.busy = false; done(); }
+  teamPaint();
+}
+async function teamReset(ev, x) {
+  const done = holdBtn(ev, 'Resetting…');
+  try { const r = await teamCall('reset', { email: x.email }); if (!r.ok) TM.err = r.error; else { TM.note = 'Devices reset for ' + x.name + '. Their next sign-in registers the phone or laptop they use.'; TM.err = ''; await teamLoad(); return; } }
+  catch (e) { TM.err = 'The server could not be reached. Try again.'; } finally { done(); }
+  teamPaint();
+}
+async function teamViewAs(ev, x) {
+  const done = holdBtn(ev, 'Opening…');
+  try {
+    const r = await teamCall('viewAs', { email: x.email });
+    if (!r.ok) { TM.err = r.error; done(); return teamPaint(); }
+    LS.set('sml_crm_as', JSON.stringify({ name: r.data.name, b2c: r.data.b2c || null, ownPd: LS.get(K.pd) }));
+    LS.set(K.pd, r.data.pd || null); LS.set(K.last, null); S.frames = {}; if (STAGE) STAGE.textContent = ''; S.who = null; S.at = null; await check();
+  } catch (e) { TM.err = 'The server could not be reached. Try again.'; done(); teamPaint(); }
+}
+function teamForm() {
+  const f = TM.form, D = TM.data, ppl = D.people.filter((x) => x.pd && x.pd.active && x.email !== f.email);
+  const chk = (on, label, fn) => el('label', { class: 'tick' }, el('input', { type: 'checkbox', checked: on, onchange: (e) => { fn(e.target.checked); teamPaint(); } }), el('span', { text: label }));
+  const sel = (val, opts, fn) => el('select', { onchange: (e) => fn(e.target.value) }, opts.map(([v, t]) => el('option', { value: v, selected: v === val ? 'selected' : null, text: t })));
+  const keepName = () => { const n = document.getElementById('tm_n'); if (n) f.name = n.value; const e = document.getElementById('tm_e'); if (e) f.email = e.value; };
+  const self = !f.isNew && f.oldEmail === TM.data.me, bLocked = self && f.bRole === 'super', pLocked = self && f.pRole === 'admin';
+  return el('form', { class: 'card tm-form', onsubmit: (e) => teamSave(e) },
+    el('h2', { text: f.isNew ? 'Add a person' : 'Change ' + f.name }),
+    el('div', { class: 'two' }, el('label', null, el('span', { text: 'Name' }), el('input', { id: 'tm_n', value: f.name, required: true, autocomplete: 'off' })),
+      el('label', null, el('span', { text: 'Work email (they sign in with this)' }), el('input', { id: 'tm_e', type: 'email', value: f.email, required: true, autocomplete: 'off' }))),
+    !f.isNew ? el('p', { class: 'small muted', text: 'Changing the email signs them out; they then sign in with the new one.' }) : null,
+    el('p', { class: 'small muted', text: 'Tick what they work on. They sign in once at crm.strategichousingcorp.com and see only these parts.' }),
+    D.canB ? el('fieldset', { class: 'side' + (f.bOn ? ' on' : '') }, bLocked ? el('p', { class: 'small', text: 'Students: Super admin (you can\'t lower your own access).' }) : [
+      chk(f.bOn, 'Students: website and WhatsApp student leads', (v) => { keepName(); f.bOn = v; }),
+      f.bOn ? el('div', { class: 'sub' }, el('label', null, el('span', { text: 'Role' }), sel(f.bRole, [['rep', 'Student rep: works students from the countries below'], ['manager', 'Manager: sees all students and transfers them'], ['cofounder', 'Co-founder: sees everything on the student side'], ['super', 'Super admin: everything, including people, supplier commission and View as']], (v) => { keepName(); f.bRole = v; teamPaint(); })),
+        f.bRole === 'rep' ? el('div', null, el('span', { class: 'small', text: 'Countries they cover' }), el('div', { class: 'chips' }, D.countries.map((c) => el('label', { class: 'chip' + (f.bCountries.includes(c) ? ' on' : '') }, el('input', { type: 'checkbox', checked: f.bCountries.includes(c), onchange: (e) => { keepName(); f.bCountries = e.target.checked ? f.bCountries.concat(c) : f.bCountries.filter((y) => y !== c); teamPaint(); } }), c)))) : null) : null]) : null,
+    D.canP ? el('fieldset', { class: 'side' + (f.pOn ? ' on' : '') }, pLocked ? el('p', { class: 'small', text: 'Consultancies: Admin (you can\'t lower your own access).' }) : [
+      chk(f.pOn, 'Consultancies: calling and signing partner consultancies', (v) => { keepName(); f.pOn = v; }),
+      f.pOn ? el('div', { class: 'sub' }, el('label', null, el('span', { text: 'Role' }), sel(f.pRole, [['rep', 'Consultancy rep: claims consultancies from the shared pool'], ['lead', 'Team lead: finds consultancies and manages the reps'], ['founder', 'Co-founder: finds consultancies, sees the whole side'], ['founder_own', 'Co-founder (own work only): sees only their own consultancies and tasks'], ['admin', 'Admin: everything, including settings, terms and View as']], (v) => { keepName(); f.pRole = v; }))) : null,
+      !f.pOn && f.hadP ? el('label', { class: 'sub' }, el('span', { text: 'Their consultancies go to' }), sel(f.handTo, [['', 'The shared pool (signed partners go to you)']].concat(ppl.map((x) => [x.pd.id, x.name])), (v) => { f.handTo = v; })) : null]) : null,
+    TM.err ? el('div', { class: 'err', role: 'alert', text: TM.err }) : null,
+    el('div', { class: 'row' }, el('button', { class: 'primary', type: 'submit', text: f.isNew ? 'Add to the team' : 'Save' }), el('button', { type: 'button', class: 'ghost', text: 'Cancel', onclick: () => { TM.form = null; TM.err = ''; teamPaint(); } }),
+      !f.isNew && !self ? el('button', { type: 'button', class: 'danger', text: 'Remove from the team', onclick: (e) => { if (!f.sure) { f.sure = true; e.target.textContent = 'Click again to remove ' + f.name; return; } teamSave(e, true); } }) : null));
+}
+function teamPage() {
+  const D = TM.data;
+  if (!D) return el('div', { class: 'tm' }, el('h1', { text: 'Team' }), TM.err ? el('div', { class: 'err', text: TM.err }) : el('p', { class: 'muted' }, el('span', { class: 'btn-spin' }), 'Loading the team…'));
+  const sideB = (x) => !x.b2c || !x.b2c.active ? el('span', { class: 'none', text: 'No' }) : el('span', null, el('b', { text: B_ROLE[x.b2c.role] || x.b2c.role }), x.b2c.role === 'rep' ? el('small', { text: x.b2c.countries.join(', ') || 'No countries' }) : null);
+  const sideP = (x) => !x.pd || !x.pd.active ? el('span', { class: 'none', text: 'No' }) : el('span', null, el('b', { text: P_ROLE[pRole(x.pd)] || x.pd.role }), x.pd.paused ? el('small', { text: 'Paused' }) : null);
+  const seen = (x) => Math.max((x.b2c && x.b2c.lastSeen) || 0, (x.pd && x.pd.lastSeen) || 0);
+  const devs = (x) => Math.max((x.b2c && x.b2c.active && x.b2c.devices) || 0, (x.pd && x.pd.active && x.pd.devices) || 0);
+  const terms = (x) => !x.pd || !x.pd.active ? '' : x.pd.terms ? 'Accepted' : 'Not yet';
+  return el('div', { class: 'tm' },
+    el('div', { class: 'tm-head' }, el('div', null, el('h1', { text: 'Team' }), el('p', { class: 'muted', text: D.people.length + ' people. Add someone once and tick what they work on. Everyone signs in at crm.strategichousingcorp.com.' })),
+      TM.form ? null : el('button', { class: 'primary', type: 'button', text: 'Add a person', onclick: () => teamEdit(null) })),
+    !D.canB || !D.canP ? el('p', { class: 'note', text: 'You can only manage the ' + (D.canB ? 'students' : 'consultancies') + ' side here. The other side needs its own admin sign-in.' }) : null,
+    TM.note ? el('p', { class: 'note ok', text: TM.note }) : null, !TM.form && TM.err ? el('div', { class: 'err', role: 'alert', text: TM.err }) : null,
+    TM.form ? teamForm() : null,
+    el('div', { class: 'tm-table' }, el('table', null, el('thead', null, el('tr', null, ['Person', D.canB ? 'Students' : null, D.canP ? 'Consultancies' : null, 'Terms', 'Devices', 'Last seen', ''].filter((h) => h !== null).map((h) => el('th', { text: h })))),
+      el('tbody', null, D.people.map((x) => el('tr', null, el('td', null, el('b', { text: x.name }), el('small', { text: x.email })), D.canB ? el('td', null, sideB(x)) : null, D.canP ? el('td', null, sideP(x)) : null,
+        el('td', { class: terms(x) === 'Not yet' ? 'warn' : '', text: terms(x) }), el('td', { text: devs(x) + ' of 2' }), el('td', { text: ago(seen(x)) }),
+        el('td', { class: 'acts' }, el('button', { type: 'button', class: 'sm', text: 'Change', onclick: () => { teamEdit(x); const b = S.frames.crm; if (b) b.scrollTop = 0; } }), x.email !== D.me ? [el('button', { type: 'button', class: 'sm', text: 'View as', title: 'See the CRM exactly as ' + x.name + ' does', onclick: (e) => teamViewAs(e, x) }), el('button', { type: 'button', class: 'sm', text: 'Reset devices', onclick: (e) => teamReset(e, x) })] : null)))))));
+}
 
 /* ---------- screens ---------- */
 const LOGO = C.logo;
@@ -283,16 +410,43 @@ function rail() {
   const ns = 'http://www.w3.org/2000/svg', chev = document.createElementNS(ns, 'svg'), cp = document.createElementNS(ns, 'path'); chev.setAttribute('viewBox', '0 0 24 24'); chev.setAttribute('aria-hidden', 'true'); cp.setAttribute('d', 'M15 18l-6-6 6-6M20 4v16'); chev.append(cp);
   const exit = svg('exit'); exit.setAttribute('class', 'ix');
   const nav = el('nav', { class: 'rail' + (S.menu ? ' open' : '') + (first ? ' first' : ''), 'aria-label': 'Main', id: 'rail' },
-    el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('img', { src: LOGO, alt: '' }), el('div', { class: 'bn' }), el('b', { text: 'Sort My Living' }), el('span', { text: 'CRM' })),
+    el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('img', { src: LOGO, alt: '' }), el('div', { class: 'bn' }, el('b', { text: 'Sort My Living' }), el('span', { text: 'CRM' }))),
       el('button', { class: 'fold', type: 'button', title: mini ? 'Show the menu names' : 'Fold the menu to icons', 'aria-label': mini ? 'Expand menu' : 'Collapse menu', 'aria-pressed': mini ? 'true' : 'false', onclick: () => { S.mini = !S.mini; LS.set(K.mini, S.mini ? '1' : null); render(); } }, chev),
       el('button', { class: 'menu-btn', type: 'button', 'aria-label': 'Menu', 'aria-expanded': S.menu ? 'true' : 'false', onclick: () => { S.menu = !S.menu; render(); } }, '☰')),
-    el('div', { class: 'panel' }, el('div', { class: 'items', id: 'items' }, items()),
+    el('div', { class: 'panel' }, mini
+      ? el('button', { type: 'button', class: 'item msearch-ic', title: 'Search the menu (press /)', 'aria-label': 'Search the menu', onclick: () => { S.mini = false; LS.set(K.mini, null); S.mqFocus = true; render(); } }, svg('search'))
+      : el('label', { class: 'msearch' }, svg('search'), el('input', { id: 'mq', type: 'search', placeholder: 'Search the menu', 'aria-label': 'Search the menu', autocomplete: 'off', value: S.mq || '', oninput: (e) => { S.mq = e.target.value; menuFilter(); },
+          onkeydown: (e) => { if (e.key === 'Escape') { S.mq = ''; e.target.value = ''; menuFilter(); e.target.blur(); } if (e.key === 'Enter') { const f = document.querySelector('#items .item:not([hidden])'); if (f) { S.mq = ''; f.click(); } } } }), el('kbd', { text: '/' })),
+      el('div', { class: 'items', id: 'items' }, items()),
       el('div', { class: 'foot' }, el('span', { class: 'av', 'aria-hidden': 'true', title: name, text: ini }), el('div', { class: 'who' }, el('b', { text: name }), el('span', { text: roles() })),
-        w.pd && w.pd.as ? el('button', { class: 'out', type: 'button', onclick: backToMe, title: 'Back to my own view', 'aria-label': 'Back to my own view' }, exit, el('span', { class: 'tx', text: 'Back to me' }))
+        viewing() ? el('button', { class: 'out', type: 'button', onclick: backToMe, title: 'Back to my own view', 'aria-label': 'Back to my own view' }, exit, el('span', { class: 'tx', text: 'Back to me' }))
           : el('button', { class: 'out', type: 'button', onclick: signOut, title: 'Sign out', 'aria-label': 'Sign out' }, exit, el('span', { class: 'tx', text: 'Sign out' })))));
   if (first) setTimeout(() => nav.classList.remove('first'), 1200);
+  setTimeout(() => { menuFilter(); if (S.mqFocus) { S.mqFocus = false; const q = document.getElementById('mq'); if (q) q.focus(); } }, 0);
   return nav;
 }
+/* menu search: hides the items that don't match (name, description or section) and the section titles left empty */
+function menuFilter() {
+  const box = document.getElementById('items'); if (!box) return;
+  const q = String(S.mq || '').trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean); let label = null, shown = 0, any = 0;
+  const flush = () => { if (label) label.hidden = !!q && !shown; };
+  [...box.children].forEach((n) => {
+    if (n.classList.contains('label')) { flush(); label = n; shown = 0; return; }
+    if (!n.classList.contains('item')) return;
+    const hay = ((n.textContent || '') + ' ' + (n.getAttribute('title') || '') + ' ' + (label ? label.textContent : '')).toLowerCase();
+    const ok = !words.length || words.every((w) => hay.includes(w)); n.hidden = !ok; if (ok) { shown++; any++; }
+  });
+  flush();
+  let none = box.querySelector('.mnone'); if (q && !any) { if (!none) { none = el('p', { class: 'mnone', text: 'Nothing in the menu matches.' }); box.append(none); } } else if (none) none.remove();
+  const g = box.querySelector('.glide'); if (g) g.style.visibility = q ? 'hidden' : '';
+}
+document.addEventListener('keydown', (e) => {
+  const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) {
+    if (!S.who || S.gate) return; e.preventDefault();
+    const q = document.getElementById('mq'); if (q) { q.focus(); q.select(); } else { S.mini = false; LS.set(K.mini, null); S.mqFocus = true; render(); }
+  }
+});
 function items() {
   let i = 0;
   const out = menu().map((g) => [el('div', { class: 'label', style: { '--i': i++ } }, el('span', { text: g.label }), el('small', { text: g.sub })), g.items.map((it) => el('button', { type: 'button', class: 'item', title: S.mini ? it.label + ': ' + it.tip : it.tip, 'data-id': it.id, style: { '--i': i++ }, 'aria-current': S.at === it.id ? 'page' : null, onclick: () => open(it.id) }, svg(it.icon), el('span', { class: 't', text: it.label }), it.n ? el('span', { class: 'n', text: String(it.n), 'aria-label': it.n + ' waiting' }) : null))]);
@@ -305,7 +459,7 @@ function items() {
 function paintMenu() { const box = document.getElementById('items'); if (box) { box.textContent = ''; box.append(...items().flat(9)); } }
 function roles() {
   const w = S.who, out = [];
-  if (w.pd && w.pd.as) return 'Viewing as them · view only';
+  if (viewing()) return 'Viewing as them';
   const B = { super: 'Super admin', manager: 'Manager', cofounder: 'Co-founder', rep: 'B2C rep' }, P = { admin: 'Admin', lead: 'Team lead', founder: 'Co-founder', rep: 'B2B rep' };
   if (w.b2c) out.push(B[w.b2c.role] || w.b2c.role);
   if (w.pd && !(w.b2c && P[w.pd.role] === B[w.b2c.role])) out.push(P[w.pd.role] || w.pd.role);
@@ -327,6 +481,7 @@ function signCard() {
   return card([S.msg ? el('p', { class: 'note', text: S.msg }) : null, el('p', { class: 'muted', text: 'We email you a code. No password needed.' }), err,
     el('form', { onsubmit: start }, el('label', { for: 'e', text: 'Work email' }), el('input', { id: 'e', type: 'email', autocomplete: 'email', required: true, value: S.email }),
       el('button', { class: 'primary wide', type: 'submit', text: 'Email me a code' })),
+    LS.get('sml_pd_trust') ? el('button', { type: 'button', class: 'trusted', text: 'Continue as admin on this trusted device', onclick: async (ev) => { const done = holdBtn(ev, 'Signing you in…'); try { const r = await call('trustIn', [LS.get('sml_pd_trust'), DEVP, null]); if (r && r.ok && r.token) { LS.set(K.pd, r.token); await check(); return; } S.err = (r && r.error) || 'This device is no longer trusted. Sign in with an emailed code.'; render(); } catch (x) { S.err = 'The server could not be reached. Try again.'; render(); } finally { done(); } } }) : null,
     el('p', { class: 'muted small' }, 'Are you a partner? ', el('a', { href: 'partners.html', text: 'Go to the partner portal' }))]);
 }
 function heroWindow() { /* a sample CRM: calls get logged and students move along by themselves */
@@ -367,8 +522,24 @@ function features() {
       el('div', { class: 'v-bars' }, [40, 62, 48, 80, 70, 92].map((h, i) => el('i', { style: { height: h + '%', animationDelay: (i * 0.12) + 's' } }))))
   ];
 }
+function termsPage() {
+  const t = S.who.terms, name = ((S.who.pd || S.who.b2c || {}).name) || '';
+  const tick = el('input', { type: 'checkbox', id: 'tm_ok' }), err = el('div', { class: 'err', role: 'alert' });
+  const go = el('button', { class: 'primary', type: 'button', text: 'Accept and continue', onclick: async (ev) => {
+    if (!tick.checked) { err.textContent = 'Tick the box to say you have read and agree to the terms.'; return; }
+    const done = holdBtn(ev, 'Saving…');
+    try { const r = await call('crmTerms', [LS.get(K.pd), DEVP, t.version]); if (!r.ok) { err.textContent = r.error; done(); return; } S.who = null; await check(); }
+    catch (x) { err.textContent = 'The server could not be reached. Check your connection and try again.'; done(); } } });
+  return el('div', { class: 'tl' }, el('header', { class: 'tl-top' }, el('span', { class: 'tl-brand' }, el('img', { src: LOGO, alt: '' }), el('b', { text: 'Sort My Living' }), el('span', { class: 'tag', text: 'CRM' }))),
+    el('section', { class: 'terms-wrap' }, el('div', { class: 'card terms' },
+      el('h2', { text: 'Before you start' }), el('p', { class: 'muted', text: (name ? name + ', read' : 'Read') + ' these terms in full. You accept them once here, and they cover everything in the CRM. Version ' + t.version + '.' }),
+      el('div', { class: 'terms-text', tabindex: '0' }, String(t.text || '').split('\n').filter((l) => l.trim()).map((l) => /^#+\s/.test(l) ? el('h3', { text: l.replace(/^#+\s*/, '') }) : el('p', { text: l }))),
+      el('label', { class: 'tick' }, tick, el('span', { text: 'I have read and understood these terms, and I agree to them.' })), err,
+      el('div', { class: 'row' }, go, el('button', { type: 'button', class: 'ghost', text: 'I do not agree, sign me out', onclick: signOut })))));
+}
 function gate() {
   GX.timers.forEach(clearInterval); GX.timers = [];
+  if (S.gate === 'terms') return termsPage();
   const toSign = () => { const c = document.getElementById('signin'); if (c) { c.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }); const i = c.querySelector('input'); if (i) setTimeout(() => i.focus(), 350); } };
   const page = el('div', { class: 'tl' },
     el('header', { class: 'tl-top' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website' }, el('span', { class: 'tl-brand' }, el('img', { src: LOGO, alt: '' }), el('b', { text: 'Sort My Living' }), el('span', { class: 'tag', text: 'CRM' }))),
@@ -410,18 +581,21 @@ async function verify(ev) {
   } catch (x) { S.err = 'The server could not be reached. Check your connection and try again.'; render(); }
   finally { S.sending = false; done(); }
 }
+const viewing2 = (w) => !!((w.pd && w.pd.as) || (w.b2c && w.b2c.as));
 async function check(again) {
-  let r; try { r = await call('crmWho', [LS.get(K.b2c), DEVB, LS.get(K.pd), DEVP, LS.get(K.pp)]); } catch (e) { if (!S.who) { S.gate = 'email'; S.err = 'The server could not be reached. Check your connection and reload.'; render(); } return; }
+  let r; try { r = await call('crmWho', [LS.get(K.b2c), DEVB, LS.get(K.pd), DEVP, LS.get(K.pp), (asInfo() || {}).b2c || null]); } catch (e) { if (!S.who) { S.gate = 'email'; S.err = 'The server could not be reached. Check your connection and reload.'; render(); } return; }
   const w = (r && r.data) || {};
-  if (!w.b2c && !(w.pd && w.pd.as)) LS.set(K.b2c, null); if (!w.pd) LS.set(K.pd, null); if (!w.partner) LS.set(K.pp, null);
+  if (!w.b2c && !viewing2(w)) LS.set(K.b2c, null); if (!w.pd && !asInfo()) LS.set(K.pd, null); if (!w.partner) LS.set(K.pp, null);
   if (!w.b2c && !w.pd && w.partner) { location.replace(C.portal); return; } /* partners: their portal only */
   if (!w.b2c && !w.pd) { S.who = null; S.frames = {}; S.gate = 'email'; if (again) S.msg = 'Your sign-in has ended. Sign in again.'; render(); return; }
+  if (w.terms) { S.who = w; S.frames = {}; STAGE = null; S.gate = 'terms'; render(); return; }
   const before = JSON.stringify(S.who); S.who = w; S.gate = null;
   if (before !== JSON.stringify(w)) { S.frames = {}; if (STAGE) STAGE.textContent = ''; } /* roles or desks changed: start the frames afresh */
   open(LS.get(K.last) || S.at || allIds()[0]);
 }
 /* an admin viewing as someone (opened from the consultancies desk on a trusted device): back to their own sign-in */
 async function backToMe() {
+  const a = asInfo(); if (a) { LS.set(K.pd, a.ownPd || null); LS.set('sml_crm_as', null); S.frames = {}; if (STAGE) STAGE.textContent = ''; S.who = null; LS.set(K.last, 'crm:team'); await check(); return; }
   try { const r = await call('trustIn', [LS.get('sml_pd_trust'), DEVP, null]); if (r && r.ok && r.token) { LS.set(K.pd, r.token); LS.set('sml_pd_as', null); S.frames = {}; if (STAGE) STAGE.textContent = ''; S.who = null; await check(); return; } } catch (e) { /* fall through */ }
   LS.set(K.pd, null); LS.set('sml_pd_as', null); S.frames = {}; await check(true);
 }
