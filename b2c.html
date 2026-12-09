@@ -1454,6 +1454,41 @@ function supplierBox(l) {
     B.me.role !== 'super' ? null : el('div', { class: 'row', style: { marginTop: '8px' } }, btn('Save commission', () => api('supplier', { id: l.id, supplier: val('sp_name'), expected: val('sp_amt'), currency: val('sp_cur'), received: !!val('sp_on'), receivedOn: val('sp_on') }, 'Supplier commission saved.'), 'sm')));
 }
 
+/* the order of the students list (her rules, 9 Dec): new first, then overdue, due today, open with no follow-up, upcoming, on hold, booked, lost.
+   In the first three groups, students moving in within 30 days come first. Each row gets a tag saying why it is where it is. */
+const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+function moveInAt(l) {
+  const m = String(l.movein || '').trim(); if (m) { const t = Date.parse(m); if (!isNaN(t)) return t; }
+  const x = String(l.movein || l.intake || '').toLowerCase().match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*'?(\d{2,4})/);
+  if (!x) return null; const y = Number(x[2].length === 2 ? '20' + x[2] : x[2]); return new Date(y, MON[x[1]], 1).getTime();
+}
+function dayStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+const lastTouch = (l) => Math.max(l.received || 0, ...((l.timeline || []).map((x) => x.t || 0)));
+function rankOf(l) {
+  const now = NOW(), today = dayStart(now), tomorrow = today + 864e5;
+  if (l.status === 'Lost') return 8; if (l.status === 'Booking Confirmed') return 7; if (l.status === 'On Hold') return 6;
+  if (l.status === 'New') return 1;
+  if (!l.nextAt) return 4;
+  if (l.nextAt < today) return 2; if (l.nextAt < tomorrow) return 3; return 5;
+}
+const soon = (l) => { const m = moveInAt(l); return m != null && m - NOW() <= 30 * 864e5 && m - NOW() > -15 * 864e5; };
+function byPriority(a, b) {
+  const ra = rankOf(a), rb = rankOf(b); if (ra !== rb) return ra - rb;
+  if (ra <= 3 && soon(a) !== soon(b)) return soon(a) ? -1 : 1;
+  if (ra === 1) return (b.received || 0) - (a.received || 0);
+  if (ra === 2 || ra === 3 || ra === 5 || ra === 6) return (a.nextAt || 9e15) - (b.nextAt || 9e15);
+  if (ra === 4) return lastTouch(a) - lastTouch(b);
+  return lastTouch(b) - lastTouch(a);
+}
+function agoShort(t) { const m = Math.max(0, Math.round((NOW() - t) / 6e4)); return m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' d'; }
+function whyTag(l) {
+  const r = rankOf(l), now = NOW(), days = (t) => Math.max(1, Math.round((dayStart(now) - dayStart(t)) / 864e5));
+  const tag = r === 1 ? pill('New · ' + agoShort(l.received || now), 'crit') : r === 2 ? pill('Overdue ' + days(l.nextAt) + (days(l.nextAt) === 1 ? ' day' : ' days'), 'crit')
+    : r === 3 ? pill((l.nextAt <= now ? 'Due now · ' : 'Due ') + new Date(l.nextAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }), 'warn')
+    : r === 4 ? pill('No follow-up', 'warn') : null;
+  const m = moveInAt(l), mv = B2C.isOpen(l) && soon(l) ? pill(m < now ? 'Moving in now' : 'Moving in ' + Math.max(0, Math.round((m - now) / 864e5)) + ' d', 'crit') : null;
+  return tag || mv ? el('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '4px' } }, tag, mv) : null;
+}
 function vLeads() {
   const mgr = isMgr(), all = B.leads, mineOpen = all.filter((l) => l.rep || mgr);
   let rows = all.filter((l) => S.view === 'open' ? !l.rep && B2C.isOpen(l) : (mgr ? true : l.rep === B.me.id));
@@ -1461,7 +1496,7 @@ function vLeads() {
   const base = rows, F = { All: () => true, 'Due now': due, New: (l) => l.status === 'New', 'In progress': (l) => B2C.group(l) === 'progress' && l.status !== 'New', 'On hold': (l) => B2C.group(l) === 'hold', Booked: (l) => B2C.group(l) === 'booked', Lost: (l) => B2C.group(l) === 'lost' };
   rows = rows.filter(F[S.filter] || F.All);
   const q = S.q.toLowerCase().trim(); if (q) rows = rows.filter((l) => [l.student, l.phone, l.city, l.country, l.uni, l.id, l.partner].join(' ').toLowerCase().includes(q));
-  rows = rows.slice().sort((a, b) => (due(b) - due(a)) || ((a.nextAt || 9e15) - (b.nextAt || 9e15)));
+  rows = rows.slice().sort(byPriority);
   const open = S.open ? all.find((l) => l.id === S.open) : null;
   const stat = (k, n, cls, f) => el('button', { class: 'stat ' + (cls || ''), type: 'button', onclick: () => { S.filter = f; S.open = null; render(); } }, el('span', { class: 'k', text: k }), el('b', { text: n }));
   const own = S.view === 'open' ? base : (mgr ? all : all.filter((l) => l.rep === B.me.id));
@@ -1476,7 +1511,7 @@ function vLeads() {
     el('div', { class: open ? 'split' : '' },
       el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Going to', 'Source', mgr || S.view === 'open' ? 'Rep' : null, 'Status', 'Next follow-up'].filter(Boolean).map((h) => el('th', { text: h })))),
         el('tbody', null, rows.map((l) => el('tr', { class: S.open === l.id ? 'on' : '', style: { cursor: 'pointer' }, tabindex: 0, onclick: () => { S.open = l.id; S.status = null; render(); }, onkeydown: (e) => { if (e.key === 'Enter') { S.open = l.id; S.status = null; render(); } } },
-          el('td', null, el('b', { text: l.student }), el('div', { class: 'small muted', text: l.id + ' · ' + l.phone })), el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni })), el('td', null, l.source === 'Consultancy' ? (l.partner || 'Consultancy') : l.source),
+          el('td', null, el('b', { text: l.student }), el('div', { class: 'small muted', text: l.id + ' · ' + l.phone }), whyTag(l)), el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni })), el('td', null, l.source === 'Consultancy' ? (l.partner || 'Consultancy') : l.source),
           mgr || S.view === 'open' ? el('td', null, l.repName || (B2C.isOpen(l) ? pill(l.held ? 'With managers' : 'Claim: ' + l.claimBy, l.held ? 'crit' : 'warn') : el('span', { class: 'muted', text: 'No rep' }))) : null, el('td', null, pill(l.status, tone(l.status))), el('td', null, l.nextAt ? [due(l) ? pill('Due', 'crit') : null, ' ', fmtDT(l.nextAt), el('div', { class: 'small muted', text: l.nextNote })] : el('span', { class: 'muted', text: 'None' }))))))) : el('div', { class: 'empty', text: 'No students match this view.' })),
       open ? detail(open) : null)
   ];
