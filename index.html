@@ -108,7 +108,7 @@ input:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--b
 .tm-table{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto} .tm table{width:100%;border-collapse:collapse}
 .tm th{text-align:left;font:600 11px Poppins,Lato,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
 .tm td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top} .tm tr:last-child td{border-bottom:0} .tm td b{display:block;font-weight:700} .tm td small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
-.tm td .none{color:var(--faint)} .tm td.warn{color:#B54708;font-weight:700} .tm .acts{white-space:nowrap;text-align:right}
+.tm td .none{color:var(--faint)} .tm td.warn,.tm td small.warn{color:#B54708;font-weight:700} .tm td small a{color:var(--muted)} .tm .acts{white-space:nowrap;text-align:right}
 .tm button.sm,.tm button.ghost,.tm button.danger{min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:600 13px Lato,sans-serif;cursor:pointer;margin-left:6px}
 .tm button.sm:hover,.tm button.ghost:hover{background:var(--sunk)} .tm button.danger{color:#B42318;border-color:#FECDCA;margin-left:auto}
 .tm-form{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin:0 0 16px;box-shadow:0 2px 8px rgba(16,24,40,.06)} .tm-form h2{font:600 18px Poppins,Lato,sans-serif;margin:0 0 12px}
@@ -126,6 +126,7 @@ input:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--b
 .terms .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .terms .row .primary{margin:0} .terms .ghost{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:pointer;font:600 14px Lato,sans-serif;color:var(--ink)}
 .terms .err:empty{display:none} .terms .err{background:#FEF3F2;border:1px solid #FECDCA;color:#B42318;border-radius:9px;padding:10px 12px;margin:8px 0}
 .tm label,.terms label{margin:0;font-size:14px} .tm input[type=checkbox],.terms input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--brand)} .chip{font-weight:600} .tm-form .sub>label>span{font-weight:400} .terms-text h3{font:600 15px Poppins,Lato,sans-serif;margin:14px 0 4px} .terms-text h3:first-child{margin-top:0} .terms-text p{margin:0 0 8px}
+.tm .roles{display:grid;gap:6px;margin:6px 0 8px} .tm .role{display:flex;gap:12px;align-items:center;min-height:0;height:auto;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:#fff} .tm .role.on{border-color:var(--brand);background:#F5F9FF;box-shadow:0 0 0 1px var(--brand)} .tm .role input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--brand)} .tm .role b{display:block;font-weight:800;color:var(--text);font-size:14.5px} .tm .role small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px} .tm .roles .sub{margin:4px 0 4px 28px} .tm .linkish{justify-self:start;border:0;background:none;color:var(--brand);font:600 13px Lato,sans-serif;cursor:pointer;padding:4px 0;text-decoration:underline} .tm .role-cell{font-weight:600} .tm-h2{font:600 18px Poppins,Lato,sans-serif;margin:28px 0 4px}
 @media (max-width:760px){.tm{padding:18px 14px 50px}.tm-form .two{grid-template-columns:1fr}.tm-head{flex-direction:column}.tm-form .sub{margin-left:0}} .btn-spin{display:inline-block;width:15px;height:15px;margin-right:8px;vertical-align:-3px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:btnspin .7s linear infinite}@keyframes btnspin{to{transform:rotate(360deg)}}button.is-loading,.btn.is-loading{opacity:.85!important;cursor:progress!important;pointer-events:none}
 .tl-stage{max-width:1000px;margin:24px auto 0;padding:0 28px 40px;perspective:1600px}
 .win{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(16,40,80,.25),0 8px 20px rgba(16,40,80,.06)}
@@ -283,7 +284,7 @@ function frameFor(desk) {
   const f = el('iframe', { src, title: desk === 'pd' ? 'Consultancies' : desk === 'tk' ? 'Tasks' : 'B2C Desk', class: 'desk', referrerpolicy: 'same-origin' });
   S.frames[desk] = f; return f;
 }
-function open(id, keepMenu) {
+function openView(id, keepMenu) {
   if (!allIds().includes(id)) id = allIds()[0];
   S.at = id; LS.set(K.last, id); if (!keepMenu) S.menu = false;
   const [desk, view] = id.split(':'), had = !!S.frames[desk], f = frameFor(desk);
@@ -293,7 +294,7 @@ function open(id, keepMenu) {
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || e.data.sml !== 1) return;
   const m = e.data, desk = m.desk === 'pd' ? 'pd' : m.desk === 'b2c' ? 'b2c' : m.desk === 'tk' ? 'tk' : null; if (!desk) return;
-  if (desk === 'tk' && typeof m.go === 'string' && allIds().includes(m.go)) { open(m.go); return; } /* a task's linked record: open that desk */
+  if (desk === 'tk' && typeof m.go === 'string' && allIds().includes(m.go)) { openView(m.go); return; } /* a task's linked record: open that desk */
   if (m.counts) S.counts[desk] = m.counts;
   if (m.who) { check(); return; } /* the admin switched whose view this is */
   if (m.gate === 'login') { check(true); return; } /* a desk lost its sign-in: re-check them all */
@@ -306,6 +307,23 @@ window.addEventListener('message', (e) => {
 const TM = { data: null, form: null, err: '', note: '', busy: false };
 const B_ROLE = { rep: 'Student rep', manager: 'Manager', cofounder: 'Co-founder', super: 'Super admin' }, P_ROLE = { rep: 'Consultancy rep', lead: 'Team lead', founder: 'Co-founder', founder_own: 'Co-founder (own work only)', admin: 'Admin' };
 const pRole = (p) => p.role === 'founder' && p.ownOnly ? 'founder_own' : p.role;
+/* one plain role per person; each is a fixed pair of student-side and consultancy-side roles */
+const PRESETS = [
+  { id: 'full', label: 'Full access', desc: 'Everything: all students and consultancies, people, settings, supplier commission and View as', b: 'super', p: 'admin' },
+  { id: 'cofounder', label: 'Co-founder', desc: 'Sees all students and all consultancies; can\'t change people or settings', b: 'cofounder', p: 'founder' },
+  { id: 'limited', label: 'Limited co-founder', desc: 'Only their own consultancies and tasks; no students', b: null, p: 'founder_own' },
+  { id: 'smanager', label: 'Student manager', desc: 'All students; moves them between reps', b: 'manager', p: null },
+  { id: 'srep', label: 'Student rep', desc: 'Students from the countries you choose', b: 'rep', p: null },
+  { id: 'clead', label: 'Consultancy team lead', desc: 'Finds consultancies and manages the consultancy reps', b: null, p: 'lead' },
+  { id: 'crep', label: 'Consultancy rep', desc: 'Claims consultancies from the shared pool and calls them', b: null, p: 'rep' },
+];
+const presetOf = (b, p) => (PRESETS.find((x) => x.b === (b || null) && x.p === (p || null)) || {}).id || 'custom';
+function roleText(x) {
+  const b = x.b2c && x.b2c.active ? x.b2c.role : null, p = x.pd && x.pd.active ? pRole(x.pd) : null, id = presetOf(b, p), pr = PRESETS.find((y) => y.id === id);
+  const cs = b === 'rep' ? ' · ' + ((x.b2c.countries || []).join(', ') || 'no countries') : '';
+  if (pr) return pr.label + cs;
+  return [b ? 'Students: ' + (B_ROLE[b] || b) + cs : null, p ? 'Consultancies: ' + (P_ROLE[p] || p) : null].filter(Boolean).join(' + ') || 'No access';
+}
 const ago = (t) => { if (!t) return 'Never'; const m = Math.round((Date.now() - t) / 6e4); return m < 2 ? 'Just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
 async function teamCall(op, a) { return call('crmTeam', [LS.get(K.b2c), DEVB, LS.get(K.pd), DEVP, op, a || {}]); }
 async function teamLoad() { try { const r = await teamCall('list'); if (!r.ok) { TM.err = r.error; } else { TM.data = r.data; TM.err = ''; } } catch (e) { TM.err = 'The server could not be reached. Check your connection and try again.'; } teamPaint(); }
@@ -313,7 +331,8 @@ function teamPaint() { const box = S.frames.crm; if (!box) return; box.textConte
 function teamEdit(x) {
   const D = TM.data; x = x || { email: '', name: '', b2c: null, pd: null };
   const b = x.b2c && x.b2c.active ? x.b2c : null, p = x.pd && x.pd.active ? x.pd : null;
-  TM.form = { isNew: !x.email, email: x.email, oldEmail: x.email, name: x.name, hadP: !!p, bOn: !!b, bRole: b ? b.role : 'rep', bCountries: b ? b.countries.slice() : [], pOn: !!p, pRole: p ? pRole(p) : 'rep', handTo: '' };
+  TM.form = { isNew: !x.email, email: x.email, oldEmail: x.email, name: x.name, hadP: !!p, bOn: !!b, bRole: b ? b.role : 'rep', bCountries: b ? b.countries.slice() : [], pOn: !!p, pRole: p ? pRole(p) : 'rep', handTo: '', adv: false };
+  TM.form.preset = x.email ? presetOf(TM.form.bOn ? TM.form.bRole : null, TM.form.pOn ? TM.form.pRole : null) : 'srep'; if (!x.email) { TM.form.bOn = true; TM.form.bRole = 'rep'; } if (TM.form.preset === 'custom') TM.form.adv = true;
   if (D && !D.canB) TM.form.bOn = false; if (D && !D.canP) TM.form.pOn = false; TM.err = ''; TM.note = ''; teamPaint();
 }
 async function teamSave(ev, removeAll) {
@@ -338,6 +357,16 @@ async function teamReset(ev, x) {
   catch (e) { TM.err = 'The server could not be reached. Try again.'; } finally { done(); }
   teamPaint();
 }
+async function teamViewPartner(ev, pt) {
+  const tab = window.open('about:blank', '_blank'); const done = holdBtn(ev, 'Opening…');
+  try {
+    const r = await teamCall('viewPartner', { id: pt.id });
+    if (!r.ok) { if (tab) tab.close(); TM.err = r.error; return teamPaint(); }
+    LS.set(K.pp, r.data.token); try { sessionStorage.removeItem('sml_pp_boot'); } catch (e) { /* ignore */ }
+    if (tab) tab.location.href = C.portal; else { TM.err = 'Your browser blocked the new tab. Allow pop-ups for this site and try again.'; return teamPaint(); }
+    TM.note = 'Opened ' + pt.name + '\'s portal in a new tab. Sign out there when you are done.'; teamPaint();
+  } catch (e) { if (tab) tab.close(); TM.err = 'The server could not be reached. Try again.'; teamPaint(); } finally { done(); }
+}
 async function teamViewAs(ev, x) {
   const done = holdBtn(ev, 'Opening…');
   try {
@@ -358,12 +387,18 @@ function teamForm() {
     el('div', { class: 'two' }, el('label', null, el('span', { text: 'Name' }), el('input', { id: 'tm_n', value: f.name, required: true, autocomplete: 'off' })),
       el('label', null, el('span', { text: 'Work email (they sign in with this)' }), el('input', { id: 'tm_e', type: 'email', value: f.email, required: true, autocomplete: 'off' }))),
     !f.isNew ? el('p', { class: 'small muted', text: 'Changing the email signs them out; they then sign in with the new one.' }) : null,
-    el('p', { class: 'small muted', text: 'Tick what they work on. They sign in once at crm.strategichousingcorp.com and see only these parts.' }),
-    D.canB ? el('fieldset', { class: 'side' + (f.bOn ? ' on' : '') }, bLocked ? el('p', { class: 'small', text: 'Students: Super admin (you can\'t lower your own access).' }) : [
+    self ? el('p', { class: 'small', text: 'Role: ' + roleText({ b2c: f.bOn ? { active: true, role: f.bRole, countries: f.bCountries } : null, pd: f.pOn ? { active: true, role: f.pRole === 'founder_own' ? 'founder' : f.pRole, ownOnly: f.pRole === 'founder_own' } : null }) + '. You can\'t change your own role.' }) : el('div', { class: 'roles' }, el('span', { class: 'small muted', text: 'Role' }),
+      PRESETS.filter((r) => (!r.b || D.canB) && (!r.p || D.canP)).map((r) => el('label', { class: 'role' + (f.preset === r.id ? ' on' : '') },
+        el('input', { type: 'radio', name: 'tm_role', checked: f.preset === r.id, onchange: () => { keepName(); f.preset = r.id; f.adv = false; f.bOn = !!r.b; if (r.b) f.bRole = r.b; f.pOn = !!r.p; if (r.p) f.pRole = r.p; teamPaint(); } }),
+        el('span', null, el('b', { text: r.label }), el('small', { text: r.desc })))),
+      f.preset === 'srep' && !f.adv ? el('div', { class: 'sub' }, el('span', { class: 'small', text: 'Countries they cover' }), el('div', { class: 'chips' }, D.countries.map((c) => el('label', { class: 'chip' + (f.bCountries.includes(c) ? ' on' : '') }, el('input', { type: 'checkbox', checked: f.bCountries.includes(c), onchange: (e) => { keepName(); f.bCountries = e.target.checked ? f.bCountries.concat(c) : f.bCountries.filter((y) => y !== c); teamPaint(); } }), c)))) : null,
+      el('button', { type: 'button', class: 'linkish', text: f.adv ? 'Hide the advanced set-up' : 'Advanced: set the students and consultancies sides separately', onclick: () => { keepName(); f.adv = !f.adv; if (f.adv) f.preset = 'custom'; else { f.preset = presetOf(f.bOn ? f.bRole : null, f.pOn ? f.pRole : null); } teamPaint(); } })),
+    f.adv || self ? el('p', { class: 'small muted', text: 'Tick what they work on. They sign in once at crm.strategichousingcorp.com and see only these parts.' }) : null,
+    D.canB && (f.adv || self) ? el('fieldset', { class: 'side' + (f.bOn ? ' on' : '') }, bLocked ? el('p', { class: 'small', text: 'Students: Super admin (you can\'t lower your own access).' }) : [
       chk(f.bOn, 'Students: website and WhatsApp student leads', (v) => { keepName(); f.bOn = v; }),
       f.bOn ? el('div', { class: 'sub' }, el('label', null, el('span', { text: 'Role' }), sel(f.bRole, [['rep', 'Student rep: works students from the countries below'], ['manager', 'Manager: sees all students and transfers them'], ['cofounder', 'Co-founder: sees everything on the student side'], ['super', 'Super admin: everything, including people, supplier commission and View as']], (v) => { keepName(); f.bRole = v; teamPaint(); })),
         f.bRole === 'rep' ? el('div', null, el('span', { class: 'small', text: 'Countries they cover' }), el('div', { class: 'chips' }, D.countries.map((c) => el('label', { class: 'chip' + (f.bCountries.includes(c) ? ' on' : '') }, el('input', { type: 'checkbox', checked: f.bCountries.includes(c), onchange: (e) => { keepName(); f.bCountries = e.target.checked ? f.bCountries.concat(c) : f.bCountries.filter((y) => y !== c); teamPaint(); } }), c)))) : null) : null]) : null,
-    D.canP ? el('fieldset', { class: 'side' + (f.pOn ? ' on' : '') }, pLocked ? el('p', { class: 'small', text: 'Consultancies: Admin (you can\'t lower your own access).' }) : [
+    D.canP && (f.adv || self || (!f.pOn && f.hadP)) ? el('fieldset', { class: 'side' + (f.pOn ? ' on' : '') }, pLocked ? el('p', { class: 'small', text: 'Consultancies: Admin (you can\'t lower your own access).' }) : [
       chk(f.pOn, 'Consultancies: calling and signing partner consultancies', (v) => { keepName(); f.pOn = v; }),
       f.pOn ? el('div', { class: 'sub' }, el('label', null, el('span', { text: 'Role' }), sel(f.pRole, [['rep', 'Consultancy rep: claims consultancies from the shared pool'], ['lead', 'Team lead: finds consultancies and manages the reps'], ['founder', 'Co-founder: finds consultancies, sees the whole side'], ['founder_own', 'Co-founder (own work only): sees only their own consultancies and tasks'], ['admin', 'Admin: everything, including settings, terms and View as']], (v) => { keepName(); f.pRole = v; }))) : null,
       !f.pOn && f.hadP ? el('label', { class: 'sub' }, el('span', { text: 'Their consultancies go to' }), sel(f.handTo, [['', 'The shared pool (signed partners go to you)']].concat(ppl.map((x) => [x.pd.id, x.name])), (v) => { f.handTo = v; })) : null]) : null,
@@ -374,21 +409,23 @@ function teamForm() {
 function teamPage() {
   const D = TM.data;
   if (!D) return el('div', { class: 'tm' }, el('h1', { text: 'Team' }), TM.err ? el('div', { class: 'err', text: TM.err }) : el('p', { class: 'muted' }, el('span', { class: 'btn-spin' }), 'Loading the team…'));
-  const sideB = (x) => !x.b2c || !x.b2c.active ? el('span', { class: 'none', text: 'No' }) : el('span', null, el('b', { text: B_ROLE[x.b2c.role] || x.b2c.role }), x.b2c.role === 'rep' ? el('small', { text: x.b2c.countries.join(', ') || 'No countries' }) : null);
-  const sideP = (x) => !x.pd || !x.pd.active ? el('span', { class: 'none', text: 'No' }) : el('span', null, el('b', { text: P_ROLE[pRole(x.pd)] || x.pd.role }), x.pd.paused ? el('small', { text: 'Paused' }) : null);
+  const placeOf = (x) => { const a = (x.b2c && x.b2c.lastPlace) || null, b = (x.pd && x.pd.lastPlace) || null; return a && b ? (a.t > b.t ? a : b) : a || b; };
   const seen = (x) => Math.max((x.b2c && x.b2c.lastSeen) || 0, (x.pd && x.pd.lastSeen) || 0);
   const devs = (x) => Math.max((x.b2c && x.b2c.active && x.b2c.devices) || 0, (x.pd && x.pd.active && x.pd.devices) || 0);
   const terms = (x) => !x.pd || !x.pd.active ? '' : x.pd.terms ? 'Accepted' : 'Not yet';
   return el('div', { class: 'tm' },
-    el('div', { class: 'tm-head' }, el('div', null, el('h1', { text: 'Team' }), el('p', { class: 'muted', text: D.people.length + ' people. Add someone once and tick what they work on. Everyone signs in at crm.strategichousingcorp.com.' })),
+    el('div', { class: 'tm-head' }, el('div', null, el('h1', { text: 'Team' }), el('p', { class: 'muted', text: D.people.length + ' people. Add someone once and pick their role. Everyone signs in at crm.strategichousingcorp.com.' })),
       TM.form ? null : el('button', { class: 'primary', type: 'button', text: 'Add a person', onclick: () => teamEdit(null) })),
     !D.canB || !D.canP ? el('p', { class: 'note', text: 'You can only manage the ' + (D.canB ? 'students' : 'consultancies') + ' side here. The other side needs its own admin sign-in.' }) : null,
     TM.note ? el('p', { class: 'note ok', text: TM.note }) : null, !TM.form && TM.err ? el('div', { class: 'err', role: 'alert', text: TM.err }) : null,
     TM.form ? teamForm() : null,
-    el('div', { class: 'tm-table' }, el('table', null, el('thead', null, el('tr', null, ['Person', D.canB ? 'Students' : null, D.canP ? 'Consultancies' : null, 'Terms', 'Devices', 'Last seen', ''].filter((h) => h !== null).map((h) => el('th', { text: h })))),
-      el('tbody', null, D.people.map((x) => el('tr', null, el('td', null, el('b', { text: x.name }), el('small', { text: x.email })), D.canB ? el('td', null, sideB(x)) : null, D.canP ? el('td', null, sideP(x)) : null,
-        el('td', { class: terms(x) === 'Not yet' ? 'warn' : '', text: terms(x) }), el('td', { text: devs(x) + ' of 2' }), el('td', { text: ago(seen(x)) }),
-        el('td', { class: 'acts' }, el('button', { type: 'button', class: 'sm', text: 'Change', onclick: () => { teamEdit(x); const b = S.frames.crm; if (b) b.scrollTop = 0; } }), x.email !== D.me ? [el('button', { type: 'button', class: 'sm', text: 'View as', title: 'See the CRM exactly as ' + x.name + ' does', onclick: (e) => teamViewAs(e, x) }), el('button', { type: 'button', class: 'sm', text: 'Reset devices', onclick: (e) => teamReset(e, x) })] : null)))))));
+    el('div', { class: 'tm-table' }, el('table', null, el('thead', null, el('tr', null, ['Person', 'Role', 'Terms', 'Devices', 'Last sign-in', ''].filter((h) => h !== null).map((h) => el('th', { text: h })))),
+      el('tbody', null, D.people.map((x) => el('tr', null, el('td', null, el('b', { text: x.name }), el('small', { text: x.email })), el('td', { class: 'role-cell', text: roleText(x) + (x.pd && x.pd.active && x.pd.paused ? ' · paused' : '') }),
+        el('td', { class: terms(x) === 'Not yet' ? 'warn' : '', text: terms(x) }), el('td', { text: devs(x) + ' of 2' }), el('td', null, el('span', { text: ago(seen(x)) }), placeOf(x) ? el('small', { class: placeOf(x).lat == null ? 'warn' : '', title: placeOf(x).ip ? 'IP ' + placeOf(x).ip : null }, placeOf(x).lat == null ? placeOf(x).place : el('a', { href: 'https://maps.google.com/?q=' + placeOf(x).lat + ',' + placeOf(x).lon, target: '_blank', rel: 'noopener', text: placeOf(x).place })) : null),
+        el('td', { class: 'acts' }, el('button', { type: 'button', class: 'sm', text: 'Change', onclick: () => { teamEdit(x); const b = S.frames.crm; if (b) b.scrollTop = 0; } }), x.email !== D.me ? [el('button', { type: 'button', class: 'sm', text: 'View as', title: 'See the CRM exactly as ' + x.name + ' does', onclick: (e) => teamViewAs(e, x) }), el('button', { type: 'button', class: 'sm', text: 'Reset devices', onclick: (e) => teamReset(e, x) })] : null)))))),
+    D.partners && D.partners.length ? [el('h2', { class: 'tm-h2', text: 'Partner consultancies' }), el('p', { class: 'muted small', text: 'Open any partner\'s own portal to see exactly what they see. It opens in a new tab and is recorded.' }),
+      el('div', { class: 'tm-table' }, el('table', null, el('thead', null, el('tr', null, ['Partner', 'City', 'Last seen', ''].map((h) => el('th', { text: h })))),
+        el('tbody', null, D.partners.map((pt) => el('tr', null, el('td', null, el('b', { text: pt.name })), el('td', { text: pt.city || '' }), el('td', { text: ago(pt.lastSeen) }), el('td', { class: 'acts' }, el('button', { type: 'button', class: 'sm', text: 'View portal', onclick: (e) => teamViewPartner(e, pt) })))))))] : null);
 }
 
 /* ---------- screens ---------- */
@@ -449,7 +486,7 @@ document.addEventListener('keydown', (e) => {
 });
 function items() {
   let i = 0;
-  const out = menu().map((g) => [el('div', { class: 'label', style: { '--i': i++ } }, el('span', { text: g.label }), el('small', { text: g.sub })), g.items.map((it) => el('button', { type: 'button', class: 'item', title: S.mini ? it.label + ': ' + it.tip : it.tip, 'data-id': it.id, style: { '--i': i++ }, 'aria-current': S.at === it.id ? 'page' : null, onclick: () => open(it.id) }, svg(it.icon), el('span', { class: 't', text: it.label }), it.n ? el('span', { class: 'n', text: String(it.n), 'aria-label': it.n + ' waiting' }) : null))]);
+  const out = menu().map((g) => [el('div', { class: 'label', style: { '--i': i++ } }, el('span', { text: g.label }), el('small', { text: g.sub })), g.items.map((it) => el('button', { type: 'button', class: 'item', title: S.mini ? it.label + ': ' + it.tip : it.tip, 'data-id': it.id, style: { '--i': i++ }, 'aria-current': S.at === it.id ? 'page' : null, onclick: () => openView(it.id) }, svg(it.icon), el('span', { class: 't', text: it.label }), it.n ? el('span', { class: 'n', text: String(it.n), 'aria-label': it.n + ' waiting' }) : null))]);
   const glide = el('div', { class: 'glide', 'aria-hidden': 'true', style: S.glide ? { top: S.glide[0] + 'px', height: S.glide[1] + 'px' } : { display: 'none' } });
   requestAnimationFrame(() => requestAnimationFrame(() => { /* slide the highlight to the current item */
     const box = glide.parentNode, cur = box && box.querySelector('.item[aria-current=page]'); if (!cur) { glide.style.display = 'none'; return; }
@@ -473,6 +510,7 @@ function signCard() {
   const err = S.err ? el('div', { class: 'err', role: 'alert', text: S.err }) : null;
   const card = (kids) => el('section', { class: 'card', id: 'signin' }, el('h2', { text: S.gate === 'code' ? 'Enter your code' : 'Sign in' }), kids);
   if (S.gate === 'load') return card(el('p', { class: 'muted', text: 'Loading…' }));
+  if (S.gate === 'place') return card(el('h2', { text: 'Confirming your location' }), el('p', { class: 'muted', text: 'For security, Sort My Living records where every sign-in happens. Click Allow when your browser asks for your location.' }), el('p', { class: 'muted small' }, el('span', { class: 'btn-spin' }), 'Waiting for your browser…'));
   if (S.gate === 'code') {
     return card([el('p', { class: 'muted', text: 'If ' + S.email + ' is registered with Sort My Living, a 6-digit code has been emailed to it. It works for 10 minutes.' }), err,
       el('form', { onsubmit: verify }, el('label', { for: 'c', text: 'Sign-in code' }), el('input', { id: 'c', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', required: true }),
@@ -481,7 +519,7 @@ function signCard() {
   return card([S.msg ? el('p', { class: 'note', text: S.msg }) : null, el('p', { class: 'muted', text: 'We email you a code. No password needed.' }), err,
     el('form', { onsubmit: start }, el('label', { for: 'e', text: 'Work email' }), el('input', { id: 'e', type: 'email', autocomplete: 'email', required: true, value: S.email }),
       el('button', { class: 'primary wide', type: 'submit', text: 'Email me a code' })),
-    LS.get('sml_pd_trust') ? el('button', { type: 'button', class: 'trusted', text: 'Continue as admin on this trusted device', onclick: async (ev) => { const done = holdBtn(ev, 'Signing you in…'); try { const r = await call('trustIn', [LS.get('sml_pd_trust'), DEVP, null]); if (r && r.ok && r.token) { LS.set(K.pd, r.token); await check(); return; } S.err = (r && r.error) || 'This device is no longer trusted. Sign in with an emailed code.'; render(); } catch (x) { S.err = 'The server could not be reached. Try again.'; render(); } finally { done(); } } }) : null,
+    LS.get('sml_pd_trust') ? el('button', { type: 'button', class: 'trusted', text: 'Continue as admin on this trusted device', onclick: async (ev) => { const done = holdBtn(ev, 'Signing you in…'); try { const r = await call('trustIn', [LS.get('sml_pd_trust'), DEVP, null]); if (r && r.ok && r.token) { LS.set(K.pd, r.token); await askPlace(); await check(); return; } S.err = (r && r.error) || 'This device is no longer trusted. Sign in with an emailed code.'; render(); } catch (x) { S.err = 'The server could not be reached. Try again.'; render(); } finally { done(); } } }) : null,
     el('p', { class: 'muted small' }, 'Are you a partner? ', el('a', { href: 'partners.html', text: 'Go to the partner portal' }))]);
 }
 function heroWindow() { /* a sample CRM: calls get logged and students move along by themselves */
@@ -567,6 +605,21 @@ async function start(ev) {
   catch (x) { S.err = 'The server could not be reached. Check your connection and try again.'; render(); }
   finally { S.sending = false; done(); }
 }
+/* after every sign-in: ask the browser where this is, and record it (security log, Google Sheet, Team page). If it is refused, that is recorded as an alert and the sign-in carries on. */
+function getPos() {
+  return new Promise((res) => {
+    if (!navigator.geolocation) return res({ why: 'this browser cannot share a location' });
+    let over = false; const end = (v) => { if (!over) { over = true; clearTimeout(t); res(v); } }, t = setTimeout(() => end({ why: 'no answer from the browser in 20 seconds' }), 20000);
+    navigator.geolocation.getCurrentPosition((p) => end({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }),
+      (e) => end({ why: e && e.code === 1 ? 'they did not allow location' : e && e.code === 2 ? 'the device could not find its location' : 'timed out' }), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+}
+async function askPlace() {
+  if (!LS.get(K.b2c) && !LS.get(K.pd)) return; /* partners are not asked */
+  S.gate = 'place'; render();
+  const pos = await getPos();
+  try { await call('crmPlace', [LS.get(K.b2c), DEVB, LS.get(K.pd), DEVP, pos]); } catch (e) { /* the sign-in still goes ahead */ }
+}
 async function verify(ev) {
   ev.preventDefault(); if (S.sending) return; S.err = ''; const code = document.getElementById('c').value.replace(/\D/g, '');
   if (code.length !== 6) { S.err = 'Enter the 6-digit code from the email.'; return render(); }
@@ -577,7 +630,7 @@ async function verify(ev) {
     const d = r.data.desks;
     if (d.b2c) LS.set(K.b2c, d.b2c.token); if (d.pd) LS.set(K.pd, d.pd.token); if (d.partner) LS.set(K.pp, d.partner.token);
     S.msg = (r.data.refused || []).length ? 'Some of your access was refused: ' + r.data.refused.join(' ') : '';
-    await check();
+    await askPlace(); await check();
   } catch (x) { S.err = 'The server could not be reached. Check your connection and try again.'; render(); }
   finally { S.sending = false; done(); }
 }
@@ -591,7 +644,7 @@ async function check(again) {
   if (w.terms) { S.who = w; S.frames = {}; STAGE = null; S.gate = 'terms'; render(); return; }
   const before = JSON.stringify(S.who); S.who = w; S.gate = null;
   if (before !== JSON.stringify(w)) { S.frames = {}; if (STAGE) STAGE.textContent = ''; } /* roles or desks changed: start the frames afresh */
-  open(LS.get(K.last) || S.at || allIds()[0]);
+  openView(LS.get(K.last) || S.at || allIds()[0]);
 }
 /* an admin viewing as someone (opened from the consultancies desk on a trusted device): back to their own sign-in */
 async function backToMe() {

@@ -323,6 +323,35 @@ const DEFAULT_TERMS = [
   'By selecting "I agree", you confirm that you have read and understood these terms and that you accept them. The date, time, version and device of your acceptance are recorded.'
 ].join('\n');
 
+/* Partner portal terms of use: accepted once by each partner consultancy at its first login, and again when a new version is published. Draft wording: have a lawyer review it. */
+const DEFAULT_PTERMS = [
+  '## Partner portal: terms of use',
+  'This portal is run by SortMyLiving Private Limited and Sort My Travel, a partnership firm (each of them, and both together, "Sort My Living"). By accepting, your consultancy agrees to these terms each time anyone from it uses the portal. They are in addition to the Referral Partnership Agreement you have signed with Sort My Living. If anything here differs from that agreement, the agreement applies.',
+  '## 1. Your login',
+  'Your portal login is for your consultancy and its own staff only. Do not share it with anyone outside your consultancy, and do not let anyone use the portal on your behalf. You are responsible for everything done with your login. Tell your Sort My Living contact at once if you think someone else has used it.',
+  '## 2. Students\' personal data',
+  'When you refer a student, you confirm that the student has agreed to you sharing their details with Sort My Living so that we can help them find accommodation.',
+  'Student details you see or enter in the portal (such as names, phone numbers, email addresses, universities and documents) may be used only for arranging that student\'s accommodation. Do not use them for anything else, and do not share them with anyone who does not need them for that purpose.',
+  'Both of us will handle this data in line with applicable data protection law, including India\'s Digital Personal Data Protection Act, 2023. Tell Sort My Living immediately if any student data from the portal is lost, leaked or shared by mistake.',
+  '## 3. WhatsApp, email and phone',
+  'These terms also cover student details you share with Sort My Living outside the portal, including by WhatsApp, email or phone. The same rules apply: you confirm the student has agreed to you sharing their details with us, and you share only what is needed to find and book their accommodation.',
+  'Send student details only to Sort My Living\'s official WhatsApp numbers and email addresses, as listed in the portal or given to you by your Sort My Living contact, and never to a staff member\'s personal number or email. Do not add Sort My Living staff to groups that include students or other agencies without telling us.',
+  'Send passports, visa letters, offer letters and other documents only when we ask for them, and preferably through the portal. Do not post them in WhatsApp groups.',
+  'Sort My Living may record WhatsApp messages and emails about a referral in its systems, so that the student\'s details and the referral are kept in one place. A referral sent by WhatsApp or email counts as your referral once we have recorded it in the portal; check your Enquiries page to confirm it is there.',
+  'If a student asks you, or us, to stop contacting them or to delete their details, tell the other side straight away, and both of us will stop and delete them unless the law requires us to keep them.',
+  '## 4. Homes, prices and commission information',
+  'Home listings, prices, availability, commission rates and charts, and booking details in the portal are confidential to Sort My Living and its accommodation providers. You may share a home with a student you are helping. You must not copy, scrape, export or republish listings, prices or commission information on any website, app, platform or list, or share them with other agencies.',
+  '## 5. Fair use',
+  'Do not try to see information that is not meant for your consultancy, get around any limit or security measure, or interfere with how the portal works.',
+  '## 6. Records',
+  'Sort My Living records activity in the portal, and the WhatsApp messages and emails described in section 3, for security and to work out commission. This includes sign-ins, referrals, changes you make, and the date and time of each. These records may be used to resolve any question about a referral or a commission.',
+  '## 7. Changes and access',
+  'Sort My Living may update these terms. You will be asked to accept the new version before you can continue. Sort My Living may suspend or end portal access in line with your agreement, or at once if these terms are broken.',
+  'These terms are governed by the laws of India, and the courts at Chhatrapati Sambhajinagar, Maharashtra have jurisdiction.',
+  'By selecting "I agree", you confirm that you are authorised to accept these terms for your consultancy. The date, time and version of your acceptance are recorded.'
+].join('\n\n');
+
+
 /* Core rules engine. Pure logic, no DOM: the same file runs in the browser preview and on a server.
    Every call is checked against the caller's role here, never in the screen code. */
 const DAY = 864e5;
@@ -335,13 +364,14 @@ const OUTCOMES = [
   { id: 'wrong_number', label: 'Wrong number', connect: 0, stage: null },
   { id: 'not_interested', label: 'Not interested', connect: 1, close: 1 }
 ];
+function ptermsOf(s) { if (!s.pterms) s.pterms = { version: 1, text: DEFAULT_PTERMS }; return s.pterms; }
 const DEFAULTS = {
   cap: 40, dailyClaims: 15, founderCap: 60, founderDaily: 30, poolWindow: 12, callTarget: 40,
   dorm: { new: 2, no_reply: 5, talking: 7, contract_sent: 10 },
   cooldownDays: 30, maxRecycle: 3, extensionDays: 7, unsignedDays: 5,
   gst: 18, cc: 'partnerships@sortmyliving.com', driveFolder: '', stdChart: 'C',
   fx: {}, sml: { cin: '', gst: '', pan: '', sig: '', des: '' },
-  maxDevices: 2, sessionDays: 14, terms: { version: 1, text: DEFAULT_TERMS }
+  maxDevices: 2, sessionDays: 14, terms: { version: 1, text: DEFAULT_TERMS }, pterms: { version: 1, text: DEFAULT_PTERMS }
 };
 const CURRENCIES = ['GBP', 'USD', 'EUR', 'AED', 'AUD', 'CAD', 'SGD'];
 
@@ -527,7 +557,7 @@ function makeCore(store, clock) {
       byStage: Object.keys(STAGES).reduce((o, s) => { o[s] = own.filter((l) => l.stage === s).length; return o; }, {})
     };
   }
-  function publicSettings() { const s = S(); return JSON.parse(JSON.stringify(s)); }
+  function publicSettings() { const s = S(); ptermsOf(s); return JSON.parse(JSON.stringify(s)); }
 
   const api = {
     boot(u) {
@@ -834,6 +864,8 @@ function makeCore(store, clock) {
       if (u.role !== 'admin') fail('Only the admin can change setup.');
       const p = a.patch || {}; const s = S();
       if (p.termsText != null && String(p.termsText).trim().length > 200 && String(p.termsText).trim() !== s.terms.text) s.terms = { version: s.terms.version + 1, text: String(p.termsText).trim().slice(0, 20000) };
+      if (p.ptermsOn != null) s.ptermsOn = !!p.ptermsOn;
+      if (p.ptermsText != null && String(p.ptermsText).trim().length > 200) { const cur = ptermsOf(s); if (String(p.ptermsText).trim() !== cur.text) s.pterms = { version: cur.version + 1, text: String(p.ptermsText).trim().slice(0, 20000) }; }
       ['maxDevices', 'sessionDays'].forEach((k) => { if (p[k] >= 1) s[k] = Math.floor(Number(p[k])); });
       ['cap', 'dailyClaims', 'founderCap', 'founderDaily', 'callTarget', 'gst', 'cooldownDays', 'maxRecycle', 'extensionDays', 'unsignedDays', 'poolWindow'].forEach((k) => { if (p[k] != null && isFinite(p[k]) && p[k] >= 0) s[k] = Number(p[k]); });
       if (p.dorm) Object.keys(s.dorm).forEach((k) => { if (p.dorm[k] > 0) s.dorm[k] = Number(p.dorm[k]); });
@@ -858,7 +890,7 @@ function makeCore(store, clock) {
     },
     reload() { st = store.load(); if (!st.stats) { st.stats = {}; st.log.forEach((e) => bumpStat(st.stats, e)); } },
     sweep() { const n = sweep(); store.save(st); return n; },
-    raw(fn) { const out = fn(st, { log, now, user, needsTerms }); store.save(st); return out; }
+    raw(fn) { const out = fn(st, { log, now, user, needsTerms, pterms: () => ptermsOf(st.settings) }); store.save(st); return out; }
   };
 }
 
@@ -1298,6 +1330,9 @@ function makeShareUI(ad) {
       '.sh-home .sh-tick{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid var(--line-2,#ccc);display:grid;place-items:center;font-weight:900;color:#fff}',
       '.sh-home.on .sh-tick{background:var(--brand,#06c);border-color:var(--brand,#06c)} .sh-home .sh-badges{position:absolute;top:8px;left:8px;display:flex;gap:6px;flex-wrap:wrap}',
       '.sh-small{font-size:12.5px;color:var(--ink-2,#5b6470)} .sh-price{font-weight:700;color:var(--brand-deep,#0a4f9e)}',
+      '.sh-pick{display:inline-flex;align-items:center;gap:6px;background:#eaf2fc;color:#0a4f9e;border-radius:20px;padding:4px 6px 4px 12px;font-size:13px;font-weight:700} .sh-pick.crit{background:#fef3f2;color:#b42318} .sh-x{border:0;background:rgba(0,0,0,.07);color:inherit;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;padding:0}',
+      '.sh-ai{border:1px solid #d6e4fb;background:linear-gradient(180deg,#f7faff,#fff);border-radius:12px;padding:12px 14px;margin-bottom:14px} .sh-ai-lab{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;margin-bottom:8px;color:#0a4f9e} .sh-ai-star{font-size:14px} .sh-ai-row{display:flex;gap:8px} .sh-ai-row .sh-in{flex:1} .sh-ai-go{background:#1570ef!important;color:#fff!important;border-color:#1570ef!important} .sh-ai-note{margin-top:8px;color:#0a4f9e}',
+      '.sh-room-list{display:flex;flex-wrap:wrap;gap:6px} .sh-room{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line,#e3e7ec);border-radius:10px;padding:6px 10px;background:#fff;cursor:pointer;font-size:13px} .sh-room.on{border-color:var(--brand,#1570ef);background:#f5f9ff} .sh-room input{width:16px;height:16px;margin:0;flex:none} .sh-room b{display:block;font-weight:700} .sh-room small{display:block;color:var(--ink-2,#5b6470);font-size:12px}',
       '.sh-bar{position:sticky;bottom:0;z-index:20;background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:14px;padding:12px 16px;box-shadow:0 -4px 18px rgba(0,0,0,.08)}',
       '.sh-msg{display:block;width:100%;box-sizing:border-box;border:0;resize:vertical;white-space:pre-wrap;font:13.5px/1.5 system-ui,sans-serif;background:#e7fbe3;color:#111;border-radius:12px;padding:12px 14px;max-height:380px;overflow:auto;-webkit-user-select:text;user-select:text}',
       '.btn.sh-wa{background:#1fa855;border-color:#1fa855;color:#fff} .btn.sh-wa:hover{filter:brightness(1.07);color:#fff}',
@@ -1455,7 +1490,16 @@ function makeShareUI(ad) {
     }, 200);
   }
   function addHome(home) { P.picked[home.slug] = home; if (P.res && !P.res.data.some((x) => x.slug === home.slug)) { P.res.data.unshift(home); P.res.total += 1; } toggle(home); }
-  function pick(pl, keepName) { rememberPlace(pl); if (!keepName) { P.nameQ = ''; P.nameHits = []; } if (P.f.sort === 'distance' && pl.type !== 'university') P.f.sort = 'recommended'; P.place = pl; P.q = pl.title; P.places = []; P.dropOpen = false; P.res = null; P.sel = []; P.picked = {}; P.preview = null; P.done = null; }
+  function pick(pl, keepName) { rememberPlace(pl); if (!keepName) { P.nameQ = ''; P.nameHits = []; } if (P.f.sort === 'distance' && pl.type !== 'university') P.f.sort = 'recommended'; P.place = pl; P.q = pl.title; P.places = []; P.dropOpen = false; P.res = null; P.preview = null; P.done = null; } /* ticked homes stay ticked when another place or home is searched; "Clear selection" empties the list */
+  /* AI search: one sentence -> place + filters, then the normal search (the filters stay editable) */
+  async function askAI() {
+    const text = String(P.aiQ || '').trim(); if (text.length < 3) { P.err = 'Describe what the student is looking for.'; return rr(); }
+    P.err = ''; const d = await call('homesAsk', { text }, 'Reading your request'); if (!d) return;
+    if (d.place) pick(d.place);
+    P.f = Object.assign(F0(), d.filters); if (P.f.sort === 'distance' && !(P.place && P.place.type === 'university')) P.f.sort = 'recommended';
+    P.aiNote = (d.understood || 'Filters set.') + (d.place ? '' : d.placeAsked ? ' Could not find "' + d.placeAsked + '": choose the place below.' : ' Choose the place below.');
+    if (P.place) find(1); else { P.dropOpen = true; rr(); }
+  }
   function filters() { const p = P.place; return Object.assign({ city_code: p.city_code, country_code: p.country_code, uni: p.uni || '', area: p.area || '', postcodes: p.postcodes || [] }, P.f); }
 
   /* ---------- results ---------- */
@@ -1473,8 +1517,26 @@ function makeShareUI(ad) {
     else { if (P.sel.length >= MAX) { ad.toast('You can share up to ' + MAX + ' homes in one message.', true); return; } P.sel.push(home.slug); P.picked[home.slug] = home; }
     P.preview = null; P.done = null; rr();
   }
-  const body = () => ({ filters: filters(), slugs: P.sel.slice(), greeting: P.greeting, signOff: P.signOff });
-  async function preview() { if (!P.sel.length) return; const d = await call('homesPreview', body(), 'Writing the message'); if (d) { P.preview = d; rr(); } }
+  /* room types: every type that fits goes in the message; P.rooms[slug] (when set) lists the ones the sharer kept ticked */
+  const body = () => ({ filters: filters(), slugs: P.sel.slice(), greeting: P.greeting, signOff: P.signOff, rooms: Object.assign({}, P.rooms || {}) });
+  const roomOpts = {}; /* slug -> every fitting room type, from the last preview */
+  async function preview() { if (!P.sel.length) return; const d = await call('homesPreview', body(), 'Writing the message'); if (d) { (d.homes || []).forEach((x) => { if (x.slug && Array.isArray(x.options)) roomOpts[x.slug] = x.options; }); P.preview = d; rr(); } }
+  function tickRoom(slug, name, on) {
+    const all = (roomOpts[slug] || []).map((o) => o.name), cur = new Set(P.rooms && P.rooms[slug] ? P.rooms[slug] : all);
+    if (on) cur.add(name); else { if (cur.size <= 1) { ad.toast('Keep at least one room type for each home.', true); return rr(); } cur.delete(name); }
+    P.rooms = Object.assign({}, P.rooms || {}); if (cur.size === all.length) delete P.rooms[slug]; else P.rooms[slug] = all.filter((n) => cur.has(n));
+    P.preview = null; P.done = null; preview();
+  }
+  function roomPicker() {
+    const homes = P.sel.filter((s) => (roomOpts[s] || []).length > 1);
+    if (!homes.length) return null;
+    return h('div', { class: 'sh-rooms' }, h('div', { class: 'sh-small', style: { fontWeight: 700, margin: '12px 0 6px' }, text: 'Room types in the message: all are ticked; untick any you don\'t want to send' }),
+      homes.map((s) => { const kept = P.rooms && P.rooms[s] ? new Set(P.rooms[s]) : null, home = P.picked[s] || {};
+        return h('div', { class: 'sh-room-home' }, h('div', { class: 'sh-small', style: { margin: '8px 0 4px' }, text: home.title || s }), h('div', { class: 'sh-room-list' }, roomOpts[s].map((o) => {
+          const on = !kept || kept.has(o.name);
+          return h('label', { class: 'sh-room' + (on ? ' on' : '') }, h('input', { type: 'checkbox', checked: on, disabled: !!P.busy || !!P.done, onchange: (e) => tickRoom(s, o.name, e.target.checked) }), h('span', null, h('b', { text: o.name }), h('small', { text: String(o.line || '').split(' (')[0] })));
+        }))); }));
+  }
   const waUrl = (num, text) => 'https://wa.me/' + (num || '') + '?text=' + encodeURIComponent(text);
   async function copyText(text) { try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; } }
 
@@ -1584,14 +1646,19 @@ function makeShareUI(ad) {
       !res.single && res.data.length < res.total ? h('div', { class: 'sh-row', style: { marginTop: '12px', justifyContent: 'center' } }, btn('Show more homes', () => find((res.page || 1) + 1), 'sm', { disabled: !!P.busy })) : null) : null;
 
     const chosen = P.sel.map((s) => P.picked[s]).filter(Boolean);
+    /* write the message as soon as homes are ticked, so the room types can be chosen before sending */
+    const pvKey = P.sel.length && P.place ? JSON.stringify([P.sel, filters(), P.rooms || {}]) : '';
+    if (pvKey && !P.preview && !P.done && !P.busy && P.pvKey !== pvKey) { P.pvKey = pvKey; setTimeout(preview, 0); }
     const msg = P.sel.length ? h('div', { class: 'sh-card' },
       h('h3', { text: 'Message' }),
-      h('div', { class: 'sh-row', style: { gap: '6px', marginBottom: '10px' } }, chosen.map((x, i) => pill((i + 1) + '. ' + x.title + (x.soldOut ? ' (sold out)' : ''), x.soldOut ? 'crit' : 'blue'))),
+      h('div', { class: 'sh-row', style: { gap: '6px', marginBottom: '10px' } }, chosen.map((x, i) => h('span', { class: 'sh-pick' + (x.soldOut ? ' crit' : '') }, (i + 1) + '. ' + x.title + (x.soldOut ? ' (sold out)' : ''), P.done ? null : h('button', { type: 'button', class: 'sh-x', title: 'Remove ' + x.title + ' from the message', 'aria-label': 'Remove ' + x.title, onclick: () => toggle(x) }, '×')))),
+      chosen.length > 1 && !P.done ? h('p', { class: 'sh-small', style: { margin: '-4px 0 10px' }, text: 'Homes stay ticked when you search another place or home. Distances in the message are from ' + (P.place ? P.place.title : 'the place you chose last') + '.' }) : null,
       P.done ? null : h('div', { class: 'sh-grid' },
         lab(lead ? 'Student\'s WhatsApp number' : 'WhatsApp number (optional)', h('input', { class: 'sh-in', id: 'sh_ph', value: P.phone, placeholder: '+91 98765 43210', inputmode: 'tel', oninput: (e) => { P.phone = e.target.value; } })),
         lab('Greeting (optional)', h('textarea', { class: 'sh-in', id: 'sh_gr', rows: 2, value: P.greeting, placeholder: 'Hi Riya,', oninput: (e) => { P.greeting = e.target.value; P.preview = null; } }), true),
         lab('Sign-off (optional)', h('textarea', { class: 'sh-in', id: 'sh_so', rows: 2, value: P.signOff, placeholder: 'Thanks, Asha from Sort My Living', oninput: (e) => { P.signOff = e.target.value; P.preview = null; } }), true)),
       !lead && !P.done ? h('p', { class: 'sh-small', style: { margin: '8px 0 0' }, text: portal === 'partner' ? 'With a number, WhatsApp opens on that chat. The links in the message are tagged to your consultancy, so enquiries that come from them are credited to you.' : 'With a number, WhatsApp opens on that chat, and if a student with this number is added to the B2C Desk later, this share is added to their history.' }) : null,
+      roomPicker(),
       P.preview ? h('div', { style: { marginTop: '12px' } }, h('div', { class: 'sh-small', style: { marginBottom: '6px' }, text: P.done ? 'Sent message (recorded ' + fmtDT(P.done.at) + ')' : 'Preview: this is the exact text that will be sent' }), msgBox(P.preview.text)) : null,
       h('div', { class: 'sh-row', style: { marginTop: '12px' } },
         P.done ? [btn('Open in WhatsApp again', () => { const w = window.open(waUrl(P.done.wa, P.done.text), '_blank', 'noopener'); if (!w) location.assign(waUrl(P.done.wa, P.done.text)); }, 'sh-wa'), btn('Copy message', async () => ad.toast(await copyText(P.done.text) ? 'Copied.' : 'Select the message above and copy it.', false)), btn('Share other homes', () => { P.sel = []; P.preview = null; P.done = null; rr(); }), opts.onClose ? btn('Done', opts.onClose, 'primary') : null]
@@ -1601,6 +1668,12 @@ function makeShareUI(ad) {
     return h('div', { class: 'sh' },
       h('div', { class: 'sh-card' },
         opts.title ? h('div', { class: 'sh-row sh-sp' }, h('div', null, h('h2', { text: opts.title }), opts.sub ? h('p', { class: 'sh-sub', text: opts.sub }) : null), opts.onClose ? btn('Back', opts.onClose, 'sm') : null) : null,
+        h('div', { class: 'sh-ai' },
+          h('label', { class: 'sh-ai-lab', for: 'sh_ai' }, h('span', { class: 'sh-ai-star', 'aria-hidden': 'true', text: '✦' }), 'Search with AI'),
+          h('div', { class: 'sh-ai-row' },
+            h('input', { class: 'sh-in', id: 'sh_ai', value: P.aiQ || '', placeholder: 'e.g. 1 bed near UCL under £350 a week from January, with a gym', autocomplete: 'off', oninput: (e) => { P.aiQ = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); askAI(); } } }),
+            btn('Search', askAI, 'sh-ai-go', { disabled: !!P.busy })),
+          P.aiNote ? h('div', { class: 'sh-small sh-ai-note', text: P.aiNote }) : null),
         lab('Where', place, true), filt,
         P.err ? h('div', { class: 'sh-err', style: { marginTop: '12px' }, text: P.err }) : null,
         P.busy ? h('div', { class: 'sh-row sh-small', style: { marginTop: '12px', gap: '10px' }, role: 'status' }, h('span', { class: 'sh-spin', style: { position: 'static' } }), P.busy + '...') : !res && P.place ? h('div', { class: 'sh-row', style: { marginTop: '12px' } }, btn('Find homes', () => find(1), 'primary')) : null),
@@ -2317,6 +2390,9 @@ function vSetup() {
     el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: 'Terms everyone must accept' }), pill('Version ' + s.terms.version, 'blue')), el('p', { class: 'small muted', style: { marginBottom: '10px' }, text: 'Shown at first sign-in. Publishing a change creates a new version, and everyone must accept it again before they can continue. Start a heading line with "## ".' }),
       el('textarea', { class: 'in', id: 'st_tm', rows: 14, value: s.terms.text, 'aria-label': 'Terms text', style: { fontSize: '13.5px' } }),
       el('div', { class: 'row', style: { marginTop: '14px' } }, btn('Publish as a new version', () => act('saveSettings', { patch: { termsText: g('st_tm') } }, 'Published. Everyone, including you, will be asked to accept it.'), 'primary'))),
+    s.pterms && s.ptermsOn ? el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: 'Partner portal terms of use' }), pill('Version ' + s.pterms.version, 'blue')), el('p', { class: 'small muted', style: { marginBottom: '10px' }, text: 'Every partner consultancy accepts these at its first portal login, with the name of the person accepting. Publishing a new version asks every partner to accept again. They sit alongside the signed agreement; the agreement wins if they differ. Lines starting with ## are headings.' }),
+      el('textarea', { class: 'in', id: 'st_ptm', rows: 14, value: s.pterms.text, 'aria-label': 'Partner portal terms text', style: { fontSize: '13.5px' } }),
+      el('div', { class: 'row', style: { marginTop: '14px' } }, btn('Publish as a new version', () => act('saveSettings', { patch: { ptermsText: g('st_ptm') } }, 'Published. Every partner will be asked to accept it at their next visit.'), 'primary'))) : null,
     el('section', { class: 'card' }, el('h2', { text: 'Data' }), el('div', { class: 'row' }, btn(LIVE ? 'Save a backup to Drive now' : 'Download a full backup', async () => { const data = await api('backup'); if (!data) return; if (LIVE) { modal('Backup saved', () => [el('p', { text: 'A full backup was saved to the Partner Desk backups folder in Drive. A backup is also made automatically every morning.' }), el('a', { class: 'btn primary', href: data.link, target: '_blank', rel: 'noopener', text: 'Open the backup file' })]); return; } const name = 'partner-desk-backup-' + dayKey(T()) + '.json'; try { if (!S.dl) S.dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (S.dl) await S.dl.save({ filename: name, data: JSON.stringify(data) }); else { const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })), download: name }); document.body.append(a); a.click(); a.remove(); } toast('Backup saved.'); } catch (e) { if (!e || e.code !== 'declined') toast('The backup could not be saved here.', true); } }, '', 'down'),
       btn('Remove sample records', async () => { const r = await act('removeSamples', {}); if (r) toast(r.n + ' sample records removed.'); }, 'danger')))
   ];
