@@ -303,25 +303,28 @@ async function histRun() {
   try { for (let n = 0; n < 2000; n++) { const r = await histCall('histStep'); if (!r) break; S.hist = r.job; if (!S.modal) render(); else if (S.modal.kind === 'hist') render(); if (r.job && r.job.state === 'approve') { toast('Attachments reached the budget. Approve more on My Day, or finish without them.'); break; } if (!r.job || !['collect', 'sum'].includes(r.job.state)) break; await new Promise((ok) => setTimeout(ok, r.busy ? 4000 : 600)); } }
   finally { S.histRunning = false; if (S.hist && S.hist.state === 'done') { toast('Past emails imported. AI now knows your history with ' + (S.B.mail.notes || 0) + ' people and companies.'); api('boot'); } }
 }
-/* catch-up: the last month of your email, thread by thread, into your tasks */
-async function catchRun() {
-  if (S.catchRunning) return; S.catchRunning = true;
-  try { for (let n = 0; n < 3000; n++) { const r = await histCall('catchStep'); if (!r) break; S.cu = r.job; render(); if (!r.job || r.job.state !== 'run') break; await new Promise((ok) => setTimeout(ok, r.busy ? 5000 : 400)); } }
-  finally { S.catchRunning = false; if (S.cu && S.cu.state === 'done') { toast('Caught up: ' + S.cu.added + ' new tasks, ' + S.cu.noted + ' tasks updated.'); api('boot'); } }
+/* catch-up: the last month of your email (or of the shared bookings inbox), thread by thread, into tasks */
+async function catchRun(bx) {
+  const K = bx ? 'cuBox' : 'cu', R = K + 'Running', a = bx ? { box: bx } : {};
+  if (S[R]) return; S[R] = true;
+  try { for (let n = 0; n < 3000; n++) { const r = await histCall('catchStep', a); if (!r) break; S[K] = r.job; render(); if (!r.job || r.job.state !== 'run') break; await new Promise((ok) => setTimeout(ok, r.busy ? 5000 : 400)); } }
+  finally { S[R] = false; const C = S[K]; if (C && C.state === 'done') { toast('Caught up: ' + C.added + ' new tasks, ' + C.noted + ' tasks updated' + (C.mirrored ? ', ' + C.mirrored + ' updates on the admin\'s tasks' : '') + '.'); api('boot'); } }
 }
-function catchBlock() {
-  if (!S.cuLoaded) { S.cuLoaded = true; histCall('catchState').then((r) => { if (r) { S.cu = r.job; render(); if (r.job && r.job.state === 'run') catchRun(); } }); }
-  const C = S.cu, b = (txt, cls, fn) => el('button', { class: 'btn sm ' + cls, type: 'button', onclick: async (ev) => { ev.currentTarget.disabled = true; await fn(); render(); } }, txt);
-  const line = !C ? 'AI can go through your last month of email, thread by thread, and bring your tasks up to date: what is still to do, what you are waiting on, and notes on tasks that look settled. Nothing is sent and no task is closed by AI.'
+function catchBlock(bx) {
+  const K = bx ? 'cuBox' : 'cu', a = bx ? { box: bx } : {};
+  if (!S[K + 'Loaded']) { S[K + 'Loaded'] = true; histCall('catchState', a).then((r) => { if (r) { S[K] = r.job; render(); if (r.job && r.job.state === 'run') catchRun(bx); } }); }
+  const C = S[K], b = (txt, cls, fn) => el('button', { class: 'btn sm ' + cls, type: 'button', onclick: async (ev) => { ev.currentTarget.disabled = true; await fn(); render(); } }, txt);
+  const line = !C ? (bx ? 'AI can go through the last month of ' + bx + ', thread by thread: what is still open becomes tasks in the Bookings team, and open tasks on the admin\'s own list get an update when the bookings team has moved them on. Nothing is sent and no task is closed by AI.' : 'AI can go through your last month of email, thread by thread, and bring your tasks up to date: what is still to do, what you are waiting on, and notes on tasks that look settled. Nothing is sent and no task is closed by AI.')
     : C.state === 'counted' ? C.threads + ' threads (' + C.emails + ' emails) from the last ' + C.days + ' days. About $' + C.est + ' with ' + 'Claude Sonnet' + '.'
-    : C.state === 'run' ? 'Catching up: thread ' + C.i + ' of ' + C.threads + '. ' + C.added + ' new tasks, ' + C.noted + ' updated so far. $' + C.spent + '.' + (C.err ? ' Last problem: ' + C.err : '')
-    : C.state === 'done' ? 'Caught up on ' + C.threads + ' threads: ' + C.added + ' new tasks, ' + C.noted + ' tasks updated, ' + C.done + ' threads already settled ($' + C.spent + ').' + (C.failed ? ' ' + C.failed + ' could not be read.' : '')
+    : C.state === 'run' ? 'Catching up: thread ' + C.i + ' of ' + C.threads + '. ' + C.added + ' new tasks, ' + C.noted + ' updated' + (C.mirrored ? ', ' + C.mirrored + ' updates on the admin\'s tasks' : '') + ' so far. $' + C.spent + '.' + (C.err ? ' Last problem: ' + C.err : '')
+    : C.state === 'done' ? 'Caught up on ' + C.threads + ' threads: ' + C.added + ' new tasks, ' + C.noted + ' tasks updated' + (C.mirrored ? ', ' + C.mirrored + ' updates on the admin\'s tasks' : '') + ', ' + C.done + ' threads already settled ($' + C.spent + ').' + (C.failed ? ' ' + C.failed + ' could not be read.' : '')
     : C.state === 'stopped' ? 'Stopped at thread ' + C.i + ' of ' + C.threads + '.' : 'Stopped: ' + C.err;
+  const admin = !bx || (S.B.me && S.B.me.admin);
   return el('div', null, el('p', { class: 'small' }, el('b', { text: 'Catch up: ' }), line),
-    el('div', { class: 'btns' },
-      !C || ['done', 'stopped', 'error', 'counted'].includes(C.state) && C.state !== 'counted' ? b(C ? 'Count again' : 'Count last month', 'ghost', async () => { toast('Counting… this can take a minute.'); const r = await histCall('catchCount', { days: 30 }); if (r) S.cu = r.job; }) : null,
-      C && ['counted', 'stopped', 'error'].includes(C.state) && C.i < C.threads ? b(C.state === 'counted' ? 'Start catch-up' : 'Resume', 'ai', async () => { const r = await histCall('catchStart'); if (r) { S.cu = r.job; catchRun(); } }) : null,
-      C && C.state === 'run' ? b('Stop', 'ghost', async () => { const r = await histCall('catchStop'); if (r) S.cu = r.job; }) : null));
+    admin ? el('div', { class: 'btns' },
+      !C || ['done', 'stopped', 'error', 'counted'].includes(C.state) && C.state !== 'counted' ? b(C ? 'Count again' : 'Count last month', 'ghost', async () => { toast('Counting… this can take a minute.'); const r = await histCall('catchCount', Object.assign({ days: 30 }, a)); if (r) S[K] = r.job; }) : null,
+      C && ['counted', 'stopped', 'error'].includes(C.state) && C.i < C.threads ? b(C.state === 'counted' ? 'Start catch-up' : 'Resume', 'ai', async () => { const r = await histCall('catchStart', a); if (r) { S[K] = r.job; catchRun(bx); } }) : null,
+      C && C.state === 'run' ? b('Stop', 'ghost', async () => { const r = await histCall('catchStop', a); if (r) S[K] = r.job; }) : null) : null);
 }
 function histLine(H) {
   if (!H) return 'Not imported yet.';
@@ -352,7 +355,8 @@ function boxCard() {
     conn ? el('p', { class: 'small' }, el('b', { text: 'Past emails: ' }), histLine(H), ' ', X.notes ? el('a', { href: '#', onclick: (ev) => { ev.preventDefault(); S.modal = { kind: 'notes', box: bx }; render(); histCall('notes', { box: bx }).then((r) => { if (r && S.modal && S.modal.kind === 'notes') { S.modal.list = r.notes; render(); } }); } }, 'See what AI remembers (' + X.notes + ')') : null) : null,
     conn && A ? el('div', { class: 'btns' },
       !H || ['done', 'stopped', 'error', 'counted'].includes(H.state) ? el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.modal = { kind: 'hist', box: bx }; render(); } }, H && H.state === 'counted' ? 'Review and start' : 'Import past emails') : null,
-      H && ['stopped', 'error', 'done'].includes(H.state) && H.kept ? el('button', { class: 'btn sm ghost', type: 'button', onclick: async () => { const r = await histCall('histResume', { box: bx }); if (r) { S.bhist = r.job; render(); boxRun(bx); } } }, 'Resume') : null) : null);
+      H && ['stopped', 'error', 'done'].includes(H.state) && H.kept ? el('button', { class: 'btn sm ghost', type: 'button', onclick: async () => { const r = await histCall('histResume', { box: bx }); if (r) { S.bhist = r.job; render(); boxRun(bx); } } }, 'Resume') : null) : null,
+    conn ? catchBlock(bx) : null);
 }
 /* Drive knowledge (full co-founders only): docs and sheets of the company Google accounts, read by the CRM's Google scripts */
 async function drvRun() {
