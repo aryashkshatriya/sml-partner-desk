@@ -1452,6 +1452,34 @@ function filesBox(l) {
     S.uploading ? el('div', { class: 'small', text: 'Uploading ' + S.uploading + '...' }) : el('label', { class: 'btn sm primary', style: { cursor: 'pointer', display: 'inline-block' } }, 'Upload contract or document', el('input', { type: 'file', accept: B.fileKinds.join(',') + ',.pdf,.heic', multiple: true, style: { display: 'none' }, onchange: (e) => upload(e.target.files) })));
 }
 
+/* Confirmations received: students who completed the Book flow on sortmyliving.com. The website's first
+   timeline note says so ("Booking request on the website #…"), so this needs nothing new from the server. */
+const WEB_BK = 'Booking request on the website #';
+function webBooking(l) {
+  const e = (l.timeline || []).find((x) => x.by === 'Website' && String(x.text || '').indexOf(WEB_BK) === 0); if (!e) return null;
+  let s = e.text.slice(WEB_BK.length); const id = (s.match(/^\d+/) || [''])[0];
+  const m = s.indexOf(' Message: "'); const msg = m >= 0 ? s.slice(m + 11).replace(/"$/, '') : ''; if (m >= 0) s = s.slice(0, m);
+  const out = (s.match(/\. Move out (\d{4}-\d{2}-\d{2})/) || [])[1] || '';
+  const c = s.indexOf(': '); const what = c >= 0 ? s.slice(c + 2).replace(/\. Move out \d{4}-\d{2}-\d{2}[\s\S]*$/, '').replace(/\. Prefers \w+\.?$/, '').replace(/\.$/, '') : '';
+  return { id, t: e.t, what, out, msg };
+}
+const webBookings = () => B.leads.filter((l) => isMgr() || l.rep === B.me.id).map((l) => ({ l, w: webBooking(l) })).filter((x) => x.w).sort((a, b) => (b.w.t || 0) - (a.w.t || 0));
+function vConfirms() {
+  const rows = webBookings(), todo = rows.filter((x) => x.l.status === 'New').length, booked = rows.filter((x) => B2C.group(x.l) === 'booked').length;
+  const open = (l) => { S.view = 'leads'; S.filter = 'All'; S.open = l.id; S.status = null; render(); window.scrollTo(0, 0); };
+  return [
+    el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Confirmations received' }), el('div', { class: 'sub', text: rows.length + (rows.length === 1 ? ' student has' : ' students have') + ' confirmed a booking on the website. ' + (todo ? todo + (todo === 1 ? ' is' : ' are') + ' still New and waiting to be processed. ' : '') + booked + ' marked Booking Confirmed.' }))),
+    el('p', { class: 'note', text: 'These students went through Book on sortmyliving.com and confirmed their details. Process each one with the property, then set the student to Booking Confirmed so it moves to Bookings. The booking reference (SML-…) is in the website admin under Bookings.' }),
+    el('section', { class: 'card', style: { padding: 0, overflow: 'hidden', marginTop: '14px' } }, rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Booked on the website', 'Going to', 'Received', 'Rep', 'Status'].map((h) => el('th', { text: h })))),
+      el('tbody', null, rows.map(({ l, w }) => el('tr', { style: { cursor: 'pointer' }, tabindex: 0, onclick: () => open(l), onkeydown: (e) => { if (e.key === 'Enter') open(l); } },
+        el('td', null, el('b', { text: l.student }), el('div', { class: 'small muted', text: [l.id, l.phone].filter(Boolean).join(' · ') }), l.source === 'Consultancy' ? el('div', { class: 'small muted', text: 'Through ' + (l.partner || 'a consultancy') }) : null),
+        el('td', null, w.what || 'Home not recorded', el('div', { class: 'small muted', text: [l.movein ? 'Move in ' + fmtD(l.movein) : '', w.out ? 'Move out ' + fmtD(w.out) : ''].filter(Boolean).join(' · ') })),
+        el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni || '' })),
+        el('td', null, fmtDT(w.t), el('div', { class: 'small muted', text: 'Website booking #' + w.id })),
+        el('td', null, l.repName || el('span', { class: 'muted', text: 'No rep yet' })),
+        el('td', null, pill(l.status, tone(l.status)))))))) : el('div', { class: 'empty', text: 'No bookings confirmed on the website yet. When a student completes Book on sortmyliving.com, they appear here.' }))
+  ];
+}
 function vBookings() {
   const booked = B.leads.filter((l) => l.booking && l.status === 'Booking Confirmed'), sup = B.me.supplier;
   const keyOf = { operator: (l) => l.booking.operator || 'Not recorded', city: (l) => (l.booking.city || l.city || 'Not recorded') + ', ' + l.country, month: (l) => (l.booking.date || '').slice(0, 7) }[S.bkBy || 'operator'];
@@ -1601,14 +1629,14 @@ function renderPage() {
   if (S.hatPD === undefined && TOKEN) { S.hatPD = null; server('hatSwitch', ['b2c', TOKEN, DEV, 'pd', null]).then((r) => { S.hatPD = !!(r && r.ok && r.data.available); if (S.hatPD) render(); }).catch(() => {}); }
   const mgr = isMgr(), openN = B.leads.filter((l) => !l.rep && B2C.isOpen(l)).length;
   if ((S.view === 'team' || S.view === 'bookings') && !mgr) S.view = 'leads';
-  toCRM({ at: ['add', 'share', 'wa'].includes(S.view) ? 'leads' : S.view, counts: { open: openN, chats: WC.need } });
+  toCRM({ at: ['add', 'share', 'wa'].includes(S.view) ? 'leads' : S.view, counts: { open: openN, chats: WC.need, confirm: webBookings().filter((x) => x.l.status === 'New').length } });
   const nav = (id, label, n) => el('button', { class: 'nav' + (S.view === id ? ' on' : ''), type: 'button', 'aria-current': S.view === id ? 'page' : null, onclick: () => { if (id === 'chats') WC.setup = false; S.view = id; S.open = null; S.status = null; S.filter = 'All'; render(); window.scrollTo(0, 0); } }, label, n ? [' ', el('span', { class: 'pill warn', text: n })] : null);
   add(app, [
     B.viewer && B.viewer.role === 'super' ? el('div', { class: 'note', style: { borderRadius: 0, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', background: S.as ? 'var(--warn-soft)' : null, color: S.as ? 'var(--warn)' : null } }, S.as ? el('b', { text: 'You are viewing as ' + B.me.name + '. Anything you do here is recorded under their name.' }) : el('b', { text: 'Super admin.' }), 'Open the desk as', select('actas', (B.people || []).map((u) => [u.id === B.viewer.id ? '' : u.id, u.id === B.viewer.id ? 'Myself' : u.name + (u.role === 'rep' ? ' (' + u.countries.join(', ') + ')' : '')]), S.as, (e) => { S.as = e.target.value; S.view = 'leads'; S.open = null; S.status = null; S.filter = 'All'; S.rep = 'all'; S.country = 'all'; S.source = 'all'; S.uform = null; api('boot'); })) : null,
     EMBED ? null : el('header', { class: 'top' }, el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' })), el('span', { class: 'ptag', text: 'B2C Desk' })),
-      el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), nav('inventory', 'Inventory'), nav('chats', 'WhatsApp chats', WC.need), B.me.role === 'super' && !S.as ? nav('reports', 'Sharing report') : null, B.me.role === 'super' && !S.as ? nav('wabot', 'WhatsApp assistant') : null, mgr ? nav('bookings', 'Bookings') : null, mgr ? nav('team', 'Team and countries') : null),
+      el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), nav('inventory', 'Inventory'), nav('chats', 'WhatsApp chats', WC.need), B.me.role === 'super' && !S.as ? nav('reports', 'Sharing report') : null, B.me.role === 'super' && !S.as ? nav('wabot', 'WhatsApp assistant') : null, nav('confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length), mgr ? nav('bookings', 'Bookings') : null, mgr ? nav('team', 'Team and countries') : null),
       el('div', { class: 'who small' }, S.hatPD ? [btn('Partner Desk ↗', toPD, 'sm'), ' '] : null, (B.viewer || B.me).name, ' ', btn('Sign out', () => { const t = TOKEN; signedOut(''); server('bSignOut', [t, DEV]).catch(() => {}); }, 'sm'))),
-    el('main', { class: 'main' }, S.view === 'add' ? leadForm() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : vLeads()),
+    el('main', { class: 'main' }, S.view === 'add' ? leadForm() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : S.view === 'confirm' ? vConfirms() : vLeads()),
     S.toast ? el('div', { class: 'toast', role: 'status', text: S.toast, style: S.bad ? { background: '#B42318' } : null }) : null
   ]);
 }
