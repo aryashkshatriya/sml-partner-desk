@@ -1393,6 +1393,7 @@ function importBox() {
 }
 
 function detail(l) {
+  if (!S.as && S.seenOpen !== l.id) { S.seenOpen = l.id; api('event', { a: 'open', lead: l.id }); } /* every open of a student is recorded once (re-renders do not count); an admin's View as is not recorded against that person */
   const can = isMgr() || l.rep === B.me.id, canFiles = can, st = S.status || l.status, b = l.booking;
   const row = (k, v) => v ? [el('dt', { text: k }), el('dd', { text: v })] : null;
   const live = () => { const n = document.getElementById('ld_calc'); if (!n) return; const mi = val('ld_in'), mo = val('ld_out'), dw = mi && mo && Date.parse(mo) > Date.parse(mi) ? Math.round((Date.parse(mo) - Date.parse(mi)) / (7 * DAY)) : 0; const we = document.getElementById('ld_weeks'); if (dw && we) we.value = dw; const w = dw || +val('ld_weeks'), r = +val('ld_rent'), wk = Math.round(val('ld_unit') === 'month' ? r * 12 / 52 : r); n.textContent = w > 0 && r > 0 ? w + ' weeks at about ' + CUR(l) + wk.toLocaleString('en-GB') + ' a week: contract value ' + CUR(l) + (wk * w).toLocaleString('en-GB') : ''; };
@@ -1524,6 +1525,7 @@ function vLeads() {
   const q = S.q.toLowerCase().trim(); if (q) rows = rows.filter((l) => [l.student, l.phone, l.city, l.country, l.uni, l.id, l.partner].join(' ').toLowerCase().includes(q));
   rows = rows.slice().sort(byPriority);
   const open = S.open ? all.find((l) => l.id === S.open) : null;
+  if (!open) S.seenOpen = null; /* closing a student lets the next open of it be recorded again */
   const stat = (k, n, cls, f) => el('button', { class: 'stat ' + (cls || ''), type: 'button', onclick: () => { S.filter = f; S.open = null; render(); } }, el('span', { class: 'k', text: k }), el('b', { text: n }));
   const own = S.view === 'open' ? base : (mgr ? all : all.filter((l) => l.rep === B.me.id));
   return [
