@@ -1116,6 +1116,7 @@ function wcSug(c, main) {
     el('div', { class: 'row' }, el('input', { class: 'in', id: 'wc_pp', type: 'search', placeholder: 'Home name, e.g. iQ Bloomsbury, The Myriad, Scape Shoreditch', value: pp.q, style: { flex: 1 }, onkeydown: (e) => { if (e.key === 'Enter') document.getElementById('wc_ppgo').click(); } }),
       el('button', { class: 'btn sm primary', id: 'wc_ppgo', type: 'button', text: pp.busy ? 'Finding...' : 'Find', onclick: async () => { pp.q = val('wc_pp'); if (pp.q.trim().length < 2) return; pp.busy = true; render(); const r = await wcCall('propFind', { q: pp.q }); pp.busy = false; pp.res = r ? r.homes : []; render(); } }),
       btn('Close', () => { WC.pp = null; render(); }, 'sm')),
+    pp.guessing ? el('div', { class: 'tiny muted' }, el('span', { class: 'btn-spin' }), 'Looking for the home this chat is about…') : pp.auto ? el('div', { class: 'tiny', style: { color: 'var(--brand)', fontWeight: 700, marginBottom: '4px' }, text: pp.auto + '. Tap it to write the message, or search for another.' }) : null,
     pp.res == null ? el('div', { class: 'tiny muted', text: 'Finds the home on sortmyliving.com and writes the message: every room with its price, sold out or not, distance to their university, and the link. It goes into the reply box for you to edit.' }) :
       !pp.res.length ? el('div', { class: 'small muted', text: 'No home by that name on the site. Try a shorter name.' }) :
       el('div', { class: 'wci-pp-res' }, pp.res.map((h) => el('button', { class: 'wci-pp-row', type: 'button', disabled: pp.loading ? true : undefined, onclick: async () => { pp.loading = true; render(); const r = await wcCall('propMsg', { key: k, main: main ? 1 : 0, slug: h.slug, title: h.title, city_code: h.city_code, country_code: h.country_code }); pp.loading = false; if (!r) return render(); WC.pp = null; WC.pick = null; WC.prop = { key: k, q: r.q, slug: r.slug, title: h.title, soldOut: r.soldOut }; render(); put(r.text); } },
@@ -1129,7 +1130,12 @@ function wcSug(c, main) {
   return el('div', { class: 'wci-sug' },
     el('div', { class: 'wci-sug-h' }, el('b', { text: 'Suggested replies' + (hid && g ? ' (' + g.options.length + ')' : '') }), el('span', { class: 'tiny muted', style: { flex: 1 }, text: busy ? 'Reading the chat and checking homes...' : g ? 'Nothing goes out by itself.' : '' }),
       el('button', { class: 'btn sm', type: 'button', disabled: busy ? true : undefined, text: busy ? 'Thinking...' : g ? 'New suggestions' : 'Suggest replies', onclick: ask }),
-      btn('Property message', () => { WC.pp = pp ? null : { key: k, q: '', res: null }; render(); setTimeout(() => { const n = document.getElementById('wc_pp'); if (n) n.focus(); }, 0); }, 'sm'),
+      btn('Property message', async () => {
+        if (pp) { WC.pp = null; return render(); }
+        const np = { key: k, q: '', res: null, guessing: true }; WC.pp = np; render();
+        const r = await wcCall('propGuess', { key: k, main: main ? 1 : 0 }); np.guessing = false;
+        if (WC.pp === np && r && r.homes && r.homes.length && !np.res) { np.q = r.guess; np.res = r.homes; np.auto = r.how === 'link' ? 'From the link in this chat' : 'Found in this chat: ' + r.guess; }
+        render(); setTimeout(() => { const n = document.getElementById('wc_pp'); if (n && !np.res) n.focus(); }, 0); }, 'sm'),
       g ? el('button', { class: 'linkbtn tiny', type: 'button', text: hid ? 'Show' : 'Hide', onclick: () => { WC.sugHide = WC.sugHide || {}; WC.sugHide[k] = !hid; render(); } }) : null),
     g && g.needs ? el('div', { class: 'wci-sug-need small', text: 'Needs a person: ' + g.needs }) : null,
     finder, hid ? null : opts);
