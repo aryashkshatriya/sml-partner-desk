@@ -1432,7 +1432,7 @@ function missedOpening(l) {
   const first = (String(l.student || '').trim().split(/\s+/)[0]) || 'there', me = (String((B.me && B.me.name) || '').split(/\s+/)[0]) || 'Rishi';
   const who = l.counsellor ? l.counsellor + (l.partner ? ' from ' + l.partner : '') : l.partner || '';
   return 'Hi ' + first + ' 👋 This is ' + me + ' from *Sort My Living*' + (l.partner ? ', ' + l.partner + "'s accommodation partner" : '') + '. ' +
-    (who ? who + ' shared your number with us. ' : '') + "I tried calling you but couldn't reach you, so here are some options for you" + (l.uni ? ' near *' + l.uni + '*' : '') + ':';
+    (who ? who + ' shared your number with us. ' : '') + "I tried calling you but couldn't reach you, so here are some options for you near *" + (l.uni || (l.city ? 'your university in ' + l.city : 'your university')) + "*:";
 }
 function missedBox(l) {
   const go = btn('Send options now', () => { SH.start(l, { greeting: missedOpening(l) }); S.view = 'share'; render(); window.scrollTo(0, 0); }, 'sm'); Object.assign(go.style, { background: '#25D366', borderColor: '#25D366', color: '#fff', fontWeight: '600' });
