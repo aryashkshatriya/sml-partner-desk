@@ -287,7 +287,7 @@ var B2C = (function () {
   function isoDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || '') && !isNaN(Date.parse(v)) ? v : ''; }
   function fileOf(l, id) { return (l.files || []).filter(function (f) { return f.id === id; })[0] || fail('That file was not found.'); }
 
-  var NOTE_MIN = 15, FILLER = /^(ok|okay|done|called|follow ?up|will update|noted|options shared|shared options|no response|pending|na|n\/a)$/;
+  var NOTE_MIN = 6, FILLER = /^(ok|okay|done|called|follow ?up|will update|noted|options shared|shared options|no response|pending|na|n\/a)$/;
   function words(t) { t = String(t || '').trim(); return t ? t.split(/\s+/).length : 0; }
   /* a note that says something: NOTE_MIN words, not the same word repeated, not a filler phrase */
   function fullNote(t) { t = String(t || '').trim(); var w = t.toLowerCase().split(/\s+/).filter(Boolean), uniq = {}; w.forEach(function (x) { uniq[x.replace(/[^a-z0-9]/g, '')] = 1; }); return w.length >= NOTE_MIN && Object.keys(uniq).length >= Math.ceil(NOTE_MIN / 2) && !FILLER.test(t.toLowerCase().replace(/[^a-z\/ ]/g, '').trim()); }
@@ -1025,6 +1025,21 @@ function wcLine(x) {
 const WM = { list: null, open: null, busy: false, tab: 'in', access: null, es: {}, sdk: false };
 async function wmLoad(quiet) { WM.busy = true; const d = await wcCall('mainList', {}, null, quiet); WM.busy = false; if (!d) return; const ch = JSON.stringify(d.chats) !== JSON.stringify(WM.list && WM.list.chats); WM.list = d; if (!quiet || ch) wcRender(); }
 async function wmOpen(key, quiet) { const d = await wcCall('mainOpen', { key }, null, quiet); if (!d) return; const fresh = !WM.open || WM.open.key !== key, ch = fresh || JSON.stringify(WM.open) !== JSON.stringify(d); WM.open = d; if (!quiet || ch) wcRender(ch); }
+/* Open this student's chat in "WhatsApp chats": the main business number first (the number linked to the CRM), then the students' number. No chat yet: the chats page opens searched for the student. */
+const digits = (p) => String(p || '').replace(/\D/g, '');
+async function openLeadChat(l) {
+  const ph = digits(l.phone), hit = (x) => x.leadId === l.id || (ph.length >= 8 && digits(x.key).endsWith(ph.slice(-10)));
+  WC.setup = false; S.view = 'chats'; S.open = null; S.status = null; WC.q = ''; WC.mobileSide = false;
+  const [d, m] = await Promise.all([WC.list ? WC.list : wcCall('list', {}, null, true), wcCall('mainList', {}, null, true)]);
+  if (d && !WC.list) { WC.list = d; WC.need = d.counts.need; }
+  if (m) WM.list = m;
+  const main = m && m.chats.find(hit), stu = !main && d && d.chats.find(hit);
+  if (main) { WC.num = 'main'; WM.tab = 'all'; render(); window.scrollTo(0, 0); return wmOpen(main.key); }
+  if (stu) { WC.num = 'students'; WC.tab = 'all'; render(); window.scrollTo(0, 0); return wcOpen(stu.key); }
+  WC.open = null; WM.open = null; WC.num = m ? 'main' : 'students'; WC.tab = 'all'; WM.tab = 'all'; WC.q = ph ? ph.slice(-10) : l.id; render(); window.scrollTo(0, 0);
+  toast('No WhatsApp chat with ' + (l.student || l.id) + ' yet. It shows here as soon as they message us.');
+}
+const waBtn = (l, label) => { const b = btn(label || 'Open WhatsApp chat', () => openLeadChat(l), 'sm wa-open'); Object.assign(b.style, { background: '#25D366', borderColor: '#25D366', color: '#fff', fontWeight: '600' }); return b; };
 setInterval(() => { if (!B || S.view !== 'chats' || WC.setup || WC.num !== 'main' || document.hidden || BUSY) return; if (WM.open) wmOpen(WM.open.key, true); if (WC.poll % 3 === 0) wmLoad(true); }, 5000);
 /* Meta's Embedded Signup, in its "connect your existing WhatsApp Business app" form (coexistence): never the flow that moves a number off the app */
 window.addEventListener('message', (e) => { let h = ''; try { h = new URL(e.origin).hostname; } catch (x) { return; } if (!/(^|\.)facebook\.com$/.test(h)) return; let d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; } if (d && d.type === 'WA_EMBEDDED_SIGNUP') { if (d.data) { WM.es.waba = d.data.waba_id || WM.es.waba; WM.es.phone = d.data.phone_number_id || WM.es.phone; } WM.es.event = d.event; } });
@@ -1322,7 +1337,7 @@ function vInventory() {
 function vShare() {
   const l = SH.lead && B.leads.find((x) => x.id === SH.lead.id);
   if (!l) { S.view = 'inventory'; return vInventory(); }
-  return SH.picker({ title: 'Share homes with ' + l.student, sub: [l.uni, l.city, l.country].filter(Boolean).join(', ') + '. Filters are filled in from the student; change them as needed. Homes already sent to this student are marked.', onClose: () => { S.view = 'leads'; S.open = l.id; render(); } });
+  return [el('div', { class: 'row', style: { justifyContent: 'flex-end', marginBottom: '8px' } }, waBtn(l, 'Open WhatsApp chat with ' + (l.student || 'this student'))), SH.picker({ title: 'Share homes with ' + l.student, sub: [l.uni, l.city, l.country].filter(Boolean).join(', ') + '. Filters are filled in from the student; change them as needed. Homes already sent to this student are marked.', onClose: () => { S.view = 'leads'; S.open = l.id; render(); } })];
 }
 const CUR = (l) => (l && l.booking && SYM[l.booking.currency]) || ({ UK: '£', Ireland: '€', Germany: '€', France: '€', Netherlands: '€', Australia: 'A$', 'New Zealand': 'NZ$', USA: '$', Canada: 'C$', UAE: 'AED ' }[l && l.country] || '£');
 const fmt = (t) => t ? new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '';
@@ -1409,7 +1424,7 @@ function detail(l) {
     !l.rep && !isMgr() ? el('div', { class: 'row', style: { marginTop: '12px' } }, btn('Claim this student', () => api('take', { id: l.id }, 'This student is now yours.'), 'primary'), el('span', { class: 'small muted', text: 'You have ' + B.myOpen + ' of ' + B.cap + ' active students.' })) : null,
     isMgr() ? el('div', { class: 'row', style: { marginTop: '12px', alignItems: 'flex-end' } }, field('Transfer to', select('ld_to', [['', 'Release for reps to claim']].concat(B.team.filter((x) => (x.role === 'rep' || x.role === 'manager' || x.role === 'cofounder') && x.active !== false).map((x) => [x.id, x.name + (x.role === 'rep' ? ' (' + (x.countries || []).join(', ') + ')' : ' (' + (x.role === 'cofounder' ? 'co-founder' : 'manager') + ')')])), l.rep)), btn('Transfer', () => api('assign', { id: l.id, to: val('ld_to') }, 'Transferred.'), 'sm')) : null,
     B.me.role === 'super' && !S.as ? el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Delete this student', () => { if (confirm('Delete ' + l.id + ' ' + l.student + ' for good? Use this only for test or duplicate entries. It cannot be undone.')) api('remove', { ids: [l.id] }, 'Deleted.').then((r) => { if (r) { S.open = null; render(); } }); }, 'sm')) : null,
-    can ? el('div', { style: { display: 'grid', gap: '10px', marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--line)' } }, el('h3', { class: 'sec', text: 'Log a call or message' }),
+    can ? el('div', { style: { display: 'grid', gap: '10px', marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--line)' } }, el('div', { class: 'row', style: { justifyContent: 'space-between', alignItems: 'center' } }, el('h3', { class: 'sec', text: 'Log a call or message' }), waBtn(l)),
       field('Status after this', select('ld_status', B.statuses, st, (e) => { S.status = e.target.value; render(); })),
       st === 'Lost' ? field('Why was it lost', select('ld_lost', [['', 'Choose']].concat(B.lost), l.lost || '')) : null,
       st === 'On Hold' ? field('Look at this again on', input({ id: 'ld_revisit', type: 'date', value: l.revisit || '' })) : null,
