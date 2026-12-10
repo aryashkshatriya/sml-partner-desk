@@ -734,7 +734,9 @@ function makeShareUI(ad) {
           return h('label', { class: 'sh-room' + (on ? ' on' : '') }, h('input', { type: 'checkbox', checked: on, disabled: !!P.busy || !!P.done, onchange: (e) => tickRoom(s, o.name, e.target.checked) }), h('span', null, h('b', { text: o.name }), h('small', { text: String(o.line || '').split(' (')[0] })));
         }))); }));
   }
-  const waUrl = (num, text) => 'https://wa.me/' + (num || '') + '?text=' + encodeURIComponent(text);
+  /* wa.me on a computer hands the text to WhatsApp Desktop/Web, which turns emojis into question-mark boxes (10 Dec). On a computer, open the WhatsApp app directly; phones keep wa.me */
+  const isPhone = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  const waUrl = (num, text) => isPhone() ? 'https://wa.me/' + (num || '') + '?text=' + encodeURIComponent(text) : 'whatsapp://send?' + (num ? 'phone=' + num + '&' : '') + 'text=' + encodeURIComponent(text);
   async function copyText(text) { try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; } }
 
   /* records the share (exactly the text sent), then opens WhatsApp or copies; WhatsApp's window opens on the click so it is not blocked */
@@ -746,7 +748,7 @@ function makeShareUI(ad) {
     if (!d) { if (w) w.close(); return; }
     P.done = Object.assign({ at: Date.now() }, d); P.preview = { text: d.text };
     M.list = null; if (d.leadId) delete L[d.leadId];
-    if (mode === 'wa') { if (w) w.location.href = waUrl(d.wa, d.text); else location.assign(waUrl(d.wa, d.text)); }
+    if (mode === 'wa') { copyText(d.text); if (!isPhone()) { if (w) w.close(); location.assign(waUrl(d.wa, d.text)); } else if (w) w.location.href = waUrl(d.wa, d.text); else location.assign(waUrl(d.wa, d.text)); }
     const copied = mode === 'copy' ? await copyText(d.text) : false;
     ad.toast(mode === 'wa' ? (d.wa ? 'Share recorded. WhatsApp is open with the message: press send there.' : 'Share recorded. No full number with a country code, so choose the contact in WhatsApp.') : copied ? 'Share recorded and the message is copied.' : 'Share recorded. Select the message below and copy it.');
     if (ad.after) ad.after(d.leadId || '');
@@ -858,7 +860,7 @@ function makeShareUI(ad) {
       roomPicker(),
       P.preview ? h('div', { style: { marginTop: '12px' } }, h('div', { class: 'sh-small', style: { marginBottom: '6px' }, text: P.done ? 'Sent message (recorded ' + fmtDT(P.done.at) + ')' : 'Preview: this is the exact text that will be sent' }), msgBox(P.preview.text)) : null,
       h('div', { class: 'sh-row', style: { marginTop: '12px' } },
-        P.done ? [btn('Open in WhatsApp again', () => { const w = window.open(waUrl(P.done.wa, P.done.text), '_blank', 'noopener'); if (!w) location.assign(waUrl(P.done.wa, P.done.text)); }, 'sh-wa'), btn('Copy message', async () => ad.toast(await copyText(P.done.text) ? 'Copied.' : 'Select the message above and copy it.', false)), btn('Share other homes', () => { P.sel = []; P.preview = null; P.done = null; rr(); }), opts.onClose ? btn('Done', opts.onClose, 'primary') : null]
+        P.done ? [btn('Open in WhatsApp again', () => { copyText(P.done.text); if (!isPhone()) location.assign(waUrl(P.done.wa, P.done.text)); else { const w = window.open(waUrl(P.done.wa, P.done.text), '_blank', 'noopener'); if (!w) location.assign(waUrl(P.done.wa, P.done.text)); } }, 'sh-wa'), btn('Copy message', async () => ad.toast(await copyText(P.done.text) ? 'Copied.' : 'Select the message above and copy it.', false)), btn('Share other homes', () => { P.sel = []; P.preview = null; P.done = null; rr(); }), opts.onClose ? btn('Done', opts.onClose, 'primary') : null]
           : [btn('Open in WhatsApp', () => send('wa'), 'sh-wa', { disabled: !!P.busy }), btn('Copy message', () => send('copy'), '', { disabled: !!P.busy }), P.preview ? null : btn('Preview message', preview, '', { disabled: !!P.busy }), btn('Clear selection', () => { P.sel = []; P.preview = null; rr(); }, 'sm')]),
       P.done ? null : h('p', { class: 'sh-small', style: { margin: '8px 0 0' }, text: 'Open in WhatsApp and Copy both record the share (who, when, the message and the prices as quoted). Shares cannot be edited or deleted.' })) : null;
 
@@ -928,7 +930,7 @@ function makeShareUI(ad) {
   }
   function forget(leadId) { if (leadId) delete L[leadId]; else Object.keys(L).forEach((k) => delete L[k]); M.list = null; }
 
-  return { start, picker, mine, onLead, forget, get lead() { return P.lead; }, _state: () => P };
+  return { waUrl, copyText, isPhone, start, picker, mine, onLead, forget, get lead() { return P.lead; }, _state: () => P };
 }
 
 "use strict";
@@ -1407,6 +1409,21 @@ function importBox() {
     el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Upload', () => { const rows = val('im_t').split('\n').map((x) => x.split(',').map((y) => y.trim())).filter((r) => r[0]).map((r) => ({ student: r[0], phone: r[1], country: r[2], city: r[3], uni: r[4], source: 'Website' })); if (!rows.length) return toast('Paste at least one line.', true); api('importLeads', { rows }).then((r) => { if (r) { S.imp = false; toast(r.added + ' added' + (r.skipped.length ? ', ' + r.skipped.length + ' skipped: ' + r.skipped[0] : '') + '.', !!r.skipped.length); } }); }, 'primary'), btn('Cancel', () => { S.imp = false; render(); })));
 }
 
+/* her ask (10 Dec): a student on Did Not Pickup gets a ready WhatsApp message from the rep, to send after the missed call */
+function missedText(l) {
+  const first = (String(l.student || '').trim().split(/\s+/)[0]) || 'there', me = (String((B.me && B.me.name) || '').split(/\s+/)[0]) || 'Rishi';
+  const who = l.counsellor ? l.counsellor + (l.partner ? ' from ' + l.partner : '') : l.partner || '', place = l.uni || l.city || '';
+  return 'Hi ' + first + ' 👋 This is ' + me + ' from *Sort My Living*' + (l.partner ? ', ' + l.partner + "'s accommodation partner" : '') + '.\n\n' +
+    (who ? who + ' shared your number with us' : 'You asked us') + ' to help you find a place to stay' + (place ? ' near *' + place + '*' : '') + ". I tried calling you but couldn't reach you.\n\n" +
+    'Here are our verified student homes' + (place ? ' near ' + place : '') + ": https://www.sortmyliving.com\n\nWhen is a good time to talk? Or reply here with your budget and move-in month, and I'll send you the best options.";
+}
+function missedBox(l) {
+  const txt = missedText(l), num = String(l.phone || '').replace(/\D/g, '').replace(/^0+/, ''), wa = num.length === 10 ? '91' + num : num;
+  const open = btn('Open in WhatsApp', () => { SH.copyText(txt); location.assign(SH.waUrl(wa, txt)); }, 'sm'); Object.assign(open.style, { background: '#25D366', borderColor: '#25D366', color: '#fff', fontWeight: '600' });
+  return el('div', { class: 'note', style: { marginTop: '10px' } }, el('b', { text: 'Missed call message, ready to send' }),
+    el('pre', { style: { whiteSpace: 'pre-wrap', font: 'inherit', margin: '6px 0' }, text: txt }),
+    el('div', { class: 'row' }, open, btn('Copy', async () => toast(await SH.copyText(txt) ? 'Copied. Paste it in WhatsApp.' : 'Select the text and copy it.'), 'sm')));
+}
 function detail(l) {
   if (!S.as && S.seenOpen !== l.id) { S.seenOpen = l.id; api('event', { a: 'open', lead: l.id }); } /* every open of a student is recorded once (re-renders do not count); an admin's View as is not recorded against that person */
   const can = isMgr() || l.rep === B.me.id, canFiles = can, st = S.status || l.status, b = l.booking;
@@ -1417,6 +1434,7 @@ function detail(l) {
     el('div', { class: 'row', style: { margin: '8px 0' } }, pill(l.status, tone(l.status)), pill(l.source === 'Consultancy' ? 'From ' + (l.partner || 'a consultancy') + (l.partnerId ? ' (signed partner)' : '') : l.source, l.partnerId ? 'teal' : ''), cameFrom(l) ? pill('Came from ' + cameShort(l), 'blue') : null, l.dupOf.length ? pill('Same phone as ' + l.dupOf.join(', '), 'warn') : null),
     el('dl', { class: 'facts' }, row('Phone', l.phone), row('Email', l.email), row('Going to', [l.city, l.country].filter(Boolean).join(', ')), row('University', l.uni), row('Intake', l.intake), row('Budget', l.budget), row('Room', l.room), row('Rep', l.repName || (l.held ? 'With co-founders and managers' : 'To be claimed by: ' + l.claimBy)), row('Next follow-up', l.nextAt ? fmtDT(l.nextAt) + (l.nextNote ? ' · ' + l.nextNote : '') : ''), row('Options shared', l.shared), row('Lost because', l.lost)),
     b ? el('div', { class: 'note', style: { marginTop: '10px' } }, el('b', { text: 'Booked: ' + b.property + (b.room ? ' (' + b.room + ')' : '') }), el('dl', { class: 'facts', style: { marginTop: '6px' } }, row('Supplier', b.operator), row('City', b.city), row('Move in', b.moveIn ? fmtD(b.moveIn) : ''), row('Move out', b.moveOut ? fmtD(b.moveOut) : ''), row('Tenancy', b.weeks + ' weeks'), row('Rent', CUR(l) + Number(b.rentEntered).toLocaleString('en-GB') + ' a ' + b.rentUnit + (b.rentUnit === 'month' ? ' (about ' + CUR(l) + b.rent + ' a week)' : '')), row('Contract value', CUR(l) + b.value.toLocaleString('en-GB')), row('Booking reference', b.ref), row('Deposit', b.depositPaid ? 'Paid' + (b.deposit ? ': ' + CUR(l) + b.deposit.toLocaleString('en-GB') : '') : 'Not paid yet'), row('Provider commission', b.noCommission ? 'None: booking fee ₹' + Number(b.fee).toLocaleString('en-IN') + (b.feeReceived ? ', received' + (b.feeReceivedOn ? ' on ' + fmtD(b.feeReceivedOn) : '') : ', not received yet') : 'Yes'), row('Booked on', fmtD(b.date)))) : null,
+    can && (S.status || l.status) === 'Did Not Pickup' ? missedBox(l) : null,
     b && canFiles ? filesBox(l) : null,
     l.payout ? payoutBox(l) : null,
     l.partnerId && l.query && l.query.open ? el('div', { class: 'note', style: { marginTop: '10px', background: 'var(--warn-soft)', color: 'var(--warn)' } }, el('b', { text: (l.partner || 'The consultancy') + ' asked: ' }), l.query.text || '', el('div', { class: 'small', text: 'Answer it in "Update for ' + (l.partner || 'the consultancy') + '" below.' })) : null,
