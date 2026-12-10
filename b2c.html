@@ -587,13 +587,13 @@ function makeShareUI(ad) {
     let n = Number(m[1]); if (/month|\bpm\b|\/\s*m|pcm/i.test(t)) n = n * 12 / 52;
     return n > 0 ? String(Math.round(n)) : '';
   }
-  function start(lead) {
+  function start(lead, opts) {
     P = blank(); M.list = null;
     if (lead) {
       P.lead = { id: lead.id, student: lead.student, phone: lead.phone || '', uni: lead.uni || '', city: lead.city || '' };
       P.phone = lead.phone || '';
       P.f = Object.assign(F0(), { move_in: moveInOf(lead), max_price: budgetOf(lead), room_type: ROOM_MAP[lead.room] || '' });
-      P.greeting = 'Hi ' + String(lead.student || '').split(' ')[0] + ',';
+      P.greeting = (opts && opts.greeting) || 'Hi ' + String(lead.student || '').split(' ')[0] + ',';
       const q = lead.uni || lead.city || '';
       if (q) { P.q = q; searchPlaces(q, true); }
     }
@@ -1427,20 +1427,18 @@ function importBox() {
     el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Upload', () => { const rows = val('im_t').split('\n').map((x) => x.split(',').map((y) => y.trim())).filter((r) => r[0]).map((r) => ({ student: r[0], phone: r[1], country: r[2], city: r[3], uni: r[4], source: 'Website' })); if (!rows.length) return toast('Paste at least one line.', true); api('importLeads', { rows }).then((r) => { if (r) { S.imp = false; toast(r.added + ' added' + (r.skipped.length ? ', ' + r.skipped.length + ' skipped: ' + r.skipped[0] : '') + '.', !!r.skipped.length); } }); }, 'primary'), btn('Cancel', () => { S.imp = false; render(); })));
 }
 
-/* her ask (10 Dec): a student on Did Not Pickup gets a ready WhatsApp message from the rep, to send after the missed call */
-function missedText(l) {
+/* her ask (10 Dec): Did Not Pickup → straight to sending options, opened with a missed-call line from the rep */
+function missedOpening(l) {
   const first = (String(l.student || '').trim().split(/\s+/)[0]) || 'there', me = (String((B.me && B.me.name) || '').split(/\s+/)[0]) || 'Rishi';
-  const who = l.counsellor ? l.counsellor + (l.partner ? ' from ' + l.partner : '') : l.partner || '', place = l.uni || l.city || '';
-  return 'Hi ' + first + ' 👋 This is ' + me + ' from *Sort My Living*' + (l.partner ? ', ' + l.partner + "'s accommodation partner" : '') + '.\n\n' +
-    (who ? who + ' shared your number with us' : 'You asked us') + ' to help you find a place to stay' + (place ? ' near *' + place + '*' : '') + ". I tried calling you but couldn't reach you.\n\n" +
-    'Here are our verified student homes' + (place ? ' near ' + place : '') + ": https://www.sortmyliving.com\n\nWhen is a good time to talk? Or reply here with your budget and move-in month, and I'll send you the best options.";
+  const who = l.counsellor ? l.counsellor + (l.partner ? ' from ' + l.partner : '') : l.partner || '';
+  return 'Hi ' + first + ' 👋 This is ' + me + ' from *Sort My Living*' + (l.partner ? ', ' + l.partner + "'s accommodation partner" : '') + '. ' +
+    (who ? who + ' shared your number with us. ' : '') + "I tried calling you but couldn't reach you, so here are some options for you" + (l.uni ? ' near *' + l.uni + '*' : '') + ':';
 }
 function missedBox(l) {
-  const txt = missedText(l), num = String(l.phone || '').replace(/\D/g, '').replace(/^0+/, ''), wa = num.length === 10 ? '91' + num : num;
-  const open = btn('Open in WhatsApp', () => { SH.copyText(txt); location.assign(SH.waUrl(wa, txt)); }, 'sm'); Object.assign(open.style, { background: '#25D366', borderColor: '#25D366', color: '#fff', fontWeight: '600' });
-  return el('div', { class: 'note', style: { marginTop: '10px' } }, el('b', { text: 'Missed call message, ready to send' }),
-    el('pre', { style: { whiteSpace: 'pre-wrap', font: 'inherit', margin: '6px 0' }, text: txt }),
-    el('div', { class: 'row' }, open, btn('Copy', async () => toast(await SH.copyText(txt) ? 'Copied. Paste it in WhatsApp.' : 'Select the text and copy it.'), 'sm')));
+  const go = btn('Send options now', () => { SH.start(l, { greeting: missedOpening(l) }); S.view = 'share'; render(); window.scrollTo(0, 0); }, 'sm'); Object.assign(go.style, { background: '#25D366', borderColor: '#25D366', color: '#fff', fontWeight: '600' });
+  return el('div', { class: 'note', style: { marginTop: '10px' } }, el('b', { text: 'Did not pick up: send options with this opening' }),
+    el('pre', { style: { whiteSpace: 'pre-wrap', font: 'inherit', margin: '6px 0' }, text: missedOpening(l) }),
+    el('div', { class: 'row' }, go, el('span', { class: 'small muted', text: 'Pick the homes on the next screen; this line goes at the top of the message.' })));
 }
 function detail(l) {
   if (!S.as && S.seenOpen !== l.id) { S.seenOpen = l.id; api('event', { a: 'open', lead: l.id }); } /* every open of a student is recorded once (re-renders do not count); an admin's View as is not recorded against that person */
