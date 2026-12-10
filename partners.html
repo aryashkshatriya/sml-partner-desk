@@ -618,7 +618,9 @@ function makeShareUI(ad) {
           return h('label', { class: 'sh-room' + (on ? ' on' : '') }, h('input', { type: 'checkbox', checked: on, disabled: !!P.busy || !!P.done, onchange: (e) => tickRoom(s, o.name, e.target.checked) }), h('span', null, h('b', { text: o.name }), h('small', { text: String(o.line || '').split(' (')[0] })));
         }))); }));
   }
-  const waUrl = (num, text) => 'https://wa.me/' + (num || '') + '?text=' + encodeURIComponent(text);
+  /* wa.me on a computer hands the text to WhatsApp Desktop/Web, which turns emojis into question-mark boxes (10 Dec). On a computer, open the WhatsApp app directly; phones keep wa.me */
+  const isPhone = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  const waUrl = (num, text) => isPhone() ? 'https://wa.me/' + (num || '') + '?text=' + encodeURIComponent(text) : 'whatsapp://send?' + (num ? 'phone=' + num + '&' : '') + 'text=' + encodeURIComponent(text);
   async function copyText(text) { try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; } }
 
   /* records the share (exactly the text sent), then opens WhatsApp or copies; WhatsApp's window opens on the click so it is not blocked */
@@ -630,7 +632,7 @@ function makeShareUI(ad) {
     if (!d) { if (w) w.close(); return; }
     P.done = Object.assign({ at: Date.now() }, d); P.preview = { text: d.text };
     M.list = null; if (d.leadId) delete L[d.leadId];
-    if (mode === 'wa') { if (w) w.location.href = waUrl(d.wa, d.text); else location.assign(waUrl(d.wa, d.text)); }
+    if (mode === 'wa') { copyText(d.text); if (!isPhone()) { if (w) w.close(); location.assign(waUrl(d.wa, d.text)); } else if (w) w.location.href = waUrl(d.wa, d.text); else location.assign(waUrl(d.wa, d.text)); }
     const copied = mode === 'copy' ? await copyText(d.text) : false;
     ad.toast(mode === 'wa' ? (d.wa ? 'Share recorded. WhatsApp is open with the message: press send there.' : 'Share recorded. No full number with a country code, so choose the contact in WhatsApp.') : copied ? 'Share recorded and the message is copied.' : 'Share recorded. Select the message below and copy it.');
     if (ad.after) ad.after(d.leadId || '');
@@ -742,7 +744,7 @@ function makeShareUI(ad) {
       roomPicker(),
       P.preview ? h('div', { style: { marginTop: '12px' } }, h('div', { class: 'sh-small', style: { marginBottom: '6px' }, text: P.done ? 'Sent message (recorded ' + fmtDT(P.done.at) + ')' : 'Preview: this is the exact text that will be sent' }), msgBox(P.preview.text)) : null,
       h('div', { class: 'sh-row', style: { marginTop: '12px' } },
-        P.done ? [btn('Open in WhatsApp again', () => { const w = window.open(waUrl(P.done.wa, P.done.text), '_blank', 'noopener'); if (!w) location.assign(waUrl(P.done.wa, P.done.text)); }, 'sh-wa'), btn('Copy message', async () => ad.toast(await copyText(P.done.text) ? 'Copied.' : 'Select the message above and copy it.', false)), btn('Share other homes', () => { P.sel = []; P.preview = null; P.done = null; rr(); }), opts.onClose ? btn('Done', opts.onClose, 'primary') : null]
+        P.done ? [btn('Open in WhatsApp again', () => { copyText(P.done.text); if (!isPhone()) location.assign(waUrl(P.done.wa, P.done.text)); else { const w = window.open(waUrl(P.done.wa, P.done.text), '_blank', 'noopener'); if (!w) location.assign(waUrl(P.done.wa, P.done.text)); } }, 'sh-wa'), btn('Copy message', async () => ad.toast(await copyText(P.done.text) ? 'Copied.' : 'Select the message above and copy it.', false)), btn('Share other homes', () => { P.sel = []; P.preview = null; P.done = null; rr(); }), opts.onClose ? btn('Done', opts.onClose, 'primary') : null]
           : [btn('Open in WhatsApp', () => send('wa'), 'sh-wa', { disabled: !!P.busy }), btn('Copy message', () => send('copy'), '', { disabled: !!P.busy }), P.preview ? null : btn('Preview message', preview, '', { disabled: !!P.busy }), btn('Clear selection', () => { P.sel = []; P.preview = null; rr(); }, 'sm')]),
       P.done ? null : h('p', { class: 'sh-small', style: { margin: '8px 0 0' }, text: 'Open in WhatsApp and Copy both record the share (who, when, the message and the prices as quoted). Shares cannot be edited or deleted.' })) : null;
 
@@ -812,7 +814,7 @@ function makeShareUI(ad) {
   }
   function forget(leadId) { if (leadId) delete L[leadId]; else Object.keys(L).forEach((k) => delete L[k]); M.list = null; }
 
-  return { start, picker, mine, onLead, forget, get lead() { return P.lead; }, _state: () => P };
+  return { waUrl, copyText, isPhone, start, picker, mine, onLead, forget, get lead() { return P.lead; }, _state: () => P };
 }
 
 "use strict";
