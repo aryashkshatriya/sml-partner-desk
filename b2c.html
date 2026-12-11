@@ -270,9 +270,23 @@ body.nd #app{min-height:100vh}
 .nd-kpi.amber{border-top-color:#E8930C} .nd-kpi.blue{border-top-color:#2457D6} .nd-kpi.green{border-top-color:#2E9E5B} .nd-kpi.ai{border-top-color:#5B3FC4}
 .nd-prog{display:flex;gap:12px;align-items:center} .nd-prog .bar,.nd-load .bar{flex:1;height:10px;background:#EEF1F6;border-radius:6px;overflow:hidden} .nd-prog .bar i,.nd-load .bar i{display:block;height:10px;background:#2E9E5B;border-radius:6px} .nd-load .bar i{background:#2457D6}
 .nd-gh{font-size:12px;letter-spacing:.1em;font-weight:700;color:#5B6B82;padding:14px 0 2px} .nd-gh span{font-size:11px;background:#F1F4F9;border-radius:20px;padding:1px 7px;margin-left:4px}
-.nd-lrow{display:flex;gap:14px;align-items:flex-start;padding:14px 4px;border-top:1px solid #EDF1F6;cursor:pointer;border-radius:10px} .nd-lrow:hover{background:#F8FAFD}
-.nd-lmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.nd-lrow{display:flex;gap:14px;align-items:flex-start;padding:16px 18px 14px;margin-top:10px;border:1px solid #E3E8F0;border-left:4px solid #DCE2EC;border-radius:14px;background:#FFFFFF;cursor:pointer;transition:box-shadow .15s,border-color .15s}
+.nd-lrow:hover{box-shadow:0 4px 14px rgba(15,35,64,.08);border-color:#CFD8E6} .nd-lrow:focus-visible{outline:3px solid #9DB8F0;outline-offset:2px}
+.nd-lrow.u-red{border-left-color:#D64545} .nd-lrow.u-amber{border-left-color:#E8930C}
+.nd-lmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.nd-lhead{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap} .nd-name{font-size:15.5px}
+.nd-when{display:inline-flex;gap:5px;align-items:center;font-size:12.5px;font-weight:600;color:#4A5A72} .nd-when.red{color:#A12B2B} .nd-when.amber{color:#8A4B08}
+.nd-ico{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.nd-metas{display:flex;gap:6px 16px;flex-wrap:wrap} .nd-meta{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:#4A5A72;min-width:0} .nd-meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px} .nd-meta .nd-ico{color:#7A879B}
+.nd-last{display:flex;gap:8px;align-items:flex-start;background:#F5F7FB;border-radius:10px;padding:8px 10px;font-size:13px;color:#2B3A52;line-height:1.45} .nd-last>span:first-of-type{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden} .nd-last .nd-ico{color:#7A879B;margin-top:2px}
+.nd-lfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px dashed #E3E8F0}
 .nd-ract{display:flex;gap:8px;align-items:center}
+.nd-icbtn{width:36px;height:36px;border-radius:10px;border:1px solid #D5DCE7;background:#FFFFFF;color:#1F4FB8;display:inline-flex;align-items:center;justify-content:center} .nd-icbtn:hover{border-color:#2457D6} .nd-icbtn .nd-ico{width:17px;height:17px}
+.nd-q.miss{border-color:#F3C27A;color:#8A4B08;background:#FFF8EE} .nd-q.miss:hover{border-color:#C2560C;color:#8A4B08}
+.nd-contact{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:8px 0 2px}
+.nd-detail>.nd-sec-h h2{font-size:17px}
+.nd-detail .detail>:nth-child(-n+3){display:none}
+.nd-detail .detail .tl{border-left:2px solid #E3E8F0;margin-left:6px;padding-left:16px} .nd-detail .detail .tl li{position:relative;padding:6px 0} .nd-detail .detail .tl li:before{content:"";position:absolute;left:-22px;top:11px;width:10px;height:10px;border-radius:50%;background:#FFFFFF;border:2px solid #9DB8F0}
 .nd-quick{margin-top:2px} .nd-q{min-height:34px;padding:0 12px;border-radius:20px;border:1px solid #D5DCE7;background:#FFFFFF;font:13px Inter,sans-serif;color:#0F2340;cursor:pointer} .nd-q:hover{border-color:#2457D6;color:#1F4FB8}
 .nd-dots{display:inline-flex;gap:3px} .nd-dots i{width:9px;height:9px;border-radius:50%;display:inline-block} .nd-dots i.m{background:#E8930C} .nd-dots i.p{background:#2E9E5B}
 .nd-ask{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #EDF1F6}
@@ -1845,17 +1859,27 @@ function ndWhy(l) {
   if (r === 4) return ndChip('No follow-up set', 'amber');
   return null;
 }
-/* one row in a call list: one tap logs what happened (the full form opens with the choice filled in) */
+/* one student card in a call list: who, why now, where things stand, the last thing that happened, and one-tap actions */
+const ND_ICO = { pin: 'M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5', cap: 'M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5', clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.8.7a2 2 0 0 1 1.7 2z', home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', note: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' };
+function ndIco(n) { const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'); g.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('class', 'nd-ico'); const p = document.createElementNS(ns, 'path'); p.setAttribute('d', ND_ICO[n]); g.append(p); return g; }
+const ndMeta = (icon, text) => text ? el('span', { class: 'nd-meta' }, ndIco(icon), el('span', { text })) : null;
+function ndLast(l) { const t = (l.timeline || []).slice().reverse().find((e) => e && e.text && !/^(Given to|Reassigned|Lead received|Stage set back)/.test(e.text)); return t ? t : null; }
 function ndRow(l) {
+  const r = rankOf(l), tone = r === 2 ? 'red' : r === 1 || r === 3 || r === 4 ? 'amber' : 'gray';
   const quick = (t, call, status) => el('button', { class: 'nd-q', type: 'button', onclick: (e) => { e.stopPropagation(); S.open = l.id; S.call = call; S.status = status || null; render(); window.scrollTo(0, 0); } }, t);
-  return el('div', { class: 'nd-lrow', tabindex: 0, onclick: () => ndOpen(l), onkeydown: (e) => { if (e.key === 'Enter') ndOpen(l); } },
-    ndAv(l.student, rankOf(l) === 2 ? 'red' : ''),
+  const last = ndLast(l), when = l.nextAt ? new Date(l.nextAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  return el('article', { class: 'nd-lrow u-' + tone, tabindex: 0, 'aria-label': l.student, onclick: () => ndOpen(l), onkeydown: (e) => { if (e.key === 'Enter') ndOpen(l); } },
+    ndAv(l.student, r === 2 ? 'red' : l.partnerId ? 'teal' : 'blue'),
     el('div', { class: 'nd-lmain' },
-      el('div', { class: 'nd-row' }, el('b', { text: l.student }), el('span', { class: 'nd-sm', text: l.id + (l.pref ? ' · ' + l.pref : '') }), ndDots(l)),
-      el('div', { class: 'nd-row' }, ndWhy(l), ndStage(l.status), isMgr() ? ndChip(l.repName || (l.held ? 'With managers' : 'No rep yet'), l.repName ? 'gray' : 'red') : null, l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, l.calls && l.calls.missed > 1 ? ndChip(l.calls.missed + ' missed in a row', 'amber') : null),
-      el('div', { class: 'nd-sm', text: [l.city, l.uni].filter(Boolean).join(' · ') + (l.nextNote ? ' · next: ' + l.nextNote : '') }),
-      el('div', { class: 'nd-row nd-quick' }, el('span', { class: 'nd-sm', text: 'Quick log' }), el('button', { class: 'nd-q', type: 'button', title: 'Logs a missed call in one tap. The stage stays; follow-up moves to the same time tomorrow.', onclick: (e) => { e.stopPropagation(); api('update', { id: l.id, call: 'missed' }, 'Missed call logged. Follow-up set for the same time tomorrow.'); } }, 'Didn\'t pick up'), quick('Spoke', 'picked'), quick('Sent homes', 'picked', 'Options Shared'), quick('More…', null))),
-    el('div', { class: 'nd-ract' }, l.phone ? waBtn(l, 'WhatsApp') : null));
+      el('div', { class: 'nd-lhead' }, el('div', { class: 'nd-row', style: { gap: '8px' } }, el('b', { class: 'nd-name', text: l.student }), el('span', { class: 'nd-sm', text: l.id + (l.pref ? ' · ' + l.pref : '') }), ndDots(l)),
+        when ? el('span', { class: 'nd-when ' + tone }, ndIco('clock'), el('span', { text: r === 2 ? 'Was due ' + when : when })) : null),
+      el('div', { class: 'nd-row' }, ndWhy(l), ndStage(l.status), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, isMgr() ? ndChip(l.repName || (l.held ? 'With managers' : 'No rep yet'), l.repName ? 'gray' : 'red') : null, l.calls && l.calls.missed > 1 ? ndChip(l.calls.missed + ' missed in a row', 'amber') : null),
+      el('div', { class: 'nd-metas' }, ndMeta('pin', [l.city, l.country].filter(Boolean).join(', ')), ndMeta('cap', [l.uni, l.intake].filter(Boolean).join(' · ')), l.shared ? ndMeta('home', 'Shared: ' + l.shared) : null),
+      last ? el('div', { class: 'nd-last' }, ndIco('note'), el('span', { text: last.text }), el('span', { class: 'nd-sm', text: ' · ' + (last.by || '') })) : null,
+      l.nextNote ? el('div', { class: 'nd-sm' }, el('b', { text: 'Next: ' }), l.nextNote) : null,
+      el('div', { class: 'nd-lfoot' },
+        el('div', { class: 'nd-row nd-quick' }, el('button', { class: 'nd-q miss', type: 'button', title: 'Logs a missed call in one tap. The stage stays; follow-up moves to the same time tomorrow.', onclick: (e) => { e.stopPropagation(); api('update', { id: l.id, call: 'missed' }, 'Missed call logged. Follow-up set for the same time tomorrow.'); } }, 'Didn\'t pick up'), quick('Spoke', 'picked'), quick('Sent homes', 'picked', 'Options Shared'), quick('More…', null)),
+        el('div', { class: 'nd-ract' }, l.phone ? el('a', { class: 'nd-icbtn', href: 'tel:' + String(l.phone).replace(/[^\d+]/g, ''), title: 'Call ' + l.student, 'aria-label': 'Call ' + l.student, onclick: (e) => e.stopPropagation() }, ndIco('phone')) : null, l.phone ? waBtn(l, 'WhatsApp') : null))));
 }
 function ndToday() {
   const mgr = isMgr(), mine = B.leads.filter((l) => B2C.isOpen(l) && (mgr ? (S.ndMine ? l.rep === B.me.id || (!l.rep && l.held) : true) : l.rep === B.me.id));
@@ -1912,11 +1936,12 @@ function ndStudent(l) {
     el('div', { class: 'nd-crumb' }, el('button', { class: 'nd-back', type: 'button', onclick: () => { S.open = null; S.status = null; S.call = null; render(); } }, '← Back'), el('span', { class: 'nd-sm', text: l.id + (l.pref ? ' · ' + (l.partner || 'partner') + ' no. ' + l.pref : '') })),
     el('section', { class: 'nd-card nd-hero' }, el('div', { class: 'nd-row', style: { justifyContent: 'space-between', alignItems: 'flex-start' } }, el('div', { class: 'nd-row', style: { flexWrap: 'nowrap' } }, ndAv(l.student, 'blue big'), el('div', null, el('h1', { text: l.student }), el('div', { class: 'nd-row' }, ndStage(l.status), ndWhy(l), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, l.calls && l.calls.missed ? ndChip(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'amber') : null))),
       el('div', { class: 'nd-row' }, l.phone ? waBtn(l, 'WhatsApp') : null)),
+      l.phone || l.email ? el('div', { class: 'nd-contact' }, l.phone ? phoneLine(l) : null, l.email ? el('span', { class: 'nd-sm', text: l.email }) : null) : null,
       stepper,
-      el('div', { class: 'nd-facts' }, [['Going to', [l.city, l.country].filter(Boolean).join(', ')], ['University', l.uni], ['Intake', l.intake], ['Budget', l.budget], ['Room', l.room], ['Rep', l.repName || (l.held ? 'With managers' : 'Not claimed')], ['Next follow-up', l.nextAt ? fmtDT(l.nextAt) : 'None']].filter((x) => x[1]).map(([k, v]) => el('div', null, el('span', { class: 'nd-sm', text: k }), el('b', { text: v }))))),
+      el('div', { class: 'nd-facts' }, [['Going to', [l.city, l.country].filter(Boolean).join(', ')], ['University', l.uni], ['Intake', l.intake], ['Budget', l.budget], ['Room', l.room], ['Source', l.source === 'Consultancy' ? (l.partner || 'Consultancy') + (l.counsellor ? ' · ' + l.counsellor : '') : l.source], ['Received', l.received ? fmt(l.received) : ''], ['Rep', l.repName || (l.held ? 'With managers' : 'Not claimed')], ['Next follow-up', l.nextAt ? fmtDT(l.nextAt) : 'None']].filter((x) => x[1]).map(([k, v]) => el('div', null, el('span', { class: 'nd-sm', text: k }), el('b', { text: v }))))),
     can ? el('section', { class: 'nd-card' }, el('div', { class: 'nd-sec-h' }, el('h2', { text: 'Log what happened' }), el('span', { class: 'nd-sm', text: 'One tap, then add your note below. A missed call never changes the stage.' })),
       el('div', { class: 'nd-row' }, tap('Didn\'t pick up', 'missed', null, 'amber'), tap('Spoke, interested', 'picked', null), tap('Shared homes', 'picked', 'Options Shared'), tap('Shortlisted', 'picked', 'Property Shortlisted'), tap('Booked', 'picked', 'Booking Confirmed', 'green'), tap('On hold', 'picked', 'On Hold'), tap('Not going ahead', 'picked', 'Lost', 'red'))) : null,
-    el('div', { class: 'nd-detail' }, detail(l))
+    el('div', { class: 'nd-detail' }, el('div', { class: 'nd-sec-h', style: { padding: '0 4px 8px' } }, el('h2', { text: 'Notes, follow-up and history' })), detail(l))
   ];
 }
 /* the whole new desk: dark menu when the desk is opened on its own (inside the CRM the CRM's own menu does this), top bar, then the page */
