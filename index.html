@@ -27,6 +27,12 @@
 .item:hover{background:var(--sunk)} .item[aria-current=page]{color:var(--text);font-weight:700}
 .item[aria-current=page] .ic{color:var(--brand);opacity:1}
 .glide{position:absolute;left:10px;right:10px;z-index:0;border-radius:9px;background:#fff;border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,24,40,.06),0 2px 6px rgba(16,24,40,.05);transition:top .25s cubic-bezier(.3,.7,.2,1),height .25s;pointer-events:none}
+.nd .rail{background:#0D1F3A;color:#C9D4E5;border-right:0}
+.nd .brand b{color:#FFFFFF} .nd .brand .bn span{color:#9FC2F0} .nd .fold,.nd .menu-btn{background:#132A4D;border-color:#22395E;color:#9FB0CA}
+.nd .label span{color:#9FB0CA} .nd .label small{color:#7F93B3}
+.nd .item{color:#C9D4E5} .nd .item:hover{background:rgba(255,255,255,.07)} .nd .item[aria-current=page]{color:#FFFFFF}
+.nd .item[aria-current=page] .ic{color:#8CB8F5}
+.nd .glide{background:#1D3A66;border-color:#2C4F84;box-shadow:none}
 .glide::before{content:"";position:absolute;left:-1px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--brand)}
 .item:focus-visible,.menu-btn:focus-visible,.out:focus-visible,.fold:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .item .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis} .ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--muted);transition:color .2s}
@@ -243,6 +249,7 @@ function menu() {
   if (b) {
     const mgr = b.role !== 'rep';
     groups.push({ label: 'Students', sub: 'Students looking for a home abroad', items: [
+      ndOn() ? { id: 'b2c:today', icon: 'sun', label: 'Today', tip: 'Your day in one list: who to call next' } : null,
       { id: 'b2c:leads', icon: 'people', label: mgr ? 'All students' : 'My students', tip: mgr ? 'Every student lead and the rep working on it' : 'The students you are working on' },
       { id: 'b2c:open', icon: 'inbox', label: mgr ? 'Waiting for a rep' : 'Students to claim', tip: mgr ? 'Students no rep has taken yet' : 'New students in your countries you can take', n: (S.counts.b2c || {}).open },
       { id: 'b2c:chats', icon: 'phone', label: 'WhatsApp chats', tip: 'Chats with students on the WhatsApp number: the number shows chats that need you', n: (S.counts.b2c || {}).chats },
@@ -274,6 +281,8 @@ function menu() {
 }
 const viewing = () => { const w = S.who || {}; return !!((w.pd && w.pd.as) || (w.b2c && w.b2c.as)); };
 const asInfo = () => { try { return JSON.parse(LS.get('sml_crm_as') || 'null'); } catch (e) { return null; } };
+/* new students desk (11 Dec redesign): only a super admin who switched it on sees the dark menu and the Today page */
+function ndOn() { const w = S.who || {}; return !!(w.b2c && w.b2c.role === 'super' && LS.get('sml_newdesk') === '1'); }
 function teamAdmin() { const w = S.who || {}; return !viewing() && ((w.b2c && w.b2c.role === 'super') || (w.pd && w.pd.role === 'admin')); }
 const allIds = () => menu().flatMap((g) => g.items.map((i) => i.id));
 
@@ -298,6 +307,7 @@ window.addEventListener('message', (e) => {
   const m = e.data, desk = m.desk === 'pd' ? 'pd' : m.desk === 'b2c' ? 'b2c' : m.desk === 'tk' ? 'tk' : null; if (!desk) return;
   if (desk === 'tk' && typeof m.go === 'string' && allIds().includes(m.go)) { openView(m.go); return; } /* a task's linked record: open that desk */
   if (m.counts) S.counts[desk] = m.counts;
+  if (desk === 'b2c' && m.newDesk != null) { if (m.newDesk && S.at === 'b2c:leads') S.at = 'b2c:today'; if (!m.newDesk && S.at === 'b2c:today') S.at = 'b2c:leads'; render(); return; }
   if (m.who) { check(); return; } /* the admin switched whose view this is */
   if (m.gate === 'login') { check(true); return; } /* a desk lost its sign-in: re-check them all */
   if (m.at && S.at && S.at.split(':')[0] === desk) { const id = desk + ':' + m.at; if (allIds().includes(id)) S.at = id; }
@@ -438,7 +448,7 @@ function render() {
   const root = document.getElementById('app');
   if (S.gate) { STAGE = null; root.textContent = ''; root.className = 'solo'; root.append(gate()); return; }
   if (!STAGE || !root.contains(STAGE)) { root.textContent = ''; STAGE = el('div', { class: 'stage' }); root.append(el('nav', { id: 'rail' }), STAGE); }
-  root.className = S.mini ? 'mini' : '';
+  root.className = (S.mini ? 'mini' : '') + (ndOn() ? ' nd' : '');
   Object.entries(S.frames).forEach(([desk, f]) => { if (f.parentNode !== STAGE) STAGE.append(f); f.style.display = S.at && S.at.split(':')[0] === desk ? 'block' : 'none'; });
   Array.from(STAGE.children).forEach((f) => { if (!Object.values(S.frames).includes(f)) f.remove(); });
   root.querySelector('#rail').replaceWith(rail());
