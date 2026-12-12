@@ -364,8 +364,11 @@ function makeShareUI(ad) {
   const ROOM_TYPES = [['', 'Any'], ['studio', 'Studio'], ['ensuite', 'En-suite'], ['shared', 'Shared bathroom'], ['apartment', 'Apartment']];
   const DURATIONS = [['', 'Any'], ['short', 'Under 6 months'], ['semester', '6 to 9 months'], ['academic', '9 to 12 months'], ['year', '12 months or more']];
   const AMENITIES = [['gym', 'Gym'], ['laundry', 'Laundry'], ['study', 'Study room'], ['wifi', 'Wi-Fi'], ['cinema', 'Cinema room'], ['bike', 'Bike storage'], ['security', 'Security'], ['parking', 'Parking']];
+  /* Amber's room types (the CRM only; the website has no control for these) */
+  const SHARING = [['', 'Any'], ['private', 'Private room'], ['shared', 'Shared room'], ['entire', 'Entire place']];
+  const BATHROOMS = [['', 'Any'], ['private', 'Private bathroom'], ['shared', 'Shared bathroom']];
   const SORTS = [['recommended', 'Recommended'], ['price-low', 'Price: low to high'], ['price-high', 'Price: high to low'], ['distance', 'Nearest first']];
-  const F0 = () => ({ move_in: '', move_in_to: '', max_price: '', room_type: '', duration: '', bills: false, amenities: [], sort: 'recommended' });
+  const F0 = () => ({ move_in: '', move_in_to: '', max_price: '', room_type: '', sharing: '', bathroom: '', dual: false, duration: '', bills: false, amenities: [], sort: 'recommended' });
   const HOME_STATUSES = ['Interested', 'Not interested', 'Booked'];
   const MAX = 10;
 
@@ -471,13 +474,13 @@ function makeShareUI(ad) {
     let n = Number(m[1]); if (/month|\bpm\b|\/\s*m|pcm/i.test(t)) n = n * 12 / 52;
     return n > 0 ? String(Math.round(n)) : '';
   }
-  function start(lead) {
+  function start(lead, opts) {
     P = blank(); M.list = null;
     if (lead) {
       P.lead = { id: lead.id, student: lead.student, phone: lead.phone || '', uni: lead.uni || '', city: lead.city || '' };
       P.phone = lead.phone || '';
       P.f = Object.assign(F0(), { move_in: moveInOf(lead), max_price: budgetOf(lead), room_type: ROOM_MAP[lead.room] || '' });
-      P.greeting = 'Hi ' + String(lead.student || '').split(' ')[0] + ',';
+      P.greeting = (opts && opts.greeting) || 'Hi ' + String(lead.student || '').split(' ')[0] + ',';
       const q = lead.uni || lead.city || '';
       if (q) { P.q = q; searchPlaces(q, true); }
     }
@@ -675,7 +678,7 @@ function makeShareUI(ad) {
     const again = () => { if (P.place) find(1); };
     const sel = (id, list, v, key) => h('select', { class: 'sh-in', id, onchange: (e) => { P.f[key] = e.target.value; if (key === 'move_in' && (!P.f.move_in || P.f.move_in_to <= P.f.move_in)) P.f.move_in_to = ''; again(); } }, list.map(([k, t]) => h('option', { value: k, selected: k === v, text: t })));
     const sorts = SORTS.filter(([k]) => k !== 'distance' || (P.place && P.place.type === 'university'));
-    const nFilters = [P.f.max_price, P.f.room_type, P.f.move_in, P.f.duration, P.f.bills].filter(Boolean).length + P.f.amenities.length;
+    const nFilters = [P.f.max_price, P.f.room_type, P.f.sharing, P.f.bathroom, P.f.dual, P.f.move_in, P.f.duration, P.f.bills].filter(Boolean).length + P.f.amenities.length;
     const chip = (label, on, fn) => h('button', { type: 'button', class: 'sh-chip' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: fn, text: label });
     const months = (from) => { const out = [['', from ? 'Same month' : 'Any month']], d = new Date(); d.setDate(1); for (let i = 0; i < 24; i++) { const k = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); if (!from || k > from) out.push([k, d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })]); d.setMonth(d.getMonth() + 1); } return out; };
     const filt = [h('div', { class: 'sh-grid', style: { marginTop: '12px' } },
@@ -684,10 +687,13 @@ function makeShareUI(ad) {
       lab('Move in month', sel('sh_mi', months(''), P.f.move_in, 'move_in')),
       P.f.move_in ? lab('Move in by (optional)', sel('sh_mt', months(P.f.move_in), P.f.move_in_to, 'move_in_to')) : null,
       lab('Stay duration', sel('sh_du', DURATIONS, P.f.duration, 'duration')),
-      lab('Room type', sel('sh_rt', ROOM_TYPES, P.f.room_type, 'room_type'))),
+      lab('Room type', sel('sh_rt', ROOM_TYPES, P.f.room_type, 'room_type')),
+      lab('Room sharing', sel('sh_shr', SHARING, P.f.sharing || '', 'sharing')),
+      lab('Bathroom', sel('sh_bath', BATHROOMS, P.f.bathroom || '', 'bathroom'))),
       h('div', { class: 'sh-row', style: { marginTop: '10px', gap: '6px' } }, h('span', { class: 'sh-small', style: { fontWeight: 700, marginRight: '4px' }, text: 'Amenities' }),
         AMENITIES.map(([k, t]) => chip(t, P.f.amenities.includes(k), () => { const i = P.f.amenities.indexOf(k); if (i >= 0) P.f.amenities.splice(i, 1); else P.f.amenities.push(k); again(); rr(); })),
         chip('Bills Included', P.f.bills, () => { P.f.bills = !P.f.bills; again(); rr(); }),
+        chip('Dual occupancy', !!P.f.dual, () => { P.f.dual = !P.f.dual; again(); rr(); }),
         nFilters ? h('button', { type: 'button', class: 'sh-clear', text: 'Clear all (' + nFilters + ')', onclick: () => { P.f = Object.assign(F0(), { sort: P.f.sort }); again(); rr(); } }) : null)];
 
     const sent = (res && res.sent) || {};
