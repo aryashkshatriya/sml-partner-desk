@@ -972,6 +972,8 @@ function toast(t) { S.toast = t; render(); setTimeout(() => { if (S.toast === t)
 const inr = (v) => '₹' + Number(v).toLocaleString('en-IN');
 const fmt = (t) => t ? new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 const last = (e) => e.updates[e.updates.length - 1];
+/* 14 Dec: the same student shared more than once */
+const dupPill = (e) => (e.dup || []).length ? el('span', null, ' ', pill('Duplicate', 'warn')) : null;
 const group = (e) => e.status === 'Booking Confirmed' ? 'booked' : e.status === 'Lost' ? 'lost' : e.status === 'On Hold' ? 'hold' : 'progress';
 const tone = (s) => ({ 'Booking Confirmed': 'good', Lost: 'crit', 'On Hold': 'warn', New: 'blue' }[s] || 'teal');
 const pill = (t, k) => el('span', { class: 'pill ' + (k || ''), text: t });
@@ -1208,7 +1210,7 @@ function pEnquiries() {
     el('div', { class: open ? 'split' : '' },
       el('section', { class: 'card flush' }, list.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Going to', 'Counsellor', 'Status', 'Latest update'].map((h) => el('th', { text: h })))),
         el('tbody', null, list.map((e) => el('tr', { class: 'click' + (S.open === e.id ? ' sel' : ''), tabindex: 0, onclick: () => { S.open = e.id; render(); }, onkeydown: (ev) => { if (ev.key === 'Enter') { S.open = e.id; render(); } } },
-          el('td', null, el('b', { text: e.student }), el('div', { class: 'tiny muted', text: (e.ref || e.id) + ' · shared ' + fmt(e.received) })), el('td', null, [e.city, e.country].filter(Boolean).join(', '), el('div', { class: 'tiny muted', text: e.uni })), el('td', { text: e.counsellor }), el('td', null, pill(e.status === 'Lost' ? 'Not booked' : e.status, tone(e.status)), e.query && e.query.open ? el('div', { class: 'tiny muted', text: 'Your message is waiting' }) : null),
+          el('td', null, el('b', { text: e.student }), dupPill(e), el('div', { class: 'tiny muted', text: (e.ref || e.id) + ' · shared ' + fmt(e.received) })), el('td', null, [e.city, e.country].filter(Boolean).join(', '), el('div', { class: 'tiny muted', text: e.uni })), el('td', { text: e.counsellor }), el('td', null, pill(e.status === 'Lost' ? 'Not booked' : e.status, tone(e.status)), e.query && e.query.open ? el('div', { class: 'tiny muted', text: 'Your message is waiting' }) : null),
           el('td', { class: 'upd-cell' }, el('div', { class: 'small', text: last(e).text }), el('div', { class: 'tiny muted', text: fmt(last(e).t) }))))))) : el('div', { class: 'empty', text: all.length ? 'Nothing matches these filters.' : 'No enquiries yet. Refer your first student to get started.' })),
       open ? pDetail(open, ix > 0 ? () => step(-1) : null, ix < list.length - 1 ? () => step(1) : null) : null)
   ];
@@ -1217,7 +1219,7 @@ function pDetail(e, prev, next) {
   const c = e.commission, p = S.B.partner, b = e.booking, row = (k, v) => [el('dt', { text: k }), el('dd', { text: v })];
   const send = async () => { const t = document.getElementById('ask_t').value.trim(); if (t.length < 3) return toast('Write your message first.'); const r = await papi('ask', { id: e.id, text: t }); if (r) { await load(); toast('Sent to our team. The reply will appear here in Updates.'); } };
   return el('section', { class: 'card detail' }, el('div', { class: 'row between' }, el('div', { class: 'row' }, el('button', { class: 'btn sm', type: 'button', disabled: !prev, 'aria-label': 'Previous student', onclick: prev || (() => {}), text: '‹' }), el('button', { class: 'btn sm', type: 'button', disabled: !next, 'aria-label': 'Next student', onclick: next || (() => {}), text: '›' }), el('span', { class: 'small muted num', text: e.ref || e.id })), btn('Close', () => { S.open = null; render(); }, 'sm')),
-    el('h2', { text: e.student, style: { marginTop: '10px' } }), npOn() ? npAskCard(e) : null, stepper(e),
+    el('h2', { text: e.student, style: { marginTop: '10px' } }), (e.dup || []).length ? el('div', { class: 'small', style: { margin: '4px 0 8px', color: '#92400E' } }, pill('Duplicate', 'warn'), ' You shared this student with us more than once (also as ' + e.dup.join(', ') + '). We work them as one student.') : null, npOn() ? npAskCard(e) : null, stepper(e),
     el('h3', { class: 'sec', text: 'Enquiry' }), el('dl', { class: 'facts' }, row('Going to', [e.city, e.country].filter(Boolean).join(', ') || 'Not given'), row('University', e.uni || 'Not given'), row('Intake', e.intake || 'Not given'), row('Move-in', e.movein ? fmt(new Date(e.movein).getTime()) : 'Not given'), row('Counsellor', e.counsellor || 'Not given'), row('Shared on', fmt(e.received)), row('Handled by', e.handler || 'Being assigned')),
     b ? [el('h3', { class: 'sec', text: 'Booking' }), el('dl', { class: 'facts' }, row('Property', b.property), row('Booked on', fmt(b.date)), row('Tenancy', b.weeks + ' weeks'), row('Rent', rentText(b)), row('Contract value', csym(b) + Number(b.value).toLocaleString('en-GB')), row('Your commission', (c ? inr(c.amount) + (c.kind === 'fee' ? ' (your ' + c.share + '% of the booking fee; this booking has no commission from the provider)' : '') : 'To be agreed') + (b.paid ? ' · paid' + (b.paidAt ? ' on ' + fmt(b.paidAt) : '') : feeWait(e) ? ' · payable once we receive the booking fee' : ' · payable'))),
       b.docs.length ? el('h3', { class: 'sec', text: 'Booking documents' }) : null, !b.docs.length ? null : b.docs.length ? b.docs.map((d) => el('div', { class: 'doc' }, el('span', { text: d.name }), btn('Download', () => getDoc(e, d), 'sm'))) : el('p', { class: 'small muted', text: 'No documents have been added yet.' })] : null,
@@ -1406,7 +1408,8 @@ function trustedBox() {
 }
 function boot0() { S.pmini = stash('sml_pp_mini') === '1'; if (!stash('sml_pp_token')) trustedList(); S.token = stash('sml_pp_token'); if (S.token) { try { const c = sessionStorage.getItem('sml_pp_boot'); if (c) S.B = JSON.parse(c); } catch (e) { /* ignore */ } } render(); if (S.token) load(); else S.loading = false; }
 setInterval(() => { if (S.token && S.B && !S.busy && document.visibilityState === 'visible' && S.view !== 'refer') load(); }, 120000);
-if (AS) { trustedOpen().then((done) => { if (!done) boot0(); }); } else boot0();
+/* 14 Dec fix: start after every script on the page has loaded. A reload drew the saved copy straight away, before partner-np.js had run, and showed a blank page. */
+setTimeout(() => { if (AS) { trustedOpen().then((done) => { if (!done) boot0(); }); } else boot0(); }, 0);
 
 /* New partner portal (approved Dec 2026 redesign): Your Action Needed, Analysis and Your Counsellors, plus the asks on each student.
    Shown only when the super admin switches the new portal on (Settings), or to Sort My Living staff who open a partner's portal. */
@@ -1424,7 +1427,7 @@ function npAskCard(e, compact) {
   const send = async (choice) => { if (NP.replyBusy) return; const note = (NP.notes[e.id] || '').trim(); if (!choice && note.split(/\s+/).filter(Boolean).length < 3) { toast('Write a short note first (a few words).'); return; } NP.replyBusy = true; const r = await papi('pushReply', { id: e.id, askId: a.id, choice: choice || '', note }); NP.replyBusy = false; if (r) { NP.notes[e.id] = ''; toast('Thank you. Our team has your reply.'); await load(); } };
   return el('article', { class: 'np-ask' + (a.state === 'escalated' ? ' esc' : '') },
     el('div', { class: 'np-ask-h' }, el('div', { class: 'np-ask-who' }, el('span', { class: 'av', text: (e.student || '?').split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase() }),
-      el('div', null, el('b', { text: e.student }), el('div', { class: 'tiny muted', text: [e.ref, e.uni, [e.city, e.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') }))),
+      el('div', null, el('b', { text: e.student }), dupPill(e), el('div', { class: 'tiny muted', text: [e.ref, e.uni, [e.city, e.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') }))),
       el('div', { class: 'np-ask-r' }, pill(a.reasonText, npTone(a.reason)), e.est ? el('span', { class: 'np-stake', title: 'Estimated from your plan, the city and the budget' }, el('b', { text: inr(e.est) }), el('span', { class: 'tiny muted', text: 'at stake' })) : null)),
     el('p', { class: 'np-msg', text: a.msg }),
     el('div', { class: 'tiny muted', text: a.by + ' · Sort My Living · ' + npAgo(a.t) + (a.state === 'escalated' ? ' · sent to your admin after 2 days with no reply' : '') + (e.counsellor ? ' · Counsellor: ' + e.counsellor : '') }),

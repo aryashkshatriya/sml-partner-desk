@@ -423,7 +423,9 @@ var B2C = (function () {
     if (email && !emailOk(email)) { if (lenient) check.push('Email looks wrong'); else fail('That email does not look right.'); }
     if (!student) student = (lenient && str(a.fallbackName, 80)) || 'Website student';
     var country = COUNTRIES.indexOf(a.country) >= 0 ? a.country : 'Other', source = SOURCES.indexOf(a.source) >= 0 ? a.source : 'Other';
-    var key = phone.replace(/\D/g, '').slice(-9), twins = d.leads.filter(function (x) { return String(x.phone).replace(/\D/g, '').slice(-9) === key; }).map(function (x) { return x.id; });
+    /* 14 Dec (her rule): the same student may come in more than once (same phone or same email), up to 5 records per email. Every repeat is marked as a duplicate on both sides. */
+    var twinL = twinsOf(d, phone, email), twins = twinL.map(function (x) { return x.id; });
+    if (!lenient && sameEmail(twinL, email).length >= DUP_CAP) fail('We already have ' + DUP_CAP + ' enquiries for this email, so it can\'t be added again. Open the existing student instead.');
     d.seq++;
     var rep = route(d, country), fbUsed = false;
     /* her rule (9 Dec): until the first student rep is added, every new student goes to the person she chose (Rishi Jain) */
@@ -438,8 +440,17 @@ var B2C = (function () {
     else if (rep && openCount(d, rep.id) >= CLAIM_CAP) { l.rep = ''; l.held = true; l.timeline.push({ t: now, by: 'System', text: rep.name + ' covers ' + country + ' but already has ' + CLAIM_CAP + ' active students, so this student is with the co-founders and managers to transfer.' }); rep = null; }
     else if (rep) { rep.lastGiven = now; l.timeline.push({ t: now, by: 'System', text: 'Assigned to ' + rep.name + ' (covers ' + country + ').' }); }
     else { var cv = covers(d, country); l.timeline.push({ t: now, by: 'System', text: cv.length ? cv.map(function (x) { return x.name; }).join(' and ') + ' cover ' + country + ': the first to claim this student gets it.' : 'No rep covers ' + country + ' yet, so any rep can claim this student.' }); }
+    if (twinL.length) { l.timeline.push({ t: now, by: 'System', text: 'Duplicate: same ' + dupWhy(twinL, phone, email) + ' as ' + twins.slice(0, 5).join(', ') + '.' }); twinL.forEach(function (x) { x.dupOf = (x.dupOf || []).concat(x.dupOf && x.dupOf.indexOf(l.id) >= 0 ? [] : [l.id]).slice(-10); }); }
     d.leads.push(l); return l;
   }
+  var DUP_CAP = 5;
+  function emKey(e) { return String(e || '').trim().toLowerCase(); }
+  function phKey(p) { var k = String(p || '').replace(/\D/g, '').slice(-9); return k.length >= 7 ? k : ''; }
+  function twinsOf(d, phone, email) { var k = phKey(phone), ek = emKey(email); return d.leads.filter(function (x) { return (k && phKey(x.phone) === k) || (ek && emKey(x.email) === ek); }); }
+  function sameEmail(list, email) { var ek = emKey(email); return ek ? list.filter(function (x) { return emKey(x.email) === ek; }) : []; }
+  function dupWhy(list, phone, email) { var k = phKey(phone), ek = emKey(email), ph = list.some(function (x) { return k && phKey(x.phone) === k; }), em = list.some(function (x) { return ek && emKey(x.email) === ek; }); return ph && em ? 'phone and email' : ph ? 'phone' : 'email'; }
+  /* a duplicate where both records are booked: probably a double booking, so it shows in red */
+  function dupInfo(d, l) { var ids = l.dupOf || []; if (!ids.length) return null; var tw = d.leads.filter(function (x) { return ids.indexOf(x.id) >= 0; }); return { ids: tw.map(function (x) { return x.id; }), doubleBooking: l.status === 'Booking Confirmed' && tw.some(function (x) { return x.status === 'Booking Confirmed'; }) }; }
 
   function call(st, uid, name, a, now) {
     var d = ensure(st); a = a || {};
@@ -606,12 +617,18 @@ var B2C = (function () {
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function fromWeb(st, e, partner, now) {
     var d = ensure(st), wid = 'W' + str(e.id, 20);
-    if (d.leads.some(function (x) { return x.webId === wid; })) return null;
+    if (d.leads.some(function (x) { return x.webId === wid || (x.webIds && x.webIds.indexOf(wid) >= 0); })) return null;
     var mi = /^\d{4}-\d{2}-\d{2}/.test(e.moveInDate || '') ? String(e.moveInDate).slice(0, 10) : '';
     var amt = Number(e.budgetAmount);
     var a = { student: [e.firstName, e.lastName].map(function (x) { return str(x, 40); }).join(' ').trim(), phone: str(e.mobile, 30), email: str(e.email, 120), country: webCountry(e.country || e.city), city: str(e.city, 60), uni: str(e.school, 120),
       movein: mi, intake: mi ? MON[Number(mi.slice(5, 7)) - 1] + ' ' + mi.slice(0, 4) : '', budget: amt > 0 ? Math.round(amt) + (e.budgetUnit === 'MONTH' ? ' a month' : ' a week') : '', room: webRoom([e.roomType, e.roomName].join(' ')),
       source: partner ? 'Consultancy' : 'Website', partner: partner ? partner.name : '', partnerId: partner ? partner.id : '', fallbackName: 'Website student #' + str(e.id, 20) };
+    var tw = sameEmail(twinsOf(d, a.phone, a.email), a.email);
+    if (tw.length >= DUP_CAP) { /* over the limit of 5: no new record, the enquiry is added to the newest one so it is never lost */
+      var last = tw.reduce(function (m, x) { return !m || x.received >= m.received ? x : m; }, null); last.webIds = (last.webIds || []).concat([wid]).slice(-20);
+      last.timeline.push({ t: now, by: 'Website', text: str('Another ' + (e.source === 'booking_modal' ? 'booking request' : 'enquiry') + ' from the same email (#' + e.id + '). This email already has ' + DUP_CAP + ' records, so it was added here instead of as a new student.' + (e.message ? ' Message: "' + str(e.message, 800) + '"' : ''), 1200) });
+      last.nextAt = Math.min(last.nextAt || now, now); d.log.push({ t: now, by: 'website', a: 'web_dup', lead: last.id, d: 'Website #' + str(e.id, 20) + ' over the limit of ' + DUP_CAP }); return last;
+    }
     var l = newLead(d, a, partner ? partner.name : 'Website', now, true); l.webId = wid;
     var what = [e.propertyTitle, e.roomName, e.tenancyTerm, e.priceDisplay].map(function (x) { return str(x, 120); }).filter(Boolean).join(' · ');
     l.timeline.push({ t: now, by: 'Website', text: str((e.source === 'booking_modal' ? 'Booking request on the website #' : 'Website enquiry #') + e.id + (partner ? ', through ' + partner.name + '\'s share link' : '') + (what ? ': ' + what : '') + (e.moveOutDate ? '. Move out ' + str(e.moveOutDate, 20) : '') + (e.contactPreference ? '. Prefers ' + (e.contactPreference === 'whatsapp' ? 'WhatsApp' : e.contactPreference) : '') + '.' + (e.message ? ' Message: "' + str(e.message, 2000) + '"' : ''), 2600) });
@@ -619,7 +636,7 @@ var B2C = (function () {
     return l;
   }
   function ask(st, l, text, byName, now) { var d = ensure(st); text = str(text, 400); if (text.length < 3) fail('Write your question or message first.'); if (l.query && l.query.open) fail('Your earlier message on this student is still waiting for a reply from our team.'); l.query = { open: true, t: now, text: text }; l.pupdates = l.pupdates || []; l.pupdates.push({ t: now, by: byName, text: text, from: 'partner' }); l.timeline.push({ t: now, by: byName, text: 'Question from the consultancy: ' + text }); l.nextAt = Math.min(l.nextAt || now, now); l.nextNote = 'Reply to ' + byName; d.log.push({ t: now, by: 'partner', a: 'p_ask', lead: l.id, d: '' }); return l; }
-  return { newLead: newLead, NOTE_MIN: NOTE_MIN, fullNote: fullNote, canWork: canWork, canSee: canSee, mgr: mgr, PTEXT: PTEXT, external: external, fromWeb: fromWeb, webCountry: webCountry, webRoom: webRoom, ask: ask, OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route, waTag: waTag, waIn: waIn, waOut: waOut, EARLY_STAGES: EARLY_STAGES };
+  return { newLead: newLead, NOTE_MIN: NOTE_MIN, fullNote: fullNote, canWork: canWork, canSee: canSee, mgr: mgr, PTEXT: PTEXT, external: external, fromWeb: fromWeb, webCountry: webCountry, webRoom: webRoom, ask: ask, OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route, waTag: waTag, waIn: waIn, waOut: waOut, EARLY_STAGES: EARLY_STAGES, dupInfo: dupInfo, DUP_CAP: DUP_CAP };
 })();
 
 /* Partner asks ("Your action needed"): the team asks a consultancy's counsellor for a push on one student, the partner replies in one tap,
@@ -1705,6 +1722,7 @@ function webFailBanner() {
     el('ul', { class: 'small', style: { margin: '6px 0 0', paddingLeft: '18px' } }, f.slice(0, 8).map((x) => el('li', { text: 'Website enquiry #' + x.id + ' · ' + (x.at || '') + ' · ' + x.err }))));
 }
 function checkPill(l) { return l && l.check && l.check.length ? pill('Check details', 'crit') : null; }
+function dupPillL(l) { const d = B2C.dupInfo(B, l); return d ? pill((d.doubleBooking ? 'Double booking? ' : 'Duplicate ') + d.ids.join(', '), d.doubleBooking ? 'crit' : 'warn') : null; }
 function waPill(l) { const t = l && B2C.waTag(l); return t ? pill(t, 'good') : null; }
 function checkBox(l, can) {
   if (!l.check || !l.check.length) return null;
@@ -1725,7 +1743,7 @@ function detail(l) {
   const live = () => { const n = document.getElementById('ld_calc'); if (!n) return; const mi = val('ld_in'), mo = val('ld_out'), dw = mi && mo && Date.parse(mo) > Date.parse(mi) ? Math.round((Date.parse(mo) - Date.parse(mi)) / (7 * DAY)) : 0; const we = document.getElementById('ld_weeks'); if (dw && we) we.value = dw; const w = dw || +val('ld_weeks'), r = +val('ld_rent'), wk = Math.round(val('ld_unit') === 'month' ? r * 12 / 52 : r); n.textContent = w > 0 && r > 0 ? w + ' weeks at about ' + CUR(l) + wk.toLocaleString('en-GB') + ' a week: contract value ' + CUR(l) + (wk * w).toLocaleString('en-GB') : ''; };
   return el('aside', { class: 'card detail', 'aria-label': 'Student ' + l.student },
     el('div', { class: 'row', style: { justifyContent: 'space-between' } }, el('div', null, el('h2', { text: l.student }), el('div', { class: 'small muted', text: l.id + (l.pref ? ' · ' + l.partner + ' no. ' + l.pref : '') + ' · received ' + fmt(l.received) })), btn('Close', () => { S.open = null; S.status = null; S.call = null; render(); }, 'sm')),
-    el('div', { class: 'row', style: { margin: '8px 0' } }, pill(l.status, tone(l.status)), checkPill(l), waPill(l), l.calls && l.calls.missed ? pill(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'warn') : null, pill(l.source === 'Consultancy' ? 'From ' + (l.partner || 'a consultancy') + (l.partnerId ? ' (signed partner)' : '') : l.source, l.partnerId ? 'teal' : ''), cameFrom(l) ? pill('Came from ' + cameShort(l), 'blue') : null, l.dupOf.length ? pill('Same phone as ' + l.dupOf.join(', '), 'warn') : null),
+    el('div', { class: 'row', style: { margin: '8px 0' } }, pill(l.status, tone(l.status)), checkPill(l), waPill(l), l.calls && l.calls.missed ? pill(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'warn') : null, pill(l.source === 'Consultancy' ? 'From ' + (l.partner || 'a consultancy') + (l.partnerId ? ' (signed partner)' : '') : l.source, l.partnerId ? 'teal' : ''), cameFrom(l) ? pill('Came from ' + cameShort(l), 'blue') : null, dupPillL(l)),
     checkBox(l, can),
     el('dl', { class: 'facts' }, l.phone ? [el('dt', { text: 'Phone' }), el('dd', null, phoneLine(l))] : null, row('Email', l.email), row('Going to', [l.city, l.country].filter(Boolean).join(', ')), row('University', l.uni), row('Intake', l.intake), row('Budget', l.budget), row('Room', l.room), row('Rep', l.repName || (l.held ? 'With co-founders and managers' : 'To be claimed by: ' + l.claimBy)), row('Next follow-up', l.nextAt ? fmtDT(l.nextAt) + (l.nextNote ? ' · ' + l.nextNote : '') : ''), row('Options shared', l.shared), row('Lost because', l.lost)),
     b ? el('div', { class: 'note', style: { marginTop: '10px' } }, el('b', { text: 'Booked: ' + b.property + (b.room ? ' (' + b.room + ')' : '') }), el('dl', { class: 'facts', style: { marginTop: '6px' } }, row('Supplier', b.operator), row('City', b.city), row('Move in', b.moveIn ? fmtD(b.moveIn) : ''), row('Move out', b.moveOut ? fmtD(b.moveOut) : ''), row('Tenancy', b.weeks + ' weeks'), row('Rent', CUR(l) + Number(b.rentEntered).toLocaleString('en-GB') + ' a ' + b.rentUnit + (b.rentUnit === 'month' ? ' (about ' + CUR(l) + b.rent + ' a week)' : '')), row('Contract value', CUR(l) + b.value.toLocaleString('en-GB')), row('Booking reference', b.ref), row('Deposit', b.depositPaid ? 'Paid' + (b.deposit ? ': ' + CUR(l) + b.deposit.toLocaleString('en-GB') : '') : 'Not paid yet'), row('Provider commission', b.noCommission ? 'None: booking fee ₹' + Number(b.fee).toLocaleString('en-IN') + (b.feeReceived ? ', received' + (b.feeReceivedOn ? ' on ' + fmtD(b.feeReceivedOn) : '') : ', not received yet') : 'Yes'), row('Booked on', fmtD(b.date)))) : null,
@@ -1834,7 +1852,7 @@ function vConfirms() {
     el('p', { class: 'note', text: 'These students went through Book on sortmyliving.com and confirmed their details. Process each one with the property, then set the student to Booking Confirmed so it moves to Bookings. The booking reference (SML-…) is in the website admin under Bookings.' }),
     el('section', { class: 'card', style: { padding: 0, overflow: 'hidden', marginTop: '14px' } }, rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Booked on the website', 'Going to', 'Received', 'Rep', 'Status'].map((h) => el('th', { text: h })))),
       el('tbody', null, rows.map(({ l, w }) => el('tr', { style: { cursor: 'pointer' }, tabindex: 0, onclick: () => open(l), onkeydown: (e) => { if (e.key === 'Enter') open(l); } },
-        el('td', null, el('b', { text: l.student }), checkPill(l), waPill(l), el('div', { class: 'small muted', text: [l.id, l.phone].filter(Boolean).join(' · ') }), l.source === 'Consultancy' ? el('div', { class: 'small muted', text: 'Through ' + (l.partner || 'a consultancy') }) : null),
+        el('td', null, el('b', { text: l.student }), checkPill(l), waPill(l), dupPillL(l), el('div', { class: 'small muted', text: [l.id, l.phone].filter(Boolean).join(' · ') }), l.source === 'Consultancy' ? el('div', { class: 'small muted', text: 'Through ' + (l.partner || 'a consultancy') }) : null),
         el('td', null, w.what || 'Home not recorded', el('div', { class: 'small muted', text: [l.movein ? 'Move in ' + fmtD(l.movein) : '', w.out ? 'Move out ' + fmtD(w.out) : ''].filter(Boolean).join(' · ') })),
         el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni || '' })),
         el('td', null, fmtDT(w.t), el('div', { class: 'small muted', text: 'Website booking #' + w.id }), cameShort(l) ? el('div', { class: 'small muted', text: 'From ' + cameShort(l) }) : null),
@@ -1930,7 +1948,7 @@ function vLeads() {
     el('div', { class: open ? 'split' : '' },
       el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Going to', 'Source', mgr || S.view === 'open' ? 'Rep' : null, 'Status', 'Next follow-up'].filter(Boolean).map((h) => el('th', { text: h })))),
         el('tbody', null, rows.map((l) => el('tr', { class: S.open === l.id ? 'on' : '', style: { cursor: 'pointer' }, tabindex: 0, onclick: () => { S.open = l.id; S.status = null; S.call = null; render(); }, onkeydown: (e) => { if (e.key === 'Enter') { S.open = l.id; S.status = null; S.call = null; render(); } } },
-          el('td', null, el('b', { text: l.student }), checkPill(l), waPill(l), el('div', { class: 'small muted', text: l.id + ' · ' + l.phone }), whyTag(l)), el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni })), el('td', null, l.source === 'Consultancy' ? (l.partner || 'Consultancy') : l.source, cameShort(l) ? el('div', { class: 'small muted', text: cameShort(l) }) : null),
+          el('td', null, el('b', { text: l.student }), checkPill(l), waPill(l), dupPillL(l), el('div', { class: 'small muted', text: l.id + ' · ' + l.phone }), whyTag(l)), el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni })), el('td', null, l.source === 'Consultancy' ? (l.partner || 'Consultancy') : l.source, cameShort(l) ? el('div', { class: 'small muted', text: cameShort(l) }) : null),
           mgr || S.view === 'open' ? el('td', null, l.repName || (B2C.isOpen(l) ? pill(l.held ? 'With managers' : 'Claim: ' + l.claimBy, l.held ? 'crit' : 'warn') : el('span', { class: 'muted', text: 'No rep' }))) : null, el('td', null, pill(l.status, tone(l.status))), el('td', null, l.nextAt ? [due(l) ? pill('Due', 'crit') : null, ' ', fmtDT(l.nextAt), el('div', { class: 'small muted', text: l.nextNote })] : el('span', { class: 'muted', text: 'None' }))))))) : el('div', { class: 'empty', text: 'No students match this view.' })),
       open ? detail(open) : null)
   ];
@@ -2077,6 +2095,8 @@ function ndIco(n) { const ns = 'http://www.w3.org/2000/svg', g = document.create
 const ndMeta = (icon, text) => text ? el('span', { class: 'nd-meta' }, ndIco(icon), el('span', { text })) : null;
 function ndLast(l) { const t = (l.timeline || []).slice().reverse().find((e) => e && e.text && !/^(Given to|Reassigned|Lead received|Stage set back)/.test(e.text)); return t ? t : null; }
 /* 13 Dec: green tag while the student's last WhatsApp message has not been acted on (cleared when the team saves an update or replies) */
+/* 14 Dec: duplicates (same phone or email). Red when both records are booked: probably a double booking. */
+function ndDup(l) { const d = B2C.dupInfo(B, l); return d ? ndChip((d.doubleBooking ? 'Possible double booking: ' : 'Duplicate of ') + d.ids.slice(0, 3).join(', ') + (d.ids.length > 3 ? ' +' + (d.ids.length - 3) : ''), d.doubleBooking ? 'red' : 'amber') : null; }
 function ndWaTag(l) { const t = B2C.waTag(l); return t ? el('span', { class: 'nd-chip nd-watag', title: 'Their last message: ' + new Date(l.wa.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '. Goes away once you log an update or reply.' }, t + ' · ' + ndAgo(l.wa.at)) : null; }
 function ndRow(l) {
   const r = rankOf(l), tone = r === 2 ? 'red' : r === 1 || r === 3 || r === 4 ? 'amber' : 'gray';
@@ -2087,7 +2107,7 @@ function ndRow(l) {
     el('div', { class: 'nd-lmain' },
       el('div', { class: 'nd-lhead' }, el('div', { class: 'nd-row', style: { gap: '8px' } }, el('b', { class: 'nd-name', text: l.student }), el('span', { class: 'nd-sm', text: l.id + (l.pref ? ' · ' + l.pref : '') }), ndDots(l)),
         when ? el('span', { class: 'nd-when ' + tone }, ndIco('clock'), el('span', { text: r === 2 ? 'Was due ' + when : when })) : null),
-      el('div', { class: 'nd-row' }, ndWhy(l), ndWaTag(l), l.check && l.check.length ? ndChip('Check details', 'red') : null, ndStage(l.status), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, isMgr() ? ndChip(l.repName || (l.held ? 'With managers' : 'No rep yet'), l.repName ? 'gray' : 'red') : null, l.calls && l.calls.missed > 1 ? ndChip(l.calls.missed + ' missed in a row', 'amber') : null, ndAskReplied(l) ? ndChip('Partner replied', 'green') : ndAskOpen(l) ? ndChip(ndAskOpen(l).state === 'escalated' ? 'No partner reply' : 'Asked the partner', ndAskOpen(l).state === 'escalated' ? 'red' : 'gray') : null),
+      el('div', { class: 'nd-row' }, ndWhy(l), ndWaTag(l), ndDup(l), l.check && l.check.length ? ndChip('Check details', 'red') : null, ndStage(l.status), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, isMgr() ? ndChip(l.repName || (l.held ? 'With managers' : 'No rep yet'), l.repName ? 'gray' : 'red') : null, l.calls && l.calls.missed > 1 ? ndChip(l.calls.missed + ' missed in a row', 'amber') : null, ndAskReplied(l) ? ndChip('Partner replied', 'green') : ndAskOpen(l) ? ndChip(ndAskOpen(l).state === 'escalated' ? 'No partner reply' : 'Asked the partner', ndAskOpen(l).state === 'escalated' ? 'red' : 'gray') : null),
       el('div', { class: 'nd-metas' }, ndMeta('pin', [l.city, l.country].filter(Boolean).join(', ')), ndMeta('cap', [l.uni, l.intake].filter(Boolean).join(' · ')), l.shared ? ndMeta('home', 'Shared: ' + l.shared) : null),
       last ? el('div', { class: 'nd-last' }, ndIco('note'), el('span', { text: last.text }), el('span', { class: 'nd-sm', text: ' · ' + (last.by || '') })) : null,
       l.nextNote ? el('div', { class: 'nd-sm' }, el('b', { text: 'Next: ' }), l.nextNote) : null,
@@ -2207,7 +2227,7 @@ function ndStudent(l) {
   const tap = (t, call, status, k) => el('button', { class: 'nd-tap nd-ct', style: ndCol(ND_SC[call === 'missed' ? 'Did Not Pickup' : call === 'missedShared' ? 'Options Shared' : status || 'Contacted']), type: 'button', 'aria-pressed': (S.call === call && (status == null ? !S.status : S.status === status)) ? 'true' : 'false', onclick: () => { S.call = call; S.status = status || null; render(); const n = document.getElementById('ld_note'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus(); } } }, t);
   return [
     el('div', { class: 'nd-crumb' }, el('button', { class: 'nd-back', type: 'button', onclick: () => { S.open = null; S.status = null; S.call = null; render(); } }, '← Back'), el('span', { class: 'nd-sm', text: l.id + (l.pref ? ' · ' + (l.partner || 'partner') + ' no. ' + l.pref : '') })),
-    el('section', { class: 'nd-card nd-hero' }, el('div', { class: 'nd-row', style: { justifyContent: 'space-between', alignItems: 'flex-start' } }, el('div', { class: 'nd-row', style: { flexWrap: 'nowrap' } }, el('span', { class: 'nd-av big nd-cc', style: ndCol(sc), 'aria-hidden': 'true', text: String(l.student || '?').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() }), el('div', null, el('h1', { text: l.student }), el('div', { class: 'nd-row' }, ndStage(l.status), ndWhy(l), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, PUSH.why(l) ? el('span', { class: 'nd-chip nd-cc', style: ndCol(ND_RC[PUSH.why(l)]), text: 'Likely: ' + PUSH.reasonOf(PUSH.why(l)).t }) : null, l.calls && l.calls.missed ? ndChip(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'amber') : null, ndWaTag(l)))),
+    el('section', { class: 'nd-card nd-hero' }, el('div', { class: 'nd-row', style: { justifyContent: 'space-between', alignItems: 'flex-start' } }, el('div', { class: 'nd-row', style: { flexWrap: 'nowrap' } }, el('span', { class: 'nd-av big nd-cc', style: ndCol(sc), 'aria-hidden': 'true', text: String(l.student || '?').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() }), el('div', null, el('h1', { text: l.student }), el('div', { class: 'nd-row' }, ndStage(l.status), ndWhy(l), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, PUSH.why(l) ? el('span', { class: 'nd-chip nd-cc', style: ndCol(ND_RC[PUSH.why(l)]), text: 'Likely: ' + PUSH.reasonOf(PUSH.why(l)).t }) : null, l.calls && l.calls.missed ? ndChip(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'amber') : null, ndWaTag(l), ndDup(l)))),
       el('div', { class: 'nd-row' }, l.phone ? waBtn(l, 'WhatsApp') : null)),
       checkBox(l, can),
       l.phone || l.email ? el('div', { class: 'nd-contact' }, l.phone ? phoneLine(l) : null, l.email ? el('span', { class: 'nd-sm', text: l.email }) : null) : null,
