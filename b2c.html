@@ -2000,9 +2000,9 @@ function renderPage() {
     ndSwitch(),
     B.viewer && B.viewer.role === 'super' ? el('div', { class: 'note', style: { borderRadius: 0, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', background: S.as ? 'var(--warn-soft)' : null, color: S.as ? 'var(--warn)' : null } }, S.as ? el('b', { text: 'You are viewing as ' + B.me.name + '. Anything you do here is recorded under their name.' }) : el('b', { text: 'Super admin.' }), 'Open the desk as', select('actas', (B.people || []).map((u) => [u.id === B.viewer.id ? '' : u.id, u.id === B.viewer.id ? 'Myself' : u.name + (u.role === 'rep' ? ' (' + u.countries.join(', ') + ')' : '')]), S.as, (e) => { S.as = e.target.value; S.view = 'leads'; S.open = null; S.status = null; S.call = null; S.filter = 'All'; S.rep = 'all'; S.country = 'all'; S.source = 'all'; S.uform = null; api('boot'); })) : null,
     EMBED ? null : el('header', { class: 'top' }, el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' })), el('span', { class: 'ptag', text: 'B2C Desk' })),
-      el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), nav('inventory', 'Inventory'), nav('chats', 'WhatsApp chats', WC.need), B.me.role === 'super' && !S.as ? nav('reports', 'Sharing report') : null, B.me.role === 'super' && !S.as ? nav('wabot', 'WhatsApp assistant') : null, nav('confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length), mgr ? nav('bookings', 'Bookings') : null, mgr ? nav('numbers', 'Numbers') : null, mgr ? nav('team', 'Team and countries') : null),
+      el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), nav('inventory', 'Inventory'), nav('chats', 'WhatsApp chats', WC.need), B.me.role === 'super' && !S.as ? nav('reports', 'Sharing report') : null, B.me.role === 'super' && !S.as ? nav('wabot', 'WhatsApp assistant') : null, B.me.role === 'super' && !S.as ? nav('supply', 'Manage inventory') : null, nav('confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length), mgr ? nav('bookings', 'Bookings') : null, mgr ? nav('numbers', 'Numbers') : null, mgr ? nav('team', 'Team and countries') : null),
       el('div', { class: 'who small' }, S.hatPD ? [btn('Partner Desk ↗', toPD, 'sm'), ' '] : null, (B.viewer || B.me).name, ' ', btn('Sign out', () => { const t = TOKEN; signedOut(''); server('bSignOut', [t, DEV]).catch(() => {}); }, 'sm'))),
-    el('main', { class: 'main' }, S.view === 'add' ? leadForm() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : S.view === 'confirm' ? vConfirms() : S.view === 'numbers' ? vNumbers() : vLeads()),
+    el('main', { class: 'main' }, S.view === 'add' ? leadForm() : S.view === 'supply' ? vSupply() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : S.view === 'confirm' ? vConfirms() : S.view === 'numbers' ? vNumbers() : vLeads()),
     S.toast ? el('div', { class: 'toast', role: 'status', text: S.toast, style: S.bad ? { background: '#B42318' } : null }) : null
   ]);
 }
@@ -2225,7 +2225,7 @@ function ndPage(app) {
   const mgr = isMgr(), openN = B.leads.filter((l) => !l.rep && B2C.isOpen(l)).length;
   if (!S.ndInit) { S.ndInit = true; if (S.view === 'leads' && !S.open && !EMBED) S.view = 'today'; }
   const open = S.open ? B.leads.find((l) => l.id === S.open) : null; if (!open) S.seenOpen = null;
-  const items = [['today', 'Today'], ['leads', mgr ? 'All students' : 'My students'], ['open', mgr ? 'Unassigned' : 'Students to claim', openN], ['chats', 'WhatsApp chats', WC.need], ['confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length], mgr ? ['bookings', 'Bookings'] : null, mgr ? ['numbers', 'Numbers'] : null, mgr ? ['team', 'Reps and countries'] : null, B.me.role === 'super' && !S.as ? ['reports', 'Homes shared report'] : null, B.me.role === 'super' && !S.as ? ['wabot', 'WhatsApp assistant'] : null, ['replies', 'Partner replies', ndRepliesN()], ['inventory', 'Find and share homes']].filter(Boolean);
+  const items = [['today', 'Today'], ['leads', mgr ? 'All students' : 'My students'], ['open', mgr ? 'Unassigned' : 'Students to claim', openN], ['chats', 'WhatsApp chats', WC.need], ['confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length], mgr ? ['bookings', 'Bookings'] : null, mgr ? ['numbers', 'Numbers'] : null, mgr ? ['team', 'Reps and countries'] : null, B.me.role === 'super' && !S.as ? ['reports', 'Homes shared report'] : null, B.me.role === 'super' && !S.as ? ['wabot', 'WhatsApp assistant'] : null, B.me.role === 'super' && !S.as ? ['supply', 'Manage inventory'] : null, ['replies', 'Partner replies', ndRepliesN()], ['inventory', 'Find and share homes']].filter(Boolean);
   const go = (id) => { if (id === 'chats') WC.setup = false; S.view = id; S.open = null; S.status = null; S.call = null; S.filter = 'All'; render(); window.scrollTo(0, 0); };
   const side = EMBED ? null : el('nav', { class: 'nd-side', 'aria-label': 'Desk' }, el('div', { class: 'nd-brand' }, el('img', { src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { text: 'CRM' })),
     el('div', { class: 'nd-gl', text: 'STUDENTS' }), items.map(([id, t, n]) => el('button', { type: 'button', class: 'nd-it', 'aria-current': S.view === id ? 'page' : null, onclick: () => go(id) }, el('span', { text: t }), n ? el('span', { class: 'nd-badge' + (['today', 'open'].includes(id) ? ' hot' : ''), text: n }) : null)),
@@ -2233,12 +2233,166 @@ function ndPage(app) {
   const top = el('div', { class: 'nd-top' }, el('input', { class: 'in', type: 'search', placeholder: 'Find a student by name, phone, STU or partner number', 'aria-label': 'Find a student', value: S.view === 'leads' ? S.q : '', onkeydown: (e) => { if (e.key === 'Enter') { S.q = e.target.value; S.view = 'leads'; S.open = null; render(); } } }),
     el('div', { class: 'nd-row' }, S.as ? ndChip('Viewing as ' + B.me.name, 'amber') : null, btn('Back to the old desk', () => ndToggle(false), 'sm'), btn('+ Add student', () => { S.view = 'add'; render(); }, 'primary sm')));
   const body = open && ['leads', 'today', 'open'].includes(S.view) ? ndStudent(open) : S.view === 'today' ? ndToday() : S.view === 'leads' ? ndStudents(false) : S.view === 'open' ? ndStudents(true)
-    : S.view === 'add' ? leadForm() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : S.view === 'confirm' ? vConfirms() : S.view === 'numbers' ? vNumbers() : S.view === 'replies' ? ndReplies() : ndToday();
+    : S.view === 'add' ? leadForm() : S.view === 'supply' ? vSupply() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : S.view === 'confirm' ? vConfirms() : S.view === 'numbers' ? vNumbers() : S.view === 'replies' ? ndReplies() : ndToday();
   add(app, el('div', { class: 'nd-shell' + (EMBED ? ' embed' : '') }, side, el('main', { class: 'nd-main' }, top, body)));
   if (S.toast) add(app, el('div', { class: 'toast', role: 'status', text: S.toast, style: S.bad ? { background: '#B42318' } : null }));
 }
 /* the switch, shown to super admins only on the old desk */
 function ndSwitch() { if (!B || !ndAllowed(B.me, B.viewer, '1')) return null; return el('div', { class: 'note', style: { borderRadius: 0, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', background: '#0F2340', color: '#FFFFFF' } }, el('b', { text: 'New desk (only you can see this)' }), el('span', { text: 'The approved redesign, working on live data.' }), btn('Try the new desk', () => ndToggle(true), 'sm')); }
+
+/* Inventory > Manage inventory (super admin only, backlog #60). Four tabs:
+   Suppliers  site-wide On/Off per supplier, plus country and city rules (always previewed before they apply)
+   Homes      every home on the website, live or hidden and why; Auto / Always show / Always hide, one or many
+   Health     dead and dummy listings found by the checks (read only for now; nothing is hidden by them yet)
+   Log        who changed what, and when
+   The rules stay saved in the website's database. The server passes each change to sortmyliving.com and records who made it.
+   Uses the page's el, btn, toast, render, server, TOKEN, DEV and S. */
+const SUP = { tab: 'suppliers', data: null, busy: false, err: '', pending: null, ruleForm: { place: '', provider: 'uhomes', on: 'off' },
+  homes: null, hq: { q: '', city: '', provider: '', showing: '', page: 1 }, sel: {}, health: null, hf: { check: '', city: '', live: true, page: 1 }, log: null };
+const SUP_NAME = { amber: 'Amber', uhomes: 'uhomes' };
+const SUP_NOTE = { amber: 'Main supplier. Offers, cashback and Amber’s ranking come with its feed.', uhomes: 'Off by default. Before switching it on: rotate the uhomes key and get SML’s tracking code (xcode) from uhomes.' };
+const supNum = (n) => Number(n || 0).toLocaleString('en-IN');
+async function supCall(name, args, okMsg) {
+  try { const r = await server('bApi', [TOKEN, DEV, name, args || {}, null]); if (!r.ok) { if (r.gate === 'login') { toast('You have been signed out. Sign in again.', true); return null; } toast(r.error, true); return null; } if (okMsg) toast(okMsg); return r.data; }
+  catch (e) { toast('Could not reach the server. Try again in a minute.', true); return null; }
+}
+async function supLoad() { SUP.busy = true; SUP.err = ''; render(); try { const r = await server('bApi', [TOKEN, DEV, 'supplyGet', {}, null]); if (r.ok) SUP.data = r.data; else SUP.err = r.error; } catch (e) { SUP.err = 'Could not reach the server.'; } SUP.busy = false; render(); }
+async function supHomes() { SUP.homes = 'loading'; render(); const d = await supCall('supplyHomes', SUP.hq); SUP.homes = d || { rows: [], total: 0, page: 1, pageSize: 50, failed: true }; render(); }
+async function supHealth() { SUP.health = 'loading'; render(); const d = await supCall('supplyHealth', { check: SUP.hf.check, country: SUP.hf.city.split('|')[0] || '', city: SUP.hf.city.split('|')[1] || '', live: SUP.hf.live, page: SUP.hf.page }); SUP.health = d || { failed: true }; render(); }
+async function supLog() { SUP.log = 'loading'; render(); const d = await supCall('supplyLog', { limit: 150 }); SUP.log = d || []; render(); }
+
+/* every change is previewed first: how many homes would hide, show or change supplier; Apply makes it */
+async function supPreview(rule, label) {
+  const d = await supCall('supplyRule', Object.assign({}, rule, { preview: true })); if (!d) return;
+  SUP.pending = { rule, label, stats: d }; render(); window.scrollTo(0, 0);
+}
+async function supApply() {
+  const p = SUP.pending; if (!p) return; SUP.pending = null;
+  const d = await supCall('supplyRule', Object.assign({}, p.rule, { preview: false }), 'Done: ' + p.label); if (d) { SUP.data = null; SUP.homes = null; SUP.log = null; supLoad(); } else render();
+}
+const supStatsText = (s) => { const parts = []; if (s.hidden) parts.push(supNum(s.hidden) + ' homes will leave the site'); if (s.shown) parts.push(supNum(s.shown) + ' homes will come back'); if (s.switched) parts.push(supNum(s.switched) + ' buildings will switch supplier'); return parts.length ? parts.join(', ') + '.' : 'No home changes: the site already looks like this.'; };
+
+function vSupply() {
+  if (!B || B.me.role !== 'super' || S.as) return el('div', { class: 'card', text: 'Only a super admin can manage the inventory.' });
+  if (!SUP.data && !SUP.busy && !SUP.err) supLoad();
+  const tabs = el('div', { class: 'chips wci-tabs', role: 'tablist' }, [['suppliers', 'Suppliers'], ['homes', 'Homes'], ['health', 'Health'], ['log', 'Log']].map(([k, t]) =>
+    el('button', { class: 'chip' + (SUP.tab === k ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': SUP.tab === k ? 'true' : 'false', onclick: () => { SUP.tab = k; render(); } }, t)));
+  const pending = SUP.pending ? el('section', { class: 'card', style: { borderColor: 'var(--brand)', marginBottom: '14px' } },
+    el('h3', { style: { margin: '0 0 6px' }, text: SUP.pending.label + '?' }),
+    el('p', { style: { margin: '0 0 10px' }, text: supStatsText(SUP.pending.stats) + ' Nothing is deleted; you can undo it the same way.' }),
+    el('div', { class: 'row' }, btn('Cancel', () => { SUP.pending = null; render(); }), btn('Apply', supApply, 'primary'))) : null;
+  const body = SUP.tab === 'homes' ? supHomesTab() : SUP.tab === 'health' ? supHealthTab() : SUP.tab === 'log' ? supLogTab() : supSuppliersTab();
+  return [el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Manage inventory' }), el('div', { class: 'sub', text: 'Which suppliers’ homes students see on sortmyliving.com and the team can share. One setting controls both.' }))),
+    tabs, pending, body];
+}
+
+function supSuppliersTab() {
+  if (SUP.err) return el('div', { class: 'card', style: { color: 'var(--crit)' }, text: SUP.err });
+  const d = SUP.data; if (!d) return el('p', { class: 'muted', text: 'Loading...' });
+  const cityName = {}; (d.cities || []).forEach((c) => { cityName[c.countryCode + '|' + c.cityCode] = c.name; });
+  const cards = el('div', { class: 'stats', style: { gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))' } }, d.providers.map((p) => {
+    const name = SUP_NAME[p.provider] || p.provider, label = 'Turn ' + name + (p.enabled ? ' off' : ' on') + ' site-wide';
+    return el('div', { class: 'stat', style: { display: 'grid', gap: '8px' } },
+      el('div', { class: 'row', style: { justifyContent: 'space-between', alignItems: 'center' } }, el('b', { style: { fontSize: '18px' }, text: name }),
+        el('span', { class: 'chip', style: { background: p.enabled ? 'var(--good-soft,#D1FAE5)' : 'var(--crit-soft,#FEE2E2)', color: p.enabled ? 'var(--good,#047857)' : 'var(--crit,#B91C1C)' }, text: (p.enabled ? 'On' : 'Off') + (p.byDefault ? ' (default)' : '') })),
+      el('div', { class: 'small', text: supNum(p.total) + ' homes synced · ' + supNum(p.live) + ' live now' }),
+      el('div', { class: 'small muted', text: SUP_NOTE[p.provider] || '' }),
+      btn(label, () => supPreview({ provider: p.provider, enabled: !p.enabled }, label), p.enabled ? '' : 'primary'));
+  }).concat([el('div', { class: 'stat', style: { display: 'grid', gap: '8px' } }, el('b', { style: { fontSize: '18px' }, text: 'Direct homes' }), el('div', { class: 'small muted', text: 'Myriad, VOGO, Sydney apartments, LIV: added here later.' }))]));
+  const placeLabel = (r) => r.cityCode ? (cityName[r.countryCode + '|' + r.cityCode] || r.cityCode) + ', ' + r.countryCode : r.countryCode + ' (whole country)';
+  const rules = (d.rules || []).filter((r) => r.countryCode);
+  const rulesTable = rules.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Place', 'Supplier', 'Setting', ''].map((h) => el('th', { text: h })))),
+    el('tbody', null, rules.map((r) => { const lab = 'Remove the rule ' + (SUP_NAME[r.provider] || r.provider) + ' ' + (r.enabled ? 'On' : 'Off') + ' in ' + placeLabel(r);
+      return el('tr', null, el('td', { text: placeLabel(r) }), el('td', { text: SUP_NAME[r.provider] || r.provider }), el('td', null, el('span', { class: 'chip', text: r.enabled ? 'On' : 'Off' })),
+        el('td', { style: { textAlign: 'right' } }, btn('Remove', () => supPreview({ provider: r.provider, countryCode: r.countryCode, cityCode: r.cityCode || undefined, enabled: null }, lab), 'sm'))); })))) : el('p', { class: 'small muted', text: 'No country or city rules yet: every place follows the site-wide switch.' });
+  const countries = [...new Set((d.cities || []).map((c) => c.countryCode))].sort();
+  const f = SUP.ruleForm;
+  const addRule = () => {
+    if (!f.place) return toast('Choose a place first.', true);
+    const [cc, city] = f.place.split('|'), on = f.on === 'on', where = city ? (cityName[f.place] || city) : cc + ' (whole country)';
+    supPreview({ provider: f.provider, countryCode: cc, cityCode: city || undefined, enabled: on }, (SUP_NAME[f.provider] || f.provider) + ' ' + (on ? 'On' : 'Off') + ' in ' + where);
+  };
+  const form = el('div', { style: { display: 'flex', marginTop: '12px', alignItems: 'flex-end', flexWrap: 'wrap', gap: '8px' } },
+    el('label', { class: 'small' }, 'Place ', el('select', { class: 'in', onchange: (e) => { f.place = e.target.value; } }, el('option', { value: '', text: 'Choose a country or city', selected: !f.place }),
+      countries.map((cc) => [el('option', { value: cc, text: cc + ' · whole country', selected: f.place === cc }), (d.cities || []).filter((c) => c.countryCode === cc).map((c) => el('option', { value: cc + '|' + c.cityCode, text: '  ' + c.name + ' (' + supNum(c.total) + ')', selected: f.place === cc + '|' + c.cityCode }))]))),
+    el('label', { class: 'small' }, 'Supplier ', el('select', { class: 'in', onchange: (e) => { f.provider = e.target.value; } }, Object.keys(SUP_NAME).map((k) => el('option', { value: k, text: SUP_NAME[k], selected: f.provider === k })))),
+    el('label', { class: 'small' }, 'Setting ', el('select', { class: 'in', onchange: (e) => { f.on = e.target.value; } }, [['off', 'Off'], ['on', 'On']].map(([k, t]) => el('option', { value: k, text: t, selected: f.on === k })))),
+    btn('Check and add rule', addRule, 'primary'));
+  return [cards,
+    el('section', { class: 'card', style: { marginTop: '14px' } }, el('h3', { style: { margin: '0 0 4px' }, text: 'Rules by country and city' }),
+      el('p', { class: 'small muted', style: { margin: '0 0 10px' }, text: 'A home’s own setting beats a city rule, a city rule beats a country rule, and both beat the site-wide switch. A building listed by both suppliers shows Amber’s version only.' }), rulesTable, form),
+    el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Refresh', () => { SUP.data = null; supLoad(); }, 'sm'))];
+}
+
+function supHomesTab() {
+  if (SUP.homes === null) { supHomes(); return el('p', { class: 'muted', text: 'Loading...' }); }
+  const d = SUP.homes, q = SUP.hq, cities = (SUP.data && SUP.data.cities) || [];
+  const reload = () => { q.page = 1; SUP.sel = {}; supHomes(); };
+  const filters = el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: '8px', marginBottom: '10px' } },
+    el('input', { class: 'in', type: 'search', placeholder: 'Search a home', value: q.q, 'aria-label': 'Search a home', onchange: (e) => { q.q = e.target.value; reload(); } }),
+    el('select', { class: 'in', 'aria-label': 'City', onchange: (e) => { q.city = e.target.value; reload(); } }, el('option', { value: '', text: 'All cities' }), cities.map((c) => el('option', { value: c.countryCode + '|' + c.cityCode, text: c.name + ', ' + c.countryCode + ' (' + supNum(c.total) + ')', selected: q.city === c.countryCode + '|' + c.cityCode }))),
+    el('select', { class: 'in', 'aria-label': 'Supplier', onchange: (e) => { q.provider = e.target.value; reload(); } }, [['', 'All suppliers'], ['amber', 'Amber only'], ['uhomes', 'uhomes only'], ['both', 'On both']].map(([k, t]) => el('option', { value: k, text: t, selected: q.provider === k }))),
+    el('select', { class: 'in', 'aria-label': 'Showing', onchange: (e) => { q.showing = e.target.value; reload(); } }, [['', 'Live and hidden'], ['live', 'Live only'], ['hidden', 'Hidden only']].map(([k, t]) => el('option', { value: k, text: t, selected: q.showing === k }))));
+  if (d === 'loading') return [filters, el('p', { class: 'muted', text: 'Loading...' })];
+  const rows = d.rows || [], ids = Object.keys(SUP.sel).filter((k) => SUP.sel[k]);
+  const reasonText = (h) => { const r = h.reason || {}; if (h.listed) return h.visibility === 'show' ? 'Always show (this home)' : 'Live'; if (r.kind === 'pinned-hide' || h.visibility === 'hide') return 'Always hide (this home)'; if (r.kind === 'provider-off') return (h.providers || []).map((p) => SUP_NAME[p] || p).join(' and ') + ' off' + (r.scope === 'city' ? ' in ' + h.city : r.scope === 'country' ? ' in ' + h.countryCode : ''); return 'Hidden'; };
+  const setVis = async (slugs, v) => { const lab = v === 'auto' ? 'Auto' : v === 'show' ? 'Always show' : 'Always hide'; const r = await supCall('supplySetHomes', { slugs, visibility: v }, (slugs.length === 1 ? '1 home' : slugs.length + ' homes') + ' set to ' + lab); if (r) { SUP.sel = {}; SUP.log = null; SUP.data = null; supHomes(); } };
+  const bulk = ids.length ? el('div', { class: 'row', style: { gap: '8px', alignItems: 'center', background: 'var(--sunk)', padding: '8px 12px', borderRadius: '10px', marginBottom: '10px', flexWrap: 'wrap' } },
+    el('b', { text: ids.length + ' selected' }), btn('Always show', () => setVis(ids, 'show'), 'sm'), btn('Always hide', () => setVis(ids, 'hide'), 'sm'), btn('Back to Auto', () => setVis(ids, 'auto'), 'sm'), btn('Clear', () => { SUP.sel = {}; render(); }, 'sm')) : null;
+  const table = rows.length ? el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, el('div', { class: 'table-wrap' }, el('table', { class: 't' },
+    el('thead', null, el('tr', null, el('th', null, el('input', { type: 'checkbox', 'aria-label': 'Select all on this page', checked: rows.length && rows.every((h) => SUP.sel[h.slug]), onchange: (e) => { rows.forEach((h) => { SUP.sel[h.slug] = e.target.checked; }); render(); } })), ['Home', 'Supplier', 'Place', 'On the site', 'This home'].map((h) => el('th', { text: h })))),
+    el('tbody', null, rows.map((h) => el('tr', { class: SUP.sel[h.slug] ? 'on' : null },
+      el('td', null, el('input', { type: 'checkbox', 'aria-label': 'Select ' + h.title, checked: !!SUP.sel[h.slug], onchange: (e) => { SUP.sel[h.slug] = e.target.checked; render(); } })),
+      el('td', null, el('a', { href: 'https://www.sortmyliving.com' + h.path, target: '_blank', rel: 'noopener noreferrer', text: h.title }), h.priceLabel ? el('div', { class: 'small muted', text: h.priceLabel }) : null),
+      el('td', { text: (h.providers || []).map((p) => SUP_NAME[p] || p).join(' + ') + ((h.providers || []).length > 1 ? ' (shows ' + (SUP_NAME[h.shown] || h.shown) + ')' : '') }),
+      el('td', { text: h.city + ', ' + h.countryCode }),
+      el('td', null, el('b', { style: { color: h.listed ? 'var(--good,#047857)' : 'var(--crit,#B91C1C)' }, text: h.listed ? 'Live' : 'Hidden' }), el('div', { class: 'small muted', text: reasonText(h) })),
+      el('td', null, el('select', { class: 'in', 'aria-label': 'Setting for ' + h.title, onchange: (e) => setVis([h.slug], e.target.value) }, [['auto', 'Auto'], ['show', 'Always show'], ['hide', 'Always hide']].map(([k, t]) => el('option', { value: k, text: t, selected: h.visibility === k }))))))))))
+    : el('p', { class: 'muted', text: d.failed ? 'Could not load the homes.' : 'No homes match.' });
+  const pages = Math.max(1, Math.ceil((d.total || 0) / (d.pageSize || 50)));
+  const pager = el('div', { class: 'row', style: { marginTop: '10px', alignItems: 'center', gap: '8px' } }, el('span', { class: 'small muted', text: supNum(d.total) + ' homes · page ' + (d.page || 1) + ' of ' + pages }),
+    (d.page || 1) > 1 ? btn('Previous', () => { q.page = (d.page || 1) - 1; supHomes(); }, 'sm') : null, (d.page || 1) < pages ? btn('Next', () => { q.page = (d.page || 1) + 1; supHomes(); }, 'sm') : null);
+  return [filters, bulk, table, pager];
+}
+
+function supHealthTab() {
+  if (SUP.health === null) { supHealth(); return el('p', { class: 'muted', text: 'Loading...' }); }
+  const d = SUP.health, f = SUP.hf;
+  const intro = el('p', { class: 'small muted', text: 'Read only for now: these checks hide nothing yet. Once you have looked through them, the "Hide" checks can switch on and hide those homes automatically after each sync (never deleted). Sold-out homes with leases next year are not dead. Results refresh every 6 hours.' });
+  if (d === 'loading') return [intro, el('p', { class: 'muted', text: 'Loading... (the first run reads every home and can take a minute)' })];
+  if (d.failed) return [intro, el('p', { class: 'muted', text: 'Could not load the health checks.' })];
+  const reload = () => { f.page = 1; supHealth(); };
+  const lab = {}; (d.checks || []).forEach((c) => { lab[c.id] = c.label; });
+  const stats = el('div', { class: 'stats' }, [['Homes checked', d.total], ['Live now', d.liveTotal], ['Live homes the Hide checks would hide', d.wouldHide]].map(([k, v]) => el('div', { class: 'stat' }, el('span', { class: 'k', text: k }), el('b', { text: supNum(v) }))));
+  const checks = el('section', { class: 'card', style: { padding: 0, overflow: 'hidden', marginTop: '10px' } }, el('div', { class: 'table-wrap' }, el('table', { class: 't' },
+    el('thead', null, el('tr', null, ['Check', 'Live homes', 'Already hidden', 'Later', ''].map((h) => el('th', { text: h })))),
+    el('tbody', null, (d.checks || []).map((c) => el('tr', { class: f.check === c.id ? 'on' : null }, el('td', { text: c.label }), el('td', { text: supNum(c.live) }), el('td', { text: supNum(c.hidden) }), el('td', { text: c.action === 'hide' ? 'Hide' : 'Review list' }),
+      el('td', { style: { textAlign: 'right' } }, c.live ? btn(f.check === c.id ? 'Show all' : 'See homes', () => { f.check = f.check === c.id ? '' : c.id; reload(); }, 'sm') : null)))))));
+  const feed = (d.feedProblems || []).length ? el('div', { class: 'card', style: { marginTop: '10px', background: 'var(--warn-soft)' } }, el('b', { text: 'Feed problems: nothing would be hidden in these cities' }),
+    el('ul', null, d.feedProblems.map((x) => el('li', { text: x.key.replace(/\|/g, ' · ') + ': ' + x.fresh + ' of ' + x.total + ' came in the latest sync' })))) : null;
+  const cityOpts = el('select', { class: 'in', style: { width: 'auto', minWidth: '220px' }, 'aria-label': 'City', onchange: (e) => { f.city = e.target.value; reload(); } }, el('option', { value: '', text: 'All cities' }), (d.cities || []).map((c) => el('option', { value: c.countryCode + '|' + c.cityCode, text: c.city + ', ' + c.countryCode + ' (' + c.flagged + ' flagged)', selected: f.city === c.countryCode + '|' + c.cityCode })));
+  const h = d.homes || { data: [], total: 0, page: 1, pageSize: 100 }, pages = Math.max(1, Math.ceil(h.total / h.pageSize));
+  const list = el('section', { class: 'card', style: { padding: 0, overflow: 'hidden', marginTop: '10px' } }, el('div', { class: 'table-wrap' }, el('table', { class: 't' },
+    el('thead', null, el('tr', null, ['Home', 'Supplier', 'Place', 'On the site', 'Checks failed'].map((x) => el('th', { text: x })))),
+    el('tbody', null, (h.data || []).map((x) => el('tr', null, el('td', null, el('a', { href: 'https://www.sortmyliving.com/property/' + x.slug, target: '_blank', rel: 'noopener noreferrer', text: x.title })), el('td', { text: SUP_NAME[x.provider] || x.provider }), el('td', { text: x.city + ', ' + x.countryCode }),
+      el('td', { text: x.live ? (x.wouldHide ? 'Live (would hide)' : 'Live') : 'Hidden' }), el('td', { class: 'small', text: x.checks.map((c) => lab[c] || c).join(' · ') })))))));
+  return [intro, stats, feed, checks,
+    el('div', { style: { display: 'flex', marginTop: '14px', gap: '12px', alignItems: 'center', flexWrap: 'wrap' } }, el('h3', { style: { margin: 0 }, text: (f.check ? lab[f.check] : 'Flagged homes') + ' (' + supNum(h.total) + ')' }), cityOpts,
+      el('label', { class: 'small' }, el('input', { type: 'checkbox', checked: f.live, onchange: (e) => { f.live = e.target.checked; reload(); } }), ' Live homes only')),
+    h.total ? list : el('p', { class: 'muted', text: 'Nothing flagged here.' }),
+    el('div', { class: 'row', style: { marginTop: '10px', alignItems: 'center', gap: '8px' } }, el('span', { class: 'small muted', text: 'Page ' + h.page + ' of ' + pages + ' · checked ' + String(d.ranAt || '').slice(0, 16).replace('T', ' ') + ' UTC' }),
+      h.page > 1 ? btn('Previous', () => { f.page = h.page - 1; supHealth(); }, 'sm') : null, h.page < pages ? btn('Next', () => { f.page = h.page + 1; supHealth(); }, 'sm') : null)];
+}
+
+function supLogTab() {
+  if (SUP.log === null) { supLog(); return el('p', { class: 'muted', text: 'Loading...' }); }
+  if (SUP.log === 'loading') return el('p', { class: 'muted', text: 'Loading...' });
+  if (!SUP.log.length) return el('p', { class: 'muted', text: 'No changes recorded yet. Changes are logged once the website’s change-log table has been created (part of website PR #138).' });
+  return el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, el('div', { class: 'table-wrap' }, el('table', { class: 't' },
+    el('thead', null, el('tr', null, ['When (UTC)', 'Who', 'What', 'Effect'].map((h) => el('th', { text: h })))),
+    el('tbody', null, SUP.log.map((x) => { const dt = x.detail || {}, fx = [dt.hidden ? dt.hidden + ' hidden' : '', dt.shown ? dt.shown + ' shown' : '', dt.switched ? dt.switched + ' switched' : ''].filter(Boolean).join(', ');
+      return el('tr', null, el('td', { text: String(x.at || '').slice(0, 16) }), el('td', { text: x.by || '' }), el('td', { text: dt.summary || x.action }), el('td', { class: 'small muted', text: fx })); })))));
+}
 </script>
 </body>
 </html>

@@ -288,7 +288,8 @@ function menu() {
   }
   if (teamAdmin()) { let g = groups.find((x) => x.label === 'Admin'); if (!g) { g = { label: 'Admin', sub: 'Team, approvals and settings', items: [] }; groups.push(g); }
     g.items.unshift({ id: 'crm:team', icon: 'people', label: 'Team', tip: 'Add a person once and choose what they work on: students, consultancies or both' }); }
-  if (b || p) groups.push({ label: 'Homes', sub: 'Search homes and share them on WhatsApp', items: [{ id: (b ? 'b2c' : 'pd') + ':inventory', icon: 'home', label: 'Find and share homes', tip: 'Search homes by university, budget and move-in month, and send them on WhatsApp' }] });
+  if (b || p) groups.push({ label: 'Homes', sub: 'Search homes and share them on WhatsApp', items: [{ id: (b ? 'b2c' : 'pd') + ':inventory', icon: 'home', label: 'Find and share homes', tip: 'Search homes by university, budget and move-in month, and send them on WhatsApp' },
+    b && b.role === 'super' && !viewing() ? { id: 'b2c:supply', icon: 'gear', label: 'Manage inventory', tip: 'Switch suppliers on or off by country and city, show or hide homes, dead listings, and who changed what' } : null] });
   groups.forEach((g) => { g.items = g.items.filter(Boolean); });
   return groups;
 }
