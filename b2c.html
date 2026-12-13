@@ -304,6 +304,13 @@ body.nd #app{min-height:100vh}
 .nd-detail .detail{position:static;max-width:none;width:auto;border-radius:16px;border:1px solid #E3E8F0;box-shadow:0 1px 2px rgba(15,35,64,.05);padding:20px 22px}
 body.nd .btn.primary{background:#2457D6;border-color:#2457D6} body.nd .btn{border-radius:10px;font-family:Inter,sans-serif}
 @media (max-width:900px){.nd-side{display:none}.nd-main{padding:16px}.nd-steps span{display:none}}
+
+.nd-chip.purple{background:#EFEBFD;color:#5B3FC4}
+.nd-pask{border-color:#D9CFFB;background:linear-gradient(180deg,#FBFAFF,#FFFFFF)} .nd-pask textarea{width:100%;min-height:84px;margin:10px 0}
+.nd-askq{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;font-size:14px;line-height:1.5;margin:8px 0}
+.nd-askr{display:flex;flex-direction:column;gap:3px;background:#E8F6EE;border-radius:10px;padding:10px 12px;font-size:14px;margin:6px 0} .nd-askr b{color:#1C6B3E}
+
+.nd-tog{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #EDF1F6;cursor:pointer} .nd-tog input{width:20px;height:20px;margin-top:2px} .nd-tog span{display:flex;flex-direction:column;gap:2px}
 /* New design (approved 11 Dec), applied to every page inside the CRM when a super admin has switched the new desk on. Scoped to :root.nd-theme so nobody else is affected. */
 :root.nd-theme{color-scheme:light;
   --paper:#F5F7FB;--surface:#FFFFFF;--sunk:#EEF1F6;--ink:#0F2340;--ink-2:#4A5A72;--line:#E3E8F0;--line-2:#D5DCE7;
@@ -566,6 +573,97 @@ var B2C = (function () {
   }
   function ask(st, l, text, byName, now) { var d = ensure(st); text = str(text, 400); if (text.length < 3) fail('Write your question or message first.'); if (l.query && l.query.open) fail('Your earlier message on this student is still waiting for a reply from our team.'); l.query = { open: true, t: now, text: text }; l.pupdates = l.pupdates || []; l.pupdates.push({ t: now, by: byName, text: text, from: 'partner' }); l.timeline.push({ t: now, by: byName, text: 'Question from the consultancy: ' + text }); l.nextAt = Math.min(l.nextAt || now, now); l.nextNote = 'Reply to ' + byName; d.log.push({ t: now, by: 'partner', a: 'p_ask', lead: l.id, d: '' }); return l; }
   return { newLead: newLead, NOTE_MIN: NOTE_MIN, fullNote: fullNote, canWork: canWork, canSee: canSee, mgr: mgr, PTEXT: PTEXT, external: external, fromWeb: fromWeb, webCountry: webCountry, webRoom: webRoom, ask: ask, OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route };
+})();
+
+/* Partner asks ("Your action needed"): the team asks a consultancy's counsellor for a push on one student, the partner replies in one tap,
+   and an ask left unanswered for 2 days goes to the partner's admin. Pure functions over the shared world; used by the server, the
+   students desk and the partner portal. Partner emails about asks are off unless the super admin switches them on. */
+var PUSH = (function () {
+  var DAY = 864e5, ESC_AFTER = 2 * DAY;
+  var REASONS = [
+    { k: 'price', t: 'Price Going Up', hint: 'The home they shortlisted is about to get more expensive or sell out.' },
+    { k: 'elsewhere', t: 'May Book Elsewhere', hint: 'They are looking at other providers or booking on their own.' },
+    { k: 'budget', t: 'Budget Below Market', hint: 'Their budget is below what is available in the city they chose.' },
+    { k: 'quiet', t: 'Not Responding', hint: 'They have stopped answering our calls and messages.' },
+    { k: 'parents', t: 'Parents Deciding', hint: 'The decision is with their parents.' },
+    { k: 'docs', t: 'Waiting on Documents', hint: 'They are waiting for an offer letter, CAS or visa.' },
+    { k: 'other', t: 'Needs Your Help', hint: '' }];
+  var REPLIES = [
+    { k: 'call', t: 'I Will Call the Student' },
+    { k: 'parents', t: 'I Will Speak to the Parents' },
+    { k: 'later', t: 'The Student Will Decide Later' },
+    { k: 'elsewhere', t: 'The Student Booked Elsewhere' },
+    { k: 'changed', t: 'The Student’s Plans Have Changed' }];
+  function fail(m) { throw new Error(m); }
+  function str(v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 160); }
+  function reasonOf(k) { return REASONS.filter(function (r) { return r.k === k; })[0] || null; }
+  function replyOf(k) { return REPLIES.filter(function (r) { return r.k === k; })[0] || null; }
+  function openAsk(l) { var a = (l.asks || []).filter(function (x) { return x.state === 'open' || x.state === 'escalated'; }); return a.length ? a[a.length - 1] : null; }
+  function words(s) { return String(s || '').trim().split(/\s+/).filter(Boolean).length; }
+
+  /* the team asks for a push: one open ask per student at a time */
+  function create(l, u, a, partnerName, now) {
+    if (!l.partnerId) fail('Only students from a consultancy can be sent to their counsellor.');
+    if (l.status === 'Booking Confirmed' || l.status === 'Lost') fail('This student is already ' + (l.status === 'Lost' ? 'closed.' : 'booked.'));
+    var r = reasonOf(a.reason) || fail('Choose why you need their help.');
+    var msg = str(a.msg, 600); if (words(msg) < 8) fail('Write a short message for the counsellor (at least 8 words): what happened and what would help.');
+    if (openAsk(l)) fail('There is already an open ask on this student. Close it or wait for the reply first.');
+    l.asks = l.asks || [];
+    var ask = { id: 'A' + (l.asks.length + 1), t: now, by: u.name, byId: u.id, reason: r.k, msg: msg, state: 'open' };
+    l.asks.push(ask);
+    l.timeline = l.timeline || []; l.timeline.push({ t: now, by: u.name, text: 'Asked ' + (partnerName || 'the consultancy') + ' for help (' + r.t + '): ' + msg });
+    return ask;
+  }
+  /* the partner replies in one tap, with an optional note */
+  function reply(l, a, byName, now) {
+    var ask = openAsk(l); if (!ask || (a.askId && ask.id !== a.askId)) fail('This request has already been answered or closed.');
+    var c = a.choice ? replyOf(a.choice) : null, note = str(a.note, 400);
+    if (!c && words(note) < 3) fail('Choose a reply or write a short note.');
+    ask.state = 'replied'; ask.reply = { t: now, by: str(byName, 80) || 'Partner', choice: c ? c.k : '', note: note }; ask.seen = false;
+    l.timeline = l.timeline || []; l.timeline.push({ t: now, by: ask.reply.by, text: 'Partner replied: ' + (c ? c.t : '') + (c && note ? '. ' : '') + note });
+    return ask;
+  }
+  function close(l, u, askId, now) {
+    var ask = (l.asks || []).filter(function (x) { return x.id === askId; })[0] || fail('That ask was not found.');
+    if (ask.state === 'closed') return ask;
+    ask.state = 'closed'; ask.closedAt = now; ask.closedBy = u.name; ask.seen = true; return ask;
+  }
+  function seen(l, askId) { (l.asks || []).forEach(function (x) { if (!askId || x.id === askId) x.seen = true; }); }
+  /* hourly: an ask open for 2 days goes to the partner's admin (shown at the top of their portal) */
+  function sweep(leads, now) {
+    var out = [];
+    (leads || []).forEach(function (l) { var ask = openAsk(l); if (ask && ask.state === 'open' && now - ask.t >= ESC_AFTER) { ask.state = 'escalated'; ask.escAt = now; l.timeline = l.timeline || []; l.timeline.push({ t: now, by: 'Sort My Living', text: 'No reply from the counsellor in 2 days, so the request went to the consultancy’s admin.' }); out.push({ lead: l, ask: ask }); } });
+    return out;
+  }
+  /* the likely reason a student needs a push, from what the team logged (shown on the desk as a suggestion; the rep chooses) */
+  function why(l) {
+    if (!l || l.status === 'Booking Confirmed' || l.status === 'Lost') return '';
+    var txt = (l.timeline || []).slice(-6).map(function (e) { return e && e.text || ''; }).join(' ').toLowerCase();
+    if (/price (is )?(going|goes) up|price rise|prices? increas|selling out|sold out|last few rooms|filling up/.test(txt)) return 'price';
+    if (/cheaper|on (his|her|their) own|booked (it )?(directly|elsewhere|himself|herself)|other provider|another provider|found a place/.test(txt)) return 'elsewhere';
+    if (/budget (is )?(too )?low|too expensive|cannot afford|can't afford|over (his|her|their) budget/.test(txt)) return 'budget';
+    if (/parent|father|mother|family (is )?decid|dad|mom|mum/.test(txt)) return 'parents';
+    if (/\bcas\b|visa|offer letter|i-20|coe\b|document/.test(txt)) return 'docs';
+    if (l.calls && l.calls.missed >= 2) return 'quiet';
+    return '';
+  }
+  /* what the partner earns if this student books, estimated from their plan, the city and the budget (a 44-week stay unless known) */
+  function estimate(PORTAL_, plan, l) {
+    if (!plan || !l || l.status === 'Lost') return null;
+    var m = String(l.budget || '').replace(/,/g, '').match(/(\d+(?:\.\d+)?)/), rent = m ? Number(m[1]) : 0, txt = String(l.budget || '').toLowerCase();
+    if (rent && /month|pcm|\/m\b|per m/.test(txt)) rent = rent * 12 / 52;
+    if (!(rent > 40 && rent < 2000)) rent = 250;
+    var c = PORTAL_.commission(plan, l.country, l.city, 44, rent);
+    return c ? c.amount : null;
+  }
+  /* what a partner may see of the asks on one student */
+  function forPartner(l) {
+    return (l.asks || []).filter(function (x) { return x.state !== 'closed' || (x.reply && x.closedAt && x.closedAt > 0); }).slice(-5).map(function (x) {
+      var r = reasonOf(x.reason) || REASONS[6];
+      return { id: x.id, t: x.t, reason: x.reason, reasonText: r.t, msg: x.msg, state: x.state, by: x.by, reply: x.reply ? { t: x.reply.t, by: x.reply.by, choice: x.reply.choice, text: (replyOf(x.reply.choice) || {}).t || '', note: x.reply.note } : null };
+    });
+  }
+  return { REASONS: REASONS, REPLIES: REPLIES, reasonOf: reasonOf, replyOf: replyOf, openAsk: openAsk, create: create, reply: reply, close: close, seen: seen, sweep: sweep, why: why, estimate: estimate, forPartner: forPartner, ESC_AFTER: ESC_AFTER };
 })();
 
 /* ---------- Share homes on WhatsApp: the picker, the "recent shares" list and the shares on a B2C student.
@@ -1821,7 +1919,7 @@ function renderPage() {
   if (S.hatPD === undefined && TOKEN) { S.hatPD = null; server('hatSwitch', ['b2c', TOKEN, DEV, 'pd', null]).then((r) => { S.hatPD = !!(r && r.ok && r.data.available); if (S.hatPD) render(); }).catch(() => {}); }
   const mgr = isMgr(), openN = B.leads.filter((l) => !l.rep && B2C.isOpen(l)).length;
   if ((S.view === 'team' || S.view === 'bookings' || S.view === 'numbers') && !mgr) S.view = 'leads';
-  toCRM({ at: ['add', 'share', 'wa'].includes(S.view) ? 'leads' : S.view, counts: { open: openN, chats: WC.need, confirm: webBookings().filter((x) => x.l.status === 'New').length } });
+  toCRM({ at: ['add', 'share', 'wa'].includes(S.view) ? 'leads' : S.view, counts: { open: openN, replies: typeof ndRepliesN === 'function' ? ndRepliesN() : 0, chats: WC.need, confirm: webBookings().filter((x) => x.l.status === 'New').length } });
   if (ND()) return ndPage(app);
   document.body.classList.remove('nd');
   const nav = (id, label, n) => el('button', { class: 'nav' + (S.view === id ? ' on' : ''), type: 'button', 'aria-current': S.view === id ? 'page' : null, onclick: () => { if (id === 'chats') WC.setup = false; S.view = id; S.open = null; S.status = null; S.call = null; S.filter = 'All'; render(); window.scrollTo(0, 0); } }, label, n ? [' ', el('span', { class: 'pill warn', text: n })] : null);
@@ -1910,7 +2008,7 @@ function ndRow(l) {
     el('div', { class: 'nd-lmain' },
       el('div', { class: 'nd-lhead' }, el('div', { class: 'nd-row', style: { gap: '8px' } }, el('b', { class: 'nd-name', text: l.student }), el('span', { class: 'nd-sm', text: l.id + (l.pref ? ' · ' + l.pref : '') }), ndDots(l)),
         when ? el('span', { class: 'nd-when ' + tone }, ndIco('clock'), el('span', { text: r === 2 ? 'Was due ' + when : when })) : null),
-      el('div', { class: 'nd-row' }, ndWhy(l), ndStage(l.status), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, isMgr() ? ndChip(l.repName || (l.held ? 'With managers' : 'No rep yet'), l.repName ? 'gray' : 'red') : null, l.calls && l.calls.missed > 1 ? ndChip(l.calls.missed + ' missed in a row', 'amber') : null),
+      el('div', { class: 'nd-row' }, ndWhy(l), ndStage(l.status), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, isMgr() ? ndChip(l.repName || (l.held ? 'With managers' : 'No rep yet'), l.repName ? 'gray' : 'red') : null, l.calls && l.calls.missed > 1 ? ndChip(l.calls.missed + ' missed in a row', 'amber') : null, ndAskReplied(l) ? ndChip('Partner replied', 'green') : ndAskOpen(l) ? ndChip(ndAskOpen(l).state === 'escalated' ? 'No partner reply' : 'Asked the partner', ndAskOpen(l).state === 'escalated' ? 'red' : 'gray') : null),
       el('div', { class: 'nd-metas' }, ndMeta('pin', [l.city, l.country].filter(Boolean).join(', ')), ndMeta('cap', [l.uni, l.intake].filter(Boolean).join(' · ')), l.shared ? ndMeta('home', 'Shared: ' + l.shared) : null),
       last ? el('div', { class: 'nd-last' }, ndIco('note'), el('span', { text: last.text }), el('span', { class: 'nd-sm', text: ' · ' + (last.by || '') })) : null,
       l.nextNote ? el('div', { class: 'nd-sm' }, el('b', { text: 'Next: ' }), l.nextNote) : null,
@@ -1964,6 +2062,57 @@ function ndStudents(open) {
   ];
 }
 /* the student page: who they are, where they stand, one-tap call logging, then the full form and history from the old desk */
+
+/* ---------- partner asks: "Ask the Partner" on a student, and the Partner Replies page ---------- */
+const ndAskOpen = (l) => (l.asks || []).filter((x) => x.state === 'open' || x.state === 'escalated').slice(-1)[0] || null;
+const ndAskReplied = (l) => (l.asks || []).filter((x) => x.state === 'replied').slice(-1)[0] || null;
+const ndRepliesN = () => B.leads.filter((l) => (l.asks || []).some((x) => (x.state === 'replied' && !x.seen) || x.state === 'escalated')).length;
+const ndAgo = (t) => { const m = Math.round((NOW() - t) / 6e4); return m < 60 ? Math.max(1, m) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + (Math.round(m / 1440) === 1 ? ' day ago' : ' days ago'); };
+function ndAskCard(l, can) {
+  if (!l.partnerId || !can || l.status === 'Booking Confirmed' || l.status === 'Lost') return null;
+  const head = (sub) => el('div', { class: 'nd-sec-h' }, el('h2', { text: 'Ask ' + (l.partner || 'the Partner') + ' for Help' }), el('span', { class: 'nd-sm', text: sub }));
+  const open = ndAskOpen(l), rep = ndAskReplied(l);
+  if (rep) {
+    if (!rep.seen && !S.askSeen) { S.askSeen = true; api('pushSeen', { id: l.id, ask: rep.id }); }
+    return el('section', { class: 'nd-card nd-pask' }, head('Their counsellor replied'),
+      el('div', { class: 'nd-askq' }, ndChip((PUSH.reasonOf(rep.reason) || {}).t || 'Ask', 'amber'), el('span', { text: rep.msg })),
+      el('div', { class: 'nd-askr' }, el('b', { text: (PUSH.replyOf(rep.reply.choice) || {}).t || 'Note' }), rep.reply.note ? el('span', { text: rep.reply.note }) : null, el('span', { class: 'nd-sm', text: rep.reply.by + ' · ' + ndAgo(rep.reply.t) })),
+      el('div', { class: 'nd-row' }, btn('Mark as Done', () => api('pushClose', { id: l.id, ask: rep.id }, 'Marked as done.'), 'primary sm'), el('span', { class: 'nd-sm', text: 'Log what you do next below, as usual.' })));
+  }
+  if (open) return el('section', { class: 'nd-card nd-pask' }, head(open.state === 'escalated' ? 'No reply in 2 days, so it went to their admin' : 'Waiting for their reply'),
+    el('div', { class: 'nd-askq' }, ndChip((PUSH.reasonOf(open.reason) || {}).t || 'Ask', open.state === 'escalated' ? 'red' : 'amber'), el('span', { text: open.msg })),
+    el('div', { class: 'nd-row' }, el('span', { class: 'nd-sm', text: 'Sent by ' + open.by + ' · ' + ndAgo(open.t) }), btn('Close This Ask', () => api('pushClose', { id: l.id, ask: open.id }, 'Ask closed.'), 'sm')));
+  const F = S.askF && S.askF.id === l.id ? S.askF : (S.askF = { id: l.id, reason: PUSH.why(l) || '', msg: '', busy: false });
+  const mailOff = B.pushCfg && !B.pushCfg.pushMail;
+  return el('section', { class: 'nd-card nd-pask' }, head('They see it in their portal and reply in one tap' + (mailOff ? ' (partner emails are off)' : '')),
+    el('div', { class: 'nd-row' }, PUSH.REASONS.map((r) => el('button', { type: 'button', class: 'nd-tap' + (F.reason === r.k ? '' : ''), 'aria-pressed': F.reason === r.k ? 'true' : 'false', title: r.hint, onclick: () => { F.reason = r.k; render(); } }, r.t + (PUSH.why(l) === r.k ? ' · likely' : '')))),
+    el('textarea', { class: 'in', id: 'ask_msg', rows: 3, placeholder: 'What happened, and the one thing that would help. For example: "The studio he shortlisted goes up by £20 a week on Friday. A call from you this week can lock the lower price."', value: F.msg, oninput: (e) => { F.msg = e.target.value; } }),
+    el('div', { class: 'nd-row', style: { justifyContent: 'space-between' } },
+      btn(F.busy ? 'Writing…' : '✨ Write It for Me', async () => { if (!F.reason) { toast('Choose why you need their help first.', true); return; } F.busy = true; render(); const r = await api('pushDraft', { id: l.id, reason: F.reason }); F.busy = false; if (r && r.msg) F.msg = r.msg; render(); }, 'sm'),
+      btn('Send to ' + (l.partner || 'Partner'), () => { if (!F.reason) { toast('Choose why you need their help.', true); return; } api('pushAsk', { id: l.id, reason: F.reason, msg: F.msg }, 'Sent. ' + (l.partner || 'The partner') + ' will see it in their portal.').then((r) => { if (r) S.askF = null; }); }, 'primary sm')));
+}
+function ndReplies() {
+  const rows = B.leads.filter((l) => l.partnerId && (l.asks || []).length).map((l) => ({ l, a: l.asks[l.asks.length - 1] }));
+  const grp = [['New Replies', rows.filter((x) => x.a.state === 'replied' && !x.a.seen)], ['No Reply in 2 Days', rows.filter((x) => x.a.state === 'escalated')], ['Read, Not Yet Done', rows.filter((x) => x.a.state === 'replied' && x.a.seen)], ['Waiting for the Partner', rows.filter((x) => x.a.state === 'open')], ['Done', rows.filter((x) => x.a.state === 'closed').slice(-10).reverse()]];
+  const card = ({ l, a }) => el('article', { class: 'nd-lrow u-' + (a.state === 'escalated' ? 'red' : a.state === 'replied' && !a.seen ? 'amber' : 'gray'), tabindex: 0, onclick: () => { S.view = 'today'; S.open = l.id; S.askSeen = false; render(); window.scrollTo(0, 0); } },
+    ndAv(l.student, 'teal'), el('div', { class: 'nd-lmain' },
+      el('div', { class: 'nd-lhead' }, el('div', { class: 'nd-row', style: { gap: '8px' } }, el('b', { class: 'nd-name', text: l.student }), el('span', { class: 'nd-sm', text: l.id + (l.pref ? ' · ' + l.pref : '') })), el('span', { class: 'nd-when', text: a.reply ? 'Replied ' + ndAgo(a.reply.t) : 'Asked ' + ndAgo(a.t) })),
+      el('div', { class: 'nd-row' }, ndChip(l.partner || 'Partner', 'teal'), ndChip((PUSH.reasonOf(a.reason) || {}).t || 'Ask', a.state === 'escalated' ? 'red' : 'amber'), l.counsellor ? ndChip('Counsellor: ' + l.counsellor, 'gray') : null),
+      el('div', { class: 'nd-last' }, el('span', { text: 'We asked: ' + a.msg })),
+      a.reply ? el('div', { class: 'nd-askr' }, el('b', { text: (PUSH.replyOf(a.reply.choice) || {}).t || 'Note' }), a.reply.note ? el('span', { text: a.reply.note }) : null, el('span', { class: 'nd-sm', text: a.reply.by })) : null,
+      a.state !== 'closed' && a.reply ? el('div', { class: 'nd-lfoot' }, el('span', { class: 'nd-sm', text: 'Open the student to log what you do next.' }), btn('Mark as Done', (e) => { e.stopPropagation(); api('pushClose', { id: l.id, ask: a.id }, 'Marked as done.'); }, 'sm')) : null));
+  const C = B.pushCfg, sup = B.me.role === 'super' && !S.as;
+  const setCfg = async (x) => { const r = await api('pushSettings', x); if (r) { S.aiCfg = r; await api('boot'); toast('Saved.'); } };
+  if (sup && !S.aiCfg && !S.aiCfgBusy) { S.aiCfgBusy = true; api('pushSettings', {}).then((r) => { S.aiCfgBusy = false; if (r) { S.aiCfg = r; render(); } }); }
+  const tog = (label, sub, on, key) => el('label', { class: 'nd-tog' }, el('input', { type: 'checkbox', checked: !!on, onchange: (e) => setCfg({ [key]: e.target.checked }) }), el('span', null, el('b', { text: label }), el('span', { class: 'nd-sm', text: sub })));
+  const cfg = sup && C ? el('section', { class: 'nd-card' }, el('div', { class: 'nd-sec-h' }, el('h2', { text: 'Settings (Super Admin Only)' })),
+    tog('New partner portal for every partner', 'Off: only you see it, when you open a partner\u2019s portal. On: every partner sees Your Action Needed and Analysis.', C.newPortal, 'newPortal'),
+    tog('Email partners when we ask for help', 'Off: partners see asks only in their portal. On: one email per ask, and a reminder after 2 days.', C.pushMail, 'pushMail'),
+    el('div', { class: 'nd-row' }, el('span', { class: 'nd-sm', text: 'Monthly AI limit: $' + ((S.aiCfg && S.aiCfg.aiLimit) || 10) + ' · used this month: $' + ((S.aiCfg && S.aiCfg.aiSpent) || 0) }), btn('Change Limit', () => { const v = prompt('Monthly AI limit in US dollars (0 switches AI off):', String((S.aiCfg && S.aiCfg.aiLimit) || 10)); if (v != null && !isNaN(Number(v))) setCfg({ aiLimit: Number(v) }); }, 'sm'))) : null;
+  return [el('div', { class: 'nd-head' }, el('div', null, el('h1', { text: 'Partner Replies' }), el('p', { class: 'nd-sm', text: 'What consultancies answered when we asked their counsellors for help. An ask with no reply in 2 days goes to the consultancy’s admin.' }))),
+    grp.filter((g) => g[1].length).map(([t, xs]) => el('section', { class: 'nd-card' }, el('div', { class: 'nd-sec-h' }, el('h2', { text: t + ' (' + xs.length + ')' })), xs.map(card))),
+    rows.length ? null : el('section', { class: 'nd-card' }, el('p', { class: 'nd-sm', text: 'No asks yet. Open a student from a consultancy and use "Ask the Partner for Help".' })), cfg];
+}
 function ndStudent(l) {
   const idx = ND_STEPS.indexOf(l.status === 'Did Not Pickup' ? 'Contacted' : l.status);
   const stepper = el('ol', { class: 'nd-steps', 'aria-label': 'Stage' }, ND_STEPS.map((s, i) => el('li', { class: i < idx ? 'done' : i === idx ? 'on' : '' }, el('i'), el('span', { text: s === 'Property Shortlisted' ? 'Shortlisted' : s === 'Application Submitted' ? 'Applied' : s === 'Booking Confirmed' ? 'Booked' : s }))));
@@ -1971,11 +2120,12 @@ function ndStudent(l) {
   const tap = (t, call, status, k) => el('button', { class: 'nd-tap ' + (k || ''), type: 'button', 'aria-pressed': (S.call === call && (status == null ? !S.status : S.status === status)) ? 'true' : 'false', onclick: () => { S.call = call; S.status = status || null; render(); const n = document.getElementById('ld_note'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus(); } } }, t);
   return [
     el('div', { class: 'nd-crumb' }, el('button', { class: 'nd-back', type: 'button', onclick: () => { S.open = null; S.status = null; S.call = null; render(); } }, '← Back'), el('span', { class: 'nd-sm', text: l.id + (l.pref ? ' · ' + (l.partner || 'partner') + ' no. ' + l.pref : '') })),
-    el('section', { class: 'nd-card nd-hero' }, el('div', { class: 'nd-row', style: { justifyContent: 'space-between', alignItems: 'flex-start' } }, el('div', { class: 'nd-row', style: { flexWrap: 'nowrap' } }, ndAv(l.student, 'blue big'), el('div', null, el('h1', { text: l.student }), el('div', { class: 'nd-row' }, ndStage(l.status), ndWhy(l), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, l.calls && l.calls.missed ? ndChip(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'amber') : null))),
+    el('section', { class: 'nd-card nd-hero' }, el('div', { class: 'nd-row', style: { justifyContent: 'space-between', alignItems: 'flex-start' } }, el('div', { class: 'nd-row', style: { flexWrap: 'nowrap' } }, ndAv(l.student, 'blue big'), el('div', null, el('h1', { text: l.student }), el('div', { class: 'nd-row' }, ndStage(l.status), ndWhy(l), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, PUSH.why(l) ? ndChip('Likely: ' + PUSH.reasonOf(PUSH.why(l)).t, 'purple') : null, l.calls && l.calls.missed ? ndChip(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'amber') : null))),
       el('div', { class: 'nd-row' }, l.phone ? waBtn(l, 'WhatsApp') : null)),
       l.phone || l.email ? el('div', { class: 'nd-contact' }, l.phone ? phoneLine(l) : null, l.email ? el('span', { class: 'nd-sm', text: l.email }) : null) : null,
       stepper,
       el('div', { class: 'nd-facts' }, [['Going to', [l.city, l.country].filter(Boolean).join(', ')], ['University', l.uni], ['Intake', l.intake], ['Budget', l.budget], ['Room', l.room], ['Source', l.source === 'Consultancy' ? (l.partner || 'Consultancy') + (l.counsellor ? ' · ' + l.counsellor : '') : l.source], ['Received', l.received ? fmt(l.received) : ''], ['Rep', l.repName || (l.held ? 'With managers' : 'Not claimed')], ['Next follow-up', l.nextAt ? fmtDT(l.nextAt) : 'None']].filter((x) => x[1]).map(([k, v]) => el('div', null, el('span', { class: 'nd-sm', text: k }), el('b', { text: v }))))),
+    ndAskCard(l, can),
     can ? el('section', { class: 'nd-card' }, el('div', { class: 'nd-sec-h' }, el('h2', { text: 'Log what happened' }), el('span', { class: 'nd-sm', text: 'One tap, then add your note below. A missed call never changes the stage.' })),
       el('div', { class: 'nd-row' }, tap('Didn\'t pick up', 'missed', null, 'amber'), tap('Spoke, interested', 'picked', null), tap('Shared homes', 'picked', 'Options Shared'), tap('Shortlisted', 'picked', 'Property Shortlisted'), tap('Booked', 'picked', 'Booking Confirmed', 'green'), tap('On hold', 'picked', 'On Hold'), tap('Not going ahead', 'picked', 'Lost', 'red'))) : null,
     el('div', { class: 'nd-detail' }, el('div', { class: 'nd-sec-h', style: { padding: '0 4px 8px' } }, el('h2', { text: 'Notes, follow-up and history' })), detail(l))
@@ -1987,7 +2137,7 @@ function ndPage(app) {
   const mgr = isMgr(), openN = B.leads.filter((l) => !l.rep && B2C.isOpen(l)).length;
   if (!S.ndInit) { S.ndInit = true; if (S.view === 'leads' && !S.open && !EMBED) S.view = 'today'; }
   const open = S.open ? B.leads.find((l) => l.id === S.open) : null; if (!open) S.seenOpen = null;
-  const items = [['today', 'Today'], ['leads', mgr ? 'All students' : 'My students'], ['open', mgr ? 'Unassigned' : 'Students to claim', openN], ['chats', 'WhatsApp chats', WC.need], ['confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length], mgr ? ['bookings', 'Bookings'] : null, mgr ? ['numbers', 'Numbers'] : null, mgr ? ['team', 'Reps and countries'] : null, B.me.role === 'super' && !S.as ? ['reports', 'Homes shared report'] : null, B.me.role === 'super' && !S.as ? ['wabot', 'WhatsApp assistant'] : null, ['inventory', 'Find and share homes']].filter(Boolean);
+  const items = [['today', 'Today'], ['leads', mgr ? 'All students' : 'My students'], ['open', mgr ? 'Unassigned' : 'Students to claim', openN], ['chats', 'WhatsApp chats', WC.need], ['confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length], mgr ? ['bookings', 'Bookings'] : null, mgr ? ['numbers', 'Numbers'] : null, mgr ? ['team', 'Reps and countries'] : null, B.me.role === 'super' && !S.as ? ['reports', 'Homes shared report'] : null, B.me.role === 'super' && !S.as ? ['wabot', 'WhatsApp assistant'] : null, ['replies', 'Partner replies', ndRepliesN()], ['inventory', 'Find and share homes']].filter(Boolean);
   const go = (id) => { if (id === 'chats') WC.setup = false; S.view = id; S.open = null; S.status = null; S.call = null; S.filter = 'All'; render(); window.scrollTo(0, 0); };
   const side = EMBED ? null : el('nav', { class: 'nd-side', 'aria-label': 'Desk' }, el('div', { class: 'nd-brand' }, el('img', { src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { text: 'CRM' })),
     el('div', { class: 'nd-gl', text: 'STUDENTS' }), items.map(([id, t, n]) => el('button', { type: 'button', class: 'nd-it', 'aria-current': S.view === id ? 'page' : null, onclick: () => go(id) }, el('span', { text: t }), n ? el('span', { class: 'nd-badge' + (['today', 'open'].includes(id) ? ' hot' : ''), text: n }) : null)),
@@ -1995,7 +2145,7 @@ function ndPage(app) {
   const top = el('div', { class: 'nd-top' }, el('input', { class: 'in', type: 'search', placeholder: 'Find a student by name, phone, STU or partner number', 'aria-label': 'Find a student', value: S.view === 'leads' ? S.q : '', onkeydown: (e) => { if (e.key === 'Enter') { S.q = e.target.value; S.view = 'leads'; S.open = null; render(); } } }),
     el('div', { class: 'nd-row' }, S.as ? ndChip('Viewing as ' + B.me.name, 'amber') : null, btn('Back to the old desk', () => ndToggle(false), 'sm'), btn('+ Add student', () => { S.view = 'add'; render(); }, 'primary sm')));
   const body = open && ['leads', 'today', 'open'].includes(S.view) ? ndStudent(open) : S.view === 'today' ? ndToday() : S.view === 'leads' ? ndStudents(false) : S.view === 'open' ? ndStudents(true)
-    : S.view === 'add' ? leadForm() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : S.view === 'confirm' ? vConfirms() : S.view === 'numbers' ? vNumbers() : ndToday();
+    : S.view === 'add' ? leadForm() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : S.view === 'confirm' ? vConfirms() : S.view === 'numbers' ? vNumbers() : S.view === 'replies' ? ndReplies() : ndToday();
   add(app, el('div', { class: 'nd-shell' + (EMBED ? ' embed' : '') }, side, el('main', { class: 'nd-main' }, top, body)));
   if (S.toast) add(app, el('div', { class: 'toast', role: 'status', text: S.toast, style: S.bad ? { background: '#B42318' } : null }));
 }
