@@ -304,7 +304,38 @@ body.nd #app{min-height:100vh}
 .nd-detail .detail{position:static;max-width:none;width:auto;border-radius:16px;border:1px solid #E3E8F0;box-shadow:0 1px 2px rgba(15,35,64,.05);padding:20px 22px}
 body.nd .btn.primary{background:#2457D6;border-color:#2457D6} body.nd .btn{border-radius:10px;font-family:Inter,sans-serif}
 @media (max-width:900px){.nd-side{display:none}.nd-main{padding:16px}.nd-steps span{display:none}}
+/* New design (approved 11 Dec), applied to every page inside the CRM when a super admin has switched the new desk on. Scoped to :root.nd-theme so nobody else is affected. */
+:root.nd-theme{color-scheme:light;
+  --paper:#F5F7FB;--surface:#FFFFFF;--sunk:#EEF1F6;--ink:#0F2340;--ink-2:#4A5A72;--line:#E3E8F0;--line-2:#D5DCE7;
+  --brand:#2457D6;--brand-ink:#FFFFFF;--brand-soft:#EEF3FD;--brand-deep:#1F4FB8;--teal:#0E9C88;--teal-soft:#E6F6F3;--teal-ink:#FFFFFF;
+  --good:#1C6B3E;--good-soft:#E8F6EE;--warn:#8A4B08;--warn-soft:#FFF4E5;--crit:#A12B2B;--crit-soft:#FDECEC;
+  --font-display:Inter,system-ui,sans-serif;--font-body:Inter,system-ui,sans-serif;--r:10px;--r-lg:16px;--shadow:0 1px 2px rgba(15,35,64,.05);
+  /* tasks page names */
+  --text:#0F2340;--muted:#4A5A72;--faint:#7A879B;--bg:#F5F7FB;--red:#A12B2B;--red-soft:#FDECEC;--amber:#8A4B08;--amber-soft:#FFF4E5;--green:#1C6B3E;--green-soft:#E8F6EE}
+:root.nd-theme body{font-family:Inter,system-ui,sans-serif;background:#F5F7FB;color:#0F2340;-webkit-font-smoothing:antialiased}
+:root.nd-theme h1,:root.nd-theme h2,:root.nd-theme h3,:root.nd-theme h4{font-family:Inter,system-ui,sans-serif;letter-spacing:-.01em;color:#0F2340}
+:root.nd-theme h1{font-size:26px;font-weight:700}
+:root.nd-theme button,:root.nd-theme input,:root.nd-theme select,:root.nd-theme textarea{font-family:Inter,system-ui,sans-serif}
+:root.nd-theme .card{background:#FFFFFF;border:1px solid #E3E8F0;border-radius:16px;box-shadow:0 1px 2px rgba(15,35,64,.05)}
+:root.nd-theme .tile,:root.nd-theme .kpi,:root.nd-theme .stat{border-radius:14px;border-color:#E3E8F0;box-shadow:0 1px 2px rgba(15,35,64,.05)}
+:root.nd-theme .btn{border-radius:10px;font-family:Inter,system-ui,sans-serif;font-weight:600;border-color:#D5DCE7}
+:root.nd-theme .btn.primary,:root.nd-theme .btn.p{background:#2457D6;border-color:#2457D6;color:#FFFFFF}
+:root.nd-theme .btn.primary:hover,:root.nd-theme .btn.p:hover{background:#1F4FB8}
+:root.nd-theme .chip,:root.nd-theme .pill,:root.nd-theme .tag{border-radius:20px;font-family:Inter,system-ui,sans-serif}
+:root.nd-theme table th{font-size:12px;font-weight:600;color:#5B6B82;letter-spacing:.02em}
+:root.nd-theme table td{border-color:#EDF1F6}
+:root.nd-theme tbody tr:hover td{background:#F8FAFD}
+:root.nd-theme input:not([type=checkbox]):not([type=radio]),:root.nd-theme select,:root.nd-theme textarea{border-radius:10px;border-color:#D5DCE7}
+:root.nd-theme input:focus,:root.nd-theme select:focus,:root.nd-theme textarea:focus{outline:3px solid #9DB8F0;outline-offset:1px;border-color:#2457D6}
+:root.nd-theme .tabs{background:#FFFFFF;border-bottom-color:#E3E8F0} :root.nd-theme .tabs button{font-family:Inter,system-ui,sans-serif} :root.nd-theme .tabs button.on{background:#EEF3FD;color:#1F4FB8}
+:root.nd-theme .banner,:root.nd-theme .note{border-radius:12px}
+:root.nd-theme a{color:#2457D6} :root.nd-theme a:hover{color:#163C9E}
 </style>
+<script>/* new design: a super admin who switched the new desk on sees every page inside the CRM in the new look */
+(function () { function on(v) { document.documentElement.classList.toggle('nd-theme', !!v); }
+  try { if (/[?&]embed=1/.test(location.search) && localStorage.getItem('sml_newdesk') === '1') on(1); } catch (e) { /* private mode */ }
+  window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.sml === 1 && e.data.ndTheme != null) on(e.data.ndTheme); }); })();
+</script>
 </head>
 <body>
 <div id="app"></div>
@@ -1842,7 +1873,7 @@ const ND_KEY = 'sml_newdesk';
 /* who may see the new desk: only a super admin (or a super admin viewing as someone), and only after turning it on */
 function ndAllowed(me, viewer, pref) { const v = viewer || me; return !!(v && v.role === 'super' && pref === '1'); }
 const ND = () => !!B && ndAllowed(B.me, B.viewer, LS.get(ND_KEY));
-function ndToggle(on) { LS.set(ND_KEY, on ? '1' : '0'); if (EMBED) toCRM({ newDesk: on ? 1 : 0 }); S.view = on ? 'today' : 'leads'; S.open = null; render(); window.scrollTo(0, 0); }
+function ndToggle(on) { LS.set(ND_KEY, on ? '1' : '0'); document.documentElement.classList.toggle('nd-theme', !!on && EMBED); if (EMBED) toCRM({ newDesk: on ? 1 : 0 }); S.view = on ? 'today' : 'leads'; S.open = null; render(); window.scrollTo(0, 0); }
 /* money rules: reps never see commission; co-founders never see totals */
 const ndSeesMoney = () => ['super', 'manager'].includes(B.me.role);
 const ndSeesTotals = () => ['super', 'manager'].includes(B.me.role);

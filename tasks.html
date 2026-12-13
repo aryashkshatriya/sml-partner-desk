@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Sort My Living Tasks</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lato:wght@400;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{--line:#E6E9EE;--sunk:#F4F6F8;--brand:#0066CC;--brand-soft:#EAF2FC;--text:#1D2939;--ink:#344054;--muted:#667085;--faint:#98A2B3;--bg:#F7F8FA;--red:#D92D20;--red-soft:#FEF3F2;--amber:#B54708;--amber-soft:#FFFAEB;--green:#067647;--green-soft:#ECFDF3;--gold:#F5A524;font-family:Lato,system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} html,body{margin:0;background:var(--bg);color:var(--text);font-size:15px;line-height:1.45} body.locked{overflow:hidden}
@@ -118,7 +118,38 @@ input,select,textarea{width:100%;min-height:40px;border:1px solid #CBD3DD;border
 @media (max-width:1000px){.cols,.cols.even{grid-template-columns:1fr} .side{position:static} .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.wrap{padding:16px 14px 80px} h1{font-size:21px} .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .kpi{padding:10px 12px} .kpi b{font-size:20px} .kpi span{font-size:12px} .two,.grid2,.three,.notes .nrow{grid-template-columns:1fr} .planrow{grid-template-columns:1fr 80px 56px 26px} .quick{flex-wrap:wrap;padding:8px} .quick textarea{flex:1} .mfields{grid-template-columns:1fr 1fr} .quick .btn{width:100%;justify-content:center} .board{grid-template-columns:repeat(5,82vw);scroll-snap-type:x mandatory} .col{scroll-snap-align:start} .vh .vr{width:100%} .drawer{padding:14px 16px 40px} .icard{gap:10px} .decide{margin-left:0}}
 @media (prefers-reduced-motion:reduce){.bar i,.toast{transition:none}}
+/* New design (approved 11 Dec), applied to every page inside the CRM when a super admin has switched the new desk on. Scoped to :root.nd-theme so nobody else is affected. */
+:root.nd-theme{color-scheme:light;
+  --paper:#F5F7FB;--surface:#FFFFFF;--sunk:#EEF1F6;--ink:#0F2340;--ink-2:#4A5A72;--line:#E3E8F0;--line-2:#D5DCE7;
+  --brand:#2457D6;--brand-ink:#FFFFFF;--brand-soft:#EEF3FD;--brand-deep:#1F4FB8;--teal:#0E9C88;--teal-soft:#E6F6F3;--teal-ink:#FFFFFF;
+  --good:#1C6B3E;--good-soft:#E8F6EE;--warn:#8A4B08;--warn-soft:#FFF4E5;--crit:#A12B2B;--crit-soft:#FDECEC;
+  --font-display:Inter,system-ui,sans-serif;--font-body:Inter,system-ui,sans-serif;--r:10px;--r-lg:16px;--shadow:0 1px 2px rgba(15,35,64,.05);
+  /* tasks page names */
+  --text:#0F2340;--muted:#4A5A72;--faint:#7A879B;--bg:#F5F7FB;--red:#A12B2B;--red-soft:#FDECEC;--amber:#8A4B08;--amber-soft:#FFF4E5;--green:#1C6B3E;--green-soft:#E8F6EE}
+:root.nd-theme body{font-family:Inter,system-ui,sans-serif;background:#F5F7FB;color:#0F2340;-webkit-font-smoothing:antialiased}
+:root.nd-theme h1,:root.nd-theme h2,:root.nd-theme h3,:root.nd-theme h4{font-family:Inter,system-ui,sans-serif;letter-spacing:-.01em;color:#0F2340}
+:root.nd-theme h1{font-size:26px;font-weight:700}
+:root.nd-theme button,:root.nd-theme input,:root.nd-theme select,:root.nd-theme textarea{font-family:Inter,system-ui,sans-serif}
+:root.nd-theme .card{background:#FFFFFF;border:1px solid #E3E8F0;border-radius:16px;box-shadow:0 1px 2px rgba(15,35,64,.05)}
+:root.nd-theme .tile,:root.nd-theme .kpi,:root.nd-theme .stat{border-radius:14px;border-color:#E3E8F0;box-shadow:0 1px 2px rgba(15,35,64,.05)}
+:root.nd-theme .btn{border-radius:10px;font-family:Inter,system-ui,sans-serif;font-weight:600;border-color:#D5DCE7}
+:root.nd-theme .btn.primary,:root.nd-theme .btn.p{background:#2457D6;border-color:#2457D6;color:#FFFFFF}
+:root.nd-theme .btn.primary:hover,:root.nd-theme .btn.p:hover{background:#1F4FB8}
+:root.nd-theme .chip,:root.nd-theme .pill,:root.nd-theme .tag{border-radius:20px;font-family:Inter,system-ui,sans-serif}
+:root.nd-theme table th{font-size:12px;font-weight:600;color:#5B6B82;letter-spacing:.02em}
+:root.nd-theme table td{border-color:#EDF1F6}
+:root.nd-theme tbody tr:hover td{background:#F8FAFD}
+:root.nd-theme input:not([type=checkbox]):not([type=radio]),:root.nd-theme select,:root.nd-theme textarea{border-radius:10px;border-color:#D5DCE7}
+:root.nd-theme input:focus,:root.nd-theme select:focus,:root.nd-theme textarea:focus{outline:3px solid #9DB8F0;outline-offset:1px;border-color:#2457D6}
+:root.nd-theme .tabs{background:#FFFFFF;border-bottom-color:#E3E8F0} :root.nd-theme .tabs button{font-family:Inter,system-ui,sans-serif} :root.nd-theme .tabs button.on{background:#EEF3FD;color:#1F4FB8}
+:root.nd-theme .banner,:root.nd-theme .note{border-radius:12px}
+:root.nd-theme a{color:#2457D6} :root.nd-theme a:hover{color:#163C9E}
 </style>
+<script>/* new design: a super admin who switched the new desk on sees every page inside the CRM in the new look */
+(function () { function on(v) { document.documentElement.classList.toggle('nd-theme', !!v); }
+  try { if (/[?&]embed=1/.test(location.search) && localStorage.getItem('sml_newdesk') === '1') on(1); } catch (e) { /* private mode */ }
+  window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.sml === 1 && e.data.ndTheme != null) on(e.data.ndTheme); }); })();
+</script>
 </head>
 <body>
 <div id="app"></div>
