@@ -2248,7 +2248,7 @@ function ndSwitch() { if (!B || !ndAllowed(B.me, B.viewer, '1')) return null; re
    The rules stay saved in the website's database. The server passes each change to sortmyliving.com and records who made it.
    Uses the page's el, btn, toast, render, server, TOKEN, DEV and S. */
 const SUP = { tab: 'suppliers', data: null, busy: false, err: '', pending: null, ruleForm: { place: '', provider: 'uhomes', on: 'off' },
-  homes: null, hq: { q: '', city: '', provider: '', showing: '', page: 1 }, sel: {}, health: null, hf: { check: '', city: '', live: true, page: 1 }, log: null };
+  homes: null, hq: { q: '', city: '', provider: '', showing: '', page: 1 }, sel: {}, health: null, hf: { check: '', city: '', provider: '', live: true, page: 1 }, log: null };
 const SUP_NAME = { amber: 'Amber', uhomes: 'uhomes' };
 const SUP_NOTE = { amber: 'Main supplier. Offers, cashback and Amber’s ranking come with its feed.', uhomes: 'Off by default. Before switching it on: rotate the uhomes key and get SML’s tracking code (xcode) from uhomes.' };
 const supNum = (n) => Number(n || 0).toLocaleString('en-IN');
@@ -2258,7 +2258,7 @@ async function supCall(name, args, okMsg) {
 }
 async function supLoad() { SUP.busy = true; SUP.err = ''; render(); try { const r = await server('bApi', [TOKEN, DEV, 'supplyGet', {}, null]); if (r.ok) SUP.data = r.data; else SUP.err = r.error; } catch (e) { SUP.err = 'Could not reach the server.'; } SUP.busy = false; render(); }
 async function supHomes() { SUP.homes = 'loading'; render(); const d = await supCall('supplyHomes', SUP.hq); SUP.homes = d || { rows: [], total: 0, page: 1, pageSize: 50, failed: true }; render(); }
-async function supHealth() { SUP.health = 'loading'; render(); const d = await supCall('supplyHealth', { check: SUP.hf.check, country: SUP.hf.city.split('|')[0] || '', city: SUP.hf.city.split('|')[1] || '', live: SUP.hf.live, page: SUP.hf.page }); SUP.health = d || { failed: true }; render(); }
+async function supHealth() { SUP.health = 'loading'; render(); const d = await supCall('supplyHealth', { provider: SUP.hf.provider, check: SUP.hf.check, country: SUP.hf.city.split('|')[0] || '', city: SUP.hf.city.split('|')[1] || '', live: SUP.hf.live, page: SUP.hf.page }); SUP.health = d || { failed: true }; render(); }
 async function supLog() { SUP.log = 'loading'; render(); const d = await supCall('supplyLog', { limit: 150 }); SUP.log = d || []; render(); }
 
 /* every change is previewed first: how many homes would hide, show or change supplier; Apply makes it */
@@ -2358,18 +2358,28 @@ function supHomesTab() {
 function supHealthTab() {
   if (SUP.health === null) { supHealth(); return el('p', { class: 'muted', text: 'Loading...' }); }
   const d = SUP.health, f = SUP.hf;
-  const intro = el('p', { class: 'small muted', text: 'Read only for now: these checks hide nothing yet. Once you have looked through them, the "Hide" checks can switch on and hide those homes automatically after each sync (never deleted). Sold-out homes with leases next year are not dead. Results refresh every 6 hours.' });
+  const intro = el('p', { class: 'small muted', text: 'Click a supplier to see only its homes. Read only for now: these checks hide nothing yet. Once you have looked through them, the "Hide" checks can switch on and hide those homes automatically after each sync (never deleted). Sold-out homes with leases next year are not dead. Results refresh every 6 hours.' });
   if (d === 'loading') return [intro, el('p', { class: 'muted', text: 'Loading... (the first run reads every home and can take a minute)' })];
   if (d.failed) return [intro, el('p', { class: 'muted', text: 'Could not load the health checks.' })];
   const reload = () => { f.page = 1; supHealth(); };
   const lab = {}; (d.checks || []).forEach((c) => { lab[c.id] = c.label; });
-  const stats = el('div', { class: 'stats' }, [['Homes checked', d.total], ['Live now', d.liveTotal], ['Live homes the Hide checks would hide', d.wouldHide]].map(([k, v]) => el('div', { class: 'stat' }, el('span', { class: 'k', text: k }), el('b', { text: supNum(v) }))));
+  const provs = (d.providers || []).filter((p) => p.total);
+  const stats = el('div', { class: 'stats', style: { gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' } }, provs.map((p) =>
+    el('button', { type: 'button', class: 'stat', style: { textAlign: 'left', cursor: 'pointer', outline: f.provider === p.provider ? '2px solid var(--brand)' : null }, 'aria-pressed': f.provider === p.provider ? 'true' : 'false', onclick: () => { f.provider = f.provider === p.provider ? '' : p.provider; f.live = !!(f.provider === 'amber' || !f.provider); reload(); } },
+      el('div', { class: 'row', style: { justifyContent: 'space-between', alignItems: 'center' } }, el('b', { style: { fontSize: '17px' }, text: SUP_NAME[p.provider] || p.provider }), el('span', { class: 'chip', text: p.live ? 'Live on site' : 'Hidden on site' })),
+      el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px', marginTop: '8px' } },
+        [['Checked', p.total], ['Fail a check', p.flagged], ['Would hide', p.wouldHide]].map(([k, v]) => el('div', null, el('span', { class: 'k', text: k }), el('b', { style: { fontSize: '20px', display: 'block' }, text: supNum(v) })))),
+      el('div', { class: 'small muted', style: { marginTop: '6px' }, text: p.total ? Math.round(p.flagged * 100 / p.total) + '% of its homes fail at least one check' : '' }))));
+  const supCols = provs.map((p) => p.provider);
   const checks = el('section', { class: 'card', style: { padding: 0, overflow: 'hidden', marginTop: '10px' } }, el('div', { class: 'table-wrap' }, el('table', { class: 't' },
-    el('thead', null, el('tr', null, ['Check', 'Live homes', 'Already hidden', 'Later', ''].map((h) => el('th', { text: h })))),
-    el('tbody', null, (d.checks || []).map((c) => el('tr', { class: f.check === c.id ? 'on' : null }, el('td', { text: c.label }), el('td', { text: supNum(c.live) }), el('td', { text: supNum(c.hidden) }), el('td', { text: c.action === 'hide' ? 'Hide' : 'Review list' }),
-      el('td', { style: { textAlign: 'right' } }, c.live ? btn(f.check === c.id ? 'Show all' : 'See homes', () => { f.check = f.check === c.id ? '' : c.id; reload(); }, 'sm') : null)))))));
+    el('thead', null, el('tr', null, ['Check'].concat(supCols.map((k) => (SUP_NAME[k] || k) + (provs.find((p) => p.provider === k).live ? ' (live)' : ' (hidden)')), ['Later', '']).map((h) => el('th', { text: h })))),
+    el('tbody', null, (d.checks || []).map((c) => el('tr', { class: f.check === c.id ? 'on' : null }, el('td', { text: c.label }),
+      supCols.map((k) => { const n = ((c.byProvider || {})[k] || {}); const v = (n.live || 0) + (n.hidden || 0); return el('td', { style: { fontWeight: v ? '600' : '400', color: v ? null : 'var(--muted)' }, text: supNum(v) }); }),
+      el('td', { text: c.action === 'hide' ? 'Hide' : 'Review list' }),
+      el('td', { style: { textAlign: 'right' } }, (c.live + c.hidden) ? btn(f.check === c.id ? 'Show all' : 'See homes', () => { f.check = f.check === c.id ? '' : c.id; if (f.check && !c.live) f.live = false; reload(); }, 'sm') : null)))))));
   const feed = (d.feedProblems || []).length ? el('div', { class: 'card', style: { marginTop: '10px', background: 'var(--warn-soft)' } }, el('b', { text: 'Feed problems: nothing would be hidden in these cities' }),
-    el('ul', null, d.feedProblems.map((x) => el('li', { text: x.key.replace(/\|/g, ' · ') + ': ' + x.fresh + ' of ' + x.total + ' came in the latest sync' })))) : null;
+    el('ul', null, d.feedProblems.map((x) => { const [pv, cc, ct] = x.key.split('|'); return el('li', { text: (SUP_NAME[pv] || pv) + ': ' + ct.charAt(0) + ct.slice(1).toLowerCase().replace(/-/g, ' ') + ', ' + cc + ' (' + x.fresh + ' of ' + x.total + ' homes came in the latest sync)' }); }))) : null;
+  const supOpts = el('select', { class: 'in', style: { width: 'auto' }, 'aria-label': 'Supplier', onchange: (e) => { f.provider = e.target.value; reload(); } }, [['', 'All suppliers']].concat(provs.map((p) => [p.provider, SUP_NAME[p.provider] || p.provider])).map(([k, t]) => el('option', { value: k, text: t, selected: f.provider === k })));
   const cityOpts = el('select', { class: 'in', style: { width: 'auto', minWidth: '220px' }, 'aria-label': 'City', onchange: (e) => { f.city = e.target.value; reload(); } }, el('option', { value: '', text: 'All cities' }), (d.cities || []).map((c) => el('option', { value: c.countryCode + '|' + c.cityCode, text: c.city + ', ' + c.countryCode + ' (' + c.flagged + ' flagged)', selected: f.city === c.countryCode + '|' + c.cityCode })));
   const h = d.homes || { data: [], total: 0, page: 1, pageSize: 100 }, pages = Math.max(1, Math.ceil(h.total / h.pageSize));
   const list = el('section', { class: 'card', style: { padding: 0, overflow: 'hidden', marginTop: '10px' } }, el('div', { class: 'table-wrap' }, el('table', { class: 't' },
@@ -2377,7 +2387,7 @@ function supHealthTab() {
     el('tbody', null, (h.data || []).map((x) => el('tr', null, el('td', null, el('a', { href: 'https://www.sortmyliving.com/property/' + x.slug, target: '_blank', rel: 'noopener noreferrer', text: x.title })), el('td', { text: SUP_NAME[x.provider] || x.provider }), el('td', { text: x.city + ', ' + x.countryCode }),
       el('td', { text: x.live ? (x.wouldHide ? 'Live (would hide)' : 'Live') : 'Hidden' }), el('td', { class: 'small', text: x.checks.map((c) => lab[c] || c).join(' · ') })))))));
   return [intro, stats, feed, checks,
-    el('div', { style: { display: 'flex', marginTop: '14px', gap: '12px', alignItems: 'center', flexWrap: 'wrap' } }, el('h3', { style: { margin: 0 }, text: (f.check ? lab[f.check] : 'Flagged homes') + ' (' + supNum(h.total) + ')' }), cityOpts,
+    el('div', { style: { display: 'flex', marginTop: '14px', gap: '12px', alignItems: 'center', flexWrap: 'wrap' } }, el('h3', { style: { margin: 0 }, text: (f.check ? lab[f.check] : 'Flagged homes') + ' (' + supNum(h.total) + ')' }), supOpts, cityOpts,
       el('label', { class: 'small' }, el('input', { type: 'checkbox', checked: f.live, onchange: (e) => { f.live = e.target.checked; reload(); } }), ' Live homes only')),
     h.total ? list : el('p', { class: 'muted', text: 'Nothing flagged here.' }),
     el('div', { class: 'row', style: { marginTop: '10px', alignItems: 'center', gap: '8px' } }, el('span', { class: 'small muted', text: 'Page ' + h.page + ' of ' + pages + ' · checked ' + String(d.ranAt || '').slice(0, 16).replace('T', ' ') + ' UTC' }),
