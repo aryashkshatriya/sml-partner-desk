@@ -311,6 +311,21 @@ body.nd .btn.primary{background:#2457D6;border-color:#2457D6} body.nd .btn{borde
 .nd-askr{display:flex;flex-direction:column;gap:3px;background:#E8F6EE;border-radius:10px;padding:10px 12px;font-size:14px;margin:6px 0} .nd-askr b{color:#1C6B3E}
 
 .nd-tog{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #EDF1F6;cursor:pointer} .nd-tog input{width:20px;height:20px;margin-top:2px} .nd-tog span{display:flex;flex-direction:column;gap:2px}
+
+/* colours (13 Dec): every stage and reason has one colour; light tint, solid when chosen */
+.nd-cc{background:var(--t);color:var(--c)} .nd-av.nd-cc{background:var(--t);color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.nd-tap.nd-ct{background:var(--t);border-color:transparent;color:var(--c)} .nd-tap.nd-ct:hover{border-color:var(--c)}
+.nd-tap.nd-ct[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#FFFFFF;box-shadow:0 2px 8px rgba(15,35,64,.18)}
+.nd-steps li.done i{background:var(--c,#2457D6);opacity:.45} .nd-steps li.on i{background:var(--c,#2457D6);height:8px;margin-top:-1px} .nd-steps li.on{color:var(--c,#1F4FB8)}
+.nd-fact{display:flex;gap:10px;align-items:flex-start} .nd-fact>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.nd-fi{width:30px;height:30px;flex:none;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--c);background:color-mix(in srgb,var(--c) 12%,#FFFFFF)}
+.nd-fi .nd-ico{width:16px;height:16px}
+.nd-h2i{display:flex;align-items:center;gap:10px} .nd-tile{width:32px;height:32px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--t);color:var(--c)} .nd-tile .nd-ico{width:17px;height:17px}
+.nd-detail .detail .tl li.h-miss:before{border-color:#C2560C;background:#FFF1E3} .nd-detail .detail .tl li.h-reply:before{border-color:#1C7C45;background:#E5F5EB}
+.nd-detail .detail .tl li.h-ask:before{border-color:#6D3FD1;background:#F0EBFD} .nd-detail .detail .tl li.h-homes:before{border-color:#0E8A7A;background:#E3F6F2}
+.nd-detail .detail .tl li.h-booked:before{border-color:#1C7C45;background:#1C7C45} .nd-detail .detail .tl li.h-lost:before{border-color:#B42323;background:#FDECEC}
+.nd-detail .detail .tl li.h-sys:before{border-color:#C5CEDC;background:#F1F4F9} .nd-detail .detail .tl li.h-spoke:before{border-color:#2457D6;background:#EAF1FE}
+.nd-del{border-color:#E7A3A3 !important;color:#B42323 !important;background:#FFFFFF !important} .nd-del:hover{background:#FDECEC !important}
 /* New design (approved 11 Dec), applied to every page inside the CRM when a super admin has switched the new desk on. Scoped to :root.nd-theme so nobody else is affected. */
 :root.nd-theme{color-scheme:light;
   --paper:#F5F7FB;--surface:#FFFFFF;--sunk:#EEF1F6;--ink:#0F2340;--ink-2:#4A5A72;--line:#E3E8F0;--line-2:#D5DCE7;
@@ -1142,7 +1157,7 @@ function makeShareUI(ad) {
 
 "use strict";
 /* Sort My Living B2C Desk, live page: talks to the SML server function; no data is held in the page beyond what the signed-in person may see. Built from the preview: Reps see their own students (routed by country), managers see everyone, the super admin sets up people. */
-function el(tag, props) { const n = document.createElement(tag); if (props) for (const k in props) { const v = props[k]; if (v == null || v === false) continue; if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (k === 'style') Object.assign(n.style, v); else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), v); else if (['value', 'checked', 'disabled', 'selected'].includes(k)) n[k] = v; else n.setAttribute(k, v === true ? '' : v); } for (let i = 2; i < arguments.length; i++) add(n, arguments[i]); return n; }
+function el(tag, props) { const n = document.createElement(tag); if (props) for (const k in props) { const v = props[k]; if (v == null || v === false) continue; if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (k === 'style') { for (const s in v) { if (s.slice(0, 2) === '--') n.style.setProperty(s, v[s]); else n.style[s] = v[s]; } } else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), v); else if (['value', 'checked', 'disabled', 'selected'].includes(k)) n[k] = v; else n.setAttribute(k, v === true ? '' : v); } for (let i = 2; i < arguments.length; i++) add(n, arguments[i]); return n; }
 function add(n, c) { if (c == null || c === false) return; if (Array.isArray(c)) c.forEach((x) => add(n, x)); else n.append(c.nodeType ? c : document.createTextNode(String(c))); }
 const DAY = 864e5, NOW = () => Date.now();
 const S = { as: '', gate: 'load', email: '', msg: '', view: 'leads', filter: 'All', q: '', rep: 'all', country: 'all', source: 'all', open: null, status: null, form: null, uform: null, imp: false, toast: '', bad: false };
@@ -1978,7 +1993,11 @@ const ndSeesTotals = () => ['super', 'manager'].includes(B.me.role);
 const ND_TONE = { New: 'gray', Contacted: 'gray', 'Did Not Pickup': 'amber', 'Options Shared': 'blue', 'Property Shortlisted': 'teal', 'Application Submitted': 'teal', 'Booking Confirmed': 'green', Lost: 'red', 'On Hold': 'amber' };
 const ND_STEPS = ['New', 'Contacted', 'Options Shared', 'Property Shortlisted', 'Application Submitted', 'Booking Confirmed'];
 const ndChip = (t, k) => el('span', { class: 'nd-chip ' + (k || 'gray'), text: t });
-const ndStage = (s) => ndChip(s === 'Property Shortlisted' ? 'Shortlisted' : s, ND_TONE[s] || 'gray');
+/* one colour per stage, used everywhere (chip, buttons, progress bar, avatar), and one per ask reason */
+const ND_SC = { New: ['#475569', '#F1F5F9'], Contacted: ['#2457D6', '#EAF1FE'], 'Did Not Pickup': ['#C2560C', '#FFF1E3'], 'Options Shared': ['#0E8A7A', '#E3F6F2'], 'Property Shortlisted': ['#6D3FD1', '#F0EBFD'], 'Application Submitted': ['#4338CA', '#EAE9FC'], 'Booking Confirmed': ['#1C7C45', '#E5F5EB'], 'On Hold': ['#A16207', '#FEF6DC'], Lost: ['#B42323', '#FDECEC'] };
+const ND_RC = { price: ['#B42323', '#FDECEC'], elsewhere: ['#C2560C', '#FFF1E3'], budget: ['#A16207', '#FEF6DC'], quiet: ['#475E86', '#ECF1F8'], parents: ['#0E8A7A', '#E3F6F2'], docs: ['#4338CA', '#EAE9FC'], other: ['#2457D6', '#EAF1FE'] };
+const ndCol = (c) => c ? { '--c': c[0], '--t': c[1] } : null;
+const ndStage = (s) => el('span', { class: 'nd-chip nd-cc', style: ndCol(ND_SC[s] || ND_SC.New), text: s === 'Property Shortlisted' ? 'Shortlisted' : s === 'Booking Confirmed' ? 'Booked' : s === 'Lost' ? 'Not going ahead' : s });
 function ndAv(name, k) { const i = String(name || '?').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || '?'; return el('span', { class: 'nd-av ' + (k || ''), 'aria-hidden': 'true', text: i }); }
 function ndKpi(label, value, note, tone, onclick) { return el(onclick ? 'button' : 'div', { class: 'nd-kpi ' + (tone || ''), type: onclick ? 'button' : null, onclick: onclick || null }, el('span', { class: 'k', text: label }), el('b', { text: String(value) }), note ? el('span', { class: 'n', text: note }) : null); }
 function ndHead(title, sub, right) { return el('div', { class: 'nd-head' }, el('div', null, el('h1', { text: title }), sub ? el('p', { text: sub }) : null), right ? el('div', { class: 'nd-row' }, right) : null); }
@@ -1995,7 +2014,7 @@ function ndWhy(l) {
   return null;
 }
 /* one student card in a call list: who, why now, where things stand, the last thing that happened, and one-tap actions */
-const ND_ICO = { pin: 'M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5', cap: 'M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5', clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.8.7a2 2 0 0 1 1.7 2z', home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', note: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' };
+const ND_ICO = { wallet: 'M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4', cal: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 2v4M8 2v4M3 10h18', link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7', inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1', user: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8', bolt: 'M13 2 3 14h9l-1 8 10-12h-9l1-8z', help: 'M7.9 20A9 9 0 1 0 4 16.1L2 22zM12 8v4M12 16h.01', hist: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l4 2', pin: 'M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5', cap: 'M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5', clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.8.7a2 2 0 0 1 1.7 2z', home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', note: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' };
 function ndIco(n) { const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'); g.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('class', 'nd-ico'); const p = document.createElementNS(ns, 'path'); p.setAttribute('d', ND_ICO[n]); g.append(p); return g; }
 const ndMeta = (icon, text) => text ? el('span', { class: 'nd-meta' }, ndIco(icon), el('span', { text })) : null;
 function ndLast(l) { const t = (l.timeline || []).slice().reverse().find((e) => e && e.text && !/^(Given to|Reassigned|Lead received|Stage set back)/.test(e.text)); return t ? t : null; }
@@ -2070,7 +2089,7 @@ const ndRepliesN = () => B.leads.filter((l) => (l.asks || []).some((x) => (x.sta
 const ndAgo = (t) => { const m = Math.round((NOW() - t) / 6e4); return m < 60 ? Math.max(1, m) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + (Math.round(m / 1440) === 1 ? ' day ago' : ' days ago'); };
 function ndAskCard(l, can) {
   if (!l.partnerId || !can || l.status === 'Booking Confirmed' || l.status === 'Lost') return null;
-  const head = (sub) => el('div', { class: 'nd-sec-h' }, el('h2', { text: 'Ask ' + (l.partner || 'the Partner') + ' for Help' }), el('span', { class: 'nd-sm', text: sub }));
+  const head = (sub) => el('div', { class: 'nd-sec-h' }, el('h2', { class: 'nd-h2i' }, el('span', { class: 'nd-tile', style: { '--c': '#6D3FD1', '--t': '#F0EBFD' } }, ndIco('help')), 'Ask ' + (l.partner || 'the Partner') + ' for Help'), el('span', { class: 'nd-sm', text: sub }));
   const open = ndAskOpen(l), rep = ndAskReplied(l);
   if (rep) {
     if (!rep.seen && !S.askSeen) { S.askSeen = true; api('pushSeen', { id: l.id, ask: rep.id }); }
@@ -2085,7 +2104,7 @@ function ndAskCard(l, can) {
   const F = S.askF && S.askF.id === l.id ? S.askF : (S.askF = { id: l.id, reason: PUSH.why(l) || '', msg: '', busy: false });
   const mailOff = B.pushCfg && !B.pushCfg.pushMail;
   return el('section', { class: 'nd-card nd-pask' }, head('They see it in their portal and reply in one tap' + (mailOff ? ' (partner emails are off)' : '')),
-    el('div', { class: 'nd-row' }, PUSH.REASONS.map((r) => el('button', { type: 'button', class: 'nd-tap' + (F.reason === r.k ? '' : ''), 'aria-pressed': F.reason === r.k ? 'true' : 'false', title: r.hint, onclick: () => { F.reason = r.k; render(); } }, r.t + (PUSH.why(l) === r.k ? ' · likely' : '')))),
+    el('div', { class: 'nd-row' }, PUSH.REASONS.map((r) => el('button', { type: 'button', class: 'nd-tap nd-ct', style: ndCol(ND_RC[r.k]), 'aria-pressed': F.reason === r.k ? 'true' : 'false', title: r.hint, onclick: () => { F.reason = r.k; render(); } }, r.t + (PUSH.why(l) === r.k ? ' · likely' : '')))),
     el('textarea', { class: 'in', id: 'ask_msg', rows: 3, placeholder: 'What happened, and the one thing that would help. For example: "The studio he shortlisted goes up by £20 a week on Friday. A call from you this week can lock the lower price."', value: F.msg, oninput: (e) => { F.msg = e.target.value; } }),
     el('div', { class: 'nd-row', style: { justifyContent: 'space-between' } },
       btn(F.busy ? 'Writing…' : '✨ Write It for Me', async () => { if (!F.reason) { toast('Choose why you need their help first.', true); return; } F.busy = true; render(); const r = await api('pushDraft', { id: l.id, reason: F.reason }); F.busy = false; if (r && r.msg) F.msg = r.msg; render(); }, 'sm'),
@@ -2113,22 +2132,29 @@ function ndReplies() {
     grp.filter((g) => g[1].length).map(([t, xs]) => el('section', { class: 'nd-card' }, el('div', { class: 'nd-sec-h' }, el('h2', { text: t + ' (' + xs.length + ')' })), xs.map(card))),
     rows.length ? null : el('section', { class: 'nd-card' }, el('p', { class: 'nd-sm', text: 'No asks yet. Open a student from a consultancy and use "Ask the Partner for Help".' })), cfg];
 }
+/* colour the history by what happened, and put Delete at the very bottom in red */
+function ndColourHistory(d) {
+  d.querySelectorAll('.tl li').forEach((li) => { const t = li.textContent || ''; const k = /Did not pick up|did not pick|not pick|no response|not answer/i.test(t) ? 'miss' : /Partner replied/i.test(t) ? 'reply' : /Asked .* for help/i.test(t) ? 'ask' : /shared|homes sent|options/i.test(t) ? 'homes' : /Booking Confirmed|booked/i.test(t) ? 'booked' : /^(.*)(Given to|Reassigned|Lead received|Enquiry received|Stage set back|Assigned)/i.test(t) ? 'sys' : /Lost|not going ahead/i.test(t) ? 'lost' : 'spoke'; li.classList.add('h-' + k); });
+  const del = Array.from(d.querySelectorAll('button')).find((b) => /Delete this student/.test(b.textContent)); if (del) { del.classList.add('nd-del'); const row = del.parentNode; row.remove(); d.append(row); }
+  return d;
+}
 function ndStudent(l) {
   const idx = ND_STEPS.indexOf(l.status === 'Did Not Pickup' ? 'Contacted' : l.status);
-  const stepper = el('ol', { class: 'nd-steps', 'aria-label': 'Stage' }, ND_STEPS.map((s, i) => el('li', { class: i < idx ? 'done' : i === idx ? 'on' : '' }, el('i'), el('span', { text: s === 'Property Shortlisted' ? 'Shortlisted' : s === 'Application Submitted' ? 'Applied' : s === 'Booking Confirmed' ? 'Booked' : s }))));
+  const sc = ND_SC[l.status === 'Did Not Pickup' ? 'Contacted' : l.status] || ND_SC.New;
+  const stepper = el('ol', { class: 'nd-steps', style: ndCol(sc), 'aria-label': 'Stage' }, ND_STEPS.map((s, i) => el('li', { class: i < idx ? 'done' : i === idx ? 'on' : '' }, el('i'), el('span', { text: s === 'Property Shortlisted' ? 'Shortlisted' : s === 'Application Submitted' ? 'Applied' : s === 'Booking Confirmed' ? 'Booked' : s }))));
   const can = isMgr() || l.rep === B.me.id;
-  const tap = (t, call, status, k) => el('button', { class: 'nd-tap ' + (k || ''), type: 'button', 'aria-pressed': (S.call === call && (status == null ? !S.status : S.status === status)) ? 'true' : 'false', onclick: () => { S.call = call; S.status = status || null; render(); const n = document.getElementById('ld_note'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus(); } } }, t);
+  const tap = (t, call, status, k) => el('button', { class: 'nd-tap nd-ct', style: ndCol(ND_SC[call === 'missed' ? 'Did Not Pickup' : status || 'Contacted']), type: 'button', 'aria-pressed': (S.call === call && (status == null ? !S.status : S.status === status)) ? 'true' : 'false', onclick: () => { S.call = call; S.status = status || null; render(); const n = document.getElementById('ld_note'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus(); } } }, t);
   return [
     el('div', { class: 'nd-crumb' }, el('button', { class: 'nd-back', type: 'button', onclick: () => { S.open = null; S.status = null; S.call = null; render(); } }, '← Back'), el('span', { class: 'nd-sm', text: l.id + (l.pref ? ' · ' + (l.partner || 'partner') + ' no. ' + l.pref : '') })),
-    el('section', { class: 'nd-card nd-hero' }, el('div', { class: 'nd-row', style: { justifyContent: 'space-between', alignItems: 'flex-start' } }, el('div', { class: 'nd-row', style: { flexWrap: 'nowrap' } }, ndAv(l.student, 'blue big'), el('div', null, el('h1', { text: l.student }), el('div', { class: 'nd-row' }, ndStage(l.status), ndWhy(l), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, PUSH.why(l) ? ndChip('Likely: ' + PUSH.reasonOf(PUSH.why(l)).t, 'purple') : null, l.calls && l.calls.missed ? ndChip(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'amber') : null))),
+    el('section', { class: 'nd-card nd-hero' }, el('div', { class: 'nd-row', style: { justifyContent: 'space-between', alignItems: 'flex-start' } }, el('div', { class: 'nd-row', style: { flexWrap: 'nowrap' } }, el('span', { class: 'nd-av big nd-cc', style: ndCol(sc), 'aria-hidden': 'true', text: String(l.student || '?').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() }), el('div', null, el('h1', { text: l.student }), el('div', { class: 'nd-row' }, ndStage(l.status), ndWhy(l), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, PUSH.why(l) ? el('span', { class: 'nd-chip nd-cc', style: ndCol(ND_RC[PUSH.why(l)]), text: 'Likely: ' + PUSH.reasonOf(PUSH.why(l)).t }) : null, l.calls && l.calls.missed ? ndChip(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'amber') : null))),
       el('div', { class: 'nd-row' }, l.phone ? waBtn(l, 'WhatsApp') : null)),
       l.phone || l.email ? el('div', { class: 'nd-contact' }, l.phone ? phoneLine(l) : null, l.email ? el('span', { class: 'nd-sm', text: l.email }) : null) : null,
       stepper,
-      el('div', { class: 'nd-facts' }, [['Going to', [l.city, l.country].filter(Boolean).join(', ')], ['University', l.uni], ['Intake', l.intake], ['Budget', l.budget], ['Room', l.room], ['Source', l.source === 'Consultancy' ? (l.partner || 'Consultancy') + (l.counsellor ? ' · ' + l.counsellor : '') : l.source], ['Received', l.received ? fmt(l.received) : ''], ['Rep', l.repName || (l.held ? 'With managers' : 'Not claimed')], ['Next follow-up', l.nextAt ? fmtDT(l.nextAt) : 'None']].filter((x) => x[1]).map(([k, v]) => el('div', null, el('span', { class: 'nd-sm', text: k }), el('b', { text: v }))))),
+      el('div', { class: 'nd-facts' }, [['Going to', [l.city, l.country].filter(Boolean).join(', '), 'pin', '#2457D6'], ['University', l.uni, 'cap', '#6D3FD1'], ['Intake', l.intake, 'cal', '#0E8A7A'], ['Budget', l.budget, 'wallet', '#1C7C45'], ['Room', l.room, 'home', '#A16207'], ['Source', l.source === 'Consultancy' ? (l.partner || 'Consultancy') + (l.counsellor ? ' · ' + l.counsellor : '') : l.source, 'link', '#0E8A7A'], ['Received', l.received ? fmt(l.received) : '', 'inbox', '#475569'], ['Rep', l.repName || (l.held ? 'With managers' : 'Not claimed'), 'user', '#2457D6'], ['Next follow-up', l.nextAt ? fmtDT(l.nextAt) : 'None', 'clock', !l.nextAt ? '#C2560C' : l.nextAt < NOW() ? '#B42323' : l.nextAt < dayStart(NOW()) + 864e5 ? '#C2560C' : '#1C7C45']].filter((x) => x[1]).map(([k, v, ic, c]) => el('div', { class: 'nd-fact', style: { '--c': c } }, el('span', { class: 'nd-fi' }, ndIco(ic)), el('span', null, el('span', { class: 'nd-sm', text: k }), el('b', { text: v, style: k === 'Next follow-up' ? { color: c } : null })))))),
     ndAskCard(l, can),
-    can ? el('section', { class: 'nd-card' }, el('div', { class: 'nd-sec-h' }, el('h2', { text: 'Log what happened' }), el('span', { class: 'nd-sm', text: 'One tap, then add your note below. A missed call never changes the stage.' })),
+    can ? el('section', { class: 'nd-card' }, el('div', { class: 'nd-sec-h' }, el('h2', { class: 'nd-h2i' }, el('span', { class: 'nd-tile', style: { '--c': '#2457D6', '--t': '#EAF1FE' } }, ndIco('bolt')), 'Log What Happened'), el('span', { class: 'nd-sm', text: 'One tap, then add your note below. A missed call never changes the stage.' })),
       el('div', { class: 'nd-row' }, tap('Didn\'t pick up', 'missed', null, 'amber'), tap('Spoke, interested', 'picked', null), tap('Shared homes', 'picked', 'Options Shared'), tap('Shortlisted', 'picked', 'Property Shortlisted'), tap('Booked', 'picked', 'Booking Confirmed', 'green'), tap('On hold', 'picked', 'On Hold'), tap('Not going ahead', 'picked', 'Lost', 'red'))) : null,
-    el('div', { class: 'nd-detail' }, el('div', { class: 'nd-sec-h', style: { padding: '0 4px 8px' } }, el('h2', { text: 'Notes, follow-up and history' })), detail(l))
+    el('div', { class: 'nd-detail' }, el('div', { class: 'nd-sec-h', style: { padding: '0 4px 8px' } }, el('h2', { class: 'nd-h2i' }, el('span', { class: 'nd-tile', style: { '--c': '#0F2340', '--t': '#E9EDF3' } }, ndIco('hist')), 'Notes, Follow-Up and History')), ndColourHistory(detail(l)))
   ];
 }
 /* the whole new desk: dark menu when the desk is opened on its own (inside the CRM the CRM's own menu does this), top bar, then the page */
