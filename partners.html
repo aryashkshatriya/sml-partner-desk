@@ -1294,6 +1294,57 @@ function vTerms() {
     full,
     el('button', { class: 'pt-out', type: 'button', text: 'Not now, sign me out', onclick: out })));
 }
+/* ---------- WhatsApp (13 Dec, "ChatDesk for partners" v1): shown only where Sort My Living switched it on (S.B.wa). The partner connects its
+   own WhatsApp Business number through Meta's sign-up window, reads and answers its student chats here, and manages its templates. ---------- */
+const PW = { st: null, list: null, chat: null, key: '', tpls: null, sdk: false, es: {}, ru: '', busy: false, draft: '', tplForm: null };
+window.addEventListener('message', (e) => { let h = ''; try { h = new URL(e.origin).hostname; } catch (x) { return; } if (!/(^|\.)facebook\.com$/.test(h)) return; let d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; } if (d && d.type === 'WA_EMBEDDED_SIGNUP') { if (d.data) { PW.es.waba = d.data.waba_id || PW.es.waba; PW.es.phone = d.data.phone_number_id || PW.es.phone; } PW.es.event = d.event; } });
+async function pwCall(name, args) { const r = await call('pApi', S.token, name, args || {}); if (!r || !r.ok) { toast((r && r.error) || 'That did not work. Try again.'); return null; } return r.data; }
+function pwSdk(appId) { if (PW.sdk || !appId) return; PW.sdk = true; window.fbAsyncInit = () => { window.FB.init({ appId, autoLogAppEvents: true, xfbml: false, version: 'v23.0' }); }; const s = document.createElement('script'); s.src = 'https://connect.facebook.net/en_US/sdk.js'; s.async = true; s.defer = true; s.crossOrigin = 'anonymous'; document.body.append(s); }
+function pwConnect() {
+  if (!window.FB) return toast('Meta\'s sign-up is still loading. Try again in a few seconds.');
+  PW.es = {}; PW.ru = '';
+  if (!PW.wrapped) { PW.wrapped = true; const o = window.open; window.open = function (u, ...r) { try { const q = new URL(u, location.href).searchParams.get('redirect_uri'); if (q && /facebook\.com/.test(new URL(u, location.href).hostname)) PW.ru = q; } catch (x) { /* not a URL */ } return o.call(window, u, ...r); }; }
+  window.FB.login((resp) => { const code = resp && resp.authResponse && resp.authResponse.code; if (!code) { toast(PW.es.event === 'CANCEL' ? 'Connecting was cancelled. Nothing changed.' : 'Meta did not finish. Nothing changed.'); return; }
+    toast('Connecting... keep this page open.'); pwCall('waLink', { code, waba: PW.es.waba || '', phone: PW.es.phone || '', uri: PW.ru || location.href }).then((d) => { if (d) { toast('Connected ' + d.display + '.'); PW.st = null; PW.list = null; render(); } }); },
+  { config_id: PW.st.configId, response_type: 'code', override_default_response_type: true, extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' } });
+}
+const pwWhen = (t) => { if (!t) return ''; const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); };
+function pWhatsApp() {
+  if (!PW.st) { if (!PW.busy) { PW.busy = true; pwCall('waStatus').then((d) => { PW.busy = false; PW.st = d || { error: true }; render(); }); } return el('section', { class: 'card' }, el('h1', { text: 'WhatsApp' }), el('p', { class: 'muted', text: 'Loading...' })); }
+  if (PW.st.error) return el('section', { class: 'card' }, el('h1', { text: 'WhatsApp' }), el('p', { class: 'muted', text: 'WhatsApp is not available for your account yet.' }));
+  if (!PW.st.connected) {
+    pwSdk(PW.st.appId);
+    return el('div', null, el('h1', { text: 'WhatsApp' }),
+      el('section', { class: 'card' }, el('h2', { text: 'Connect your WhatsApp Business number' }),
+        el('p', { text: 'Reply to your students\' WhatsApp messages from this portal, with your team, and keep using the WhatsApp Business app on your phone as usual.' }),
+        el('ol', null, el('li', { text: 'Click Connect WhatsApp and sign in with the Facebook account that manages your business.' }), el('li', { text: 'Choose your business and your WhatsApp Business number.' }), el('li', { text: 'Scan the QR code from the WhatsApp Business app on your phone (Settings > Linked devices / Business platform) and choose whether to share recent chats.' })),
+        el('p', { class: 'small muted', text: 'Your number and your chats stay yours. Your WhatsApp account and its messaging charges are with Meta. Only you see your chats here; Sort My Living sees a chat only when you send a student to us. You can disconnect at any time.' }),
+        btn('Connect WhatsApp', pwConnect, 'primary')));
+  }
+  if (!PW.list) { if (!PW.lbusy) { PW.lbusy = true; pwCall('waList').then((d) => { PW.lbusy = false; PW.list = (d && d.chats) || []; render(); }); } }
+  const open = async (k) => { PW.key = k; PW.chat = null; render(); const d = await pwCall('waChat', { key: k }); PW.chat = d; if (PW.list) PW.list.forEach((x) => { if (x.key === k) x.unread = 0; }); render(); };
+  const send = async () => { const txt = (PW.draft || '').trim(); if (!txt || !PW.chat) return; const d = await pwCall('waSend', { key: PW.chat.key, text: txt }); if (d) { PW.draft = ''; open(PW.chat.key); PW.list = null; } };
+  const list = el('div', { class: 'card', style: { padding: '0' } }, (PW.list || []).length ? PW.list.map((c) => el('button', { class: 'upd', type: 'button', style: { width: '100%', textAlign: 'left', background: c.key === PW.key ? 'var(--sunk,#f1f3f5)' : '' }, onclick: () => open(c.key) },
+      el('b', { text: (c.name || ('+' + c.key)) + (c.unread ? ' (' + c.unread + ')' : '') }), el('div', { class: 'small muted', text: (c.dir === 'out' ? 'You: ' : '') + c.snip }), el('div', { class: 'tiny muted', text: pwWhen(c.t) })))
+    : el('p', { class: 'muted', style: { padding: '14px' }, text: PW.list ? 'No chats yet. Messages your students send to your WhatsApp number appear here.' : 'Loading chats...' }));
+  const chat = PW.chat ? el('div', { class: 'card' }, el('h2', { text: PW.chat.name || ('+' + PW.chat.wa) }), el('div', { class: 'tiny muted', text: '+' + PW.chat.wa }),
+      el('div', { style: { maxHeight: '420px', overflow: 'auto', margin: '10px 0', display: 'flex', flexDirection: 'column', gap: '6px' } }, PW.chat.msgs.map((m) => el('div', { style: { alignSelf: m.dir === 'out' ? 'flex-end' : 'flex-start', maxWidth: '80%', background: m.dir === 'out' ? '#dcf8c6' : 'var(--sunk,#f1f3f5)', borderRadius: '10px', padding: '6px 10px', whiteSpace: 'pre-wrap' } }, el('div', { text: m.text }), el('div', { class: 'tiny muted', text: pwWhen(m.t) + (m.by === 'phone' ? ' · from your phone' : '') })))),
+      PW.chat.open ? el('div', null, el('textarea', { rows: 3, style: { width: '100%' }, placeholder: 'Type a reply', value: PW.draft, oninput: (e) => { PW.draft = e.target.value; } }), btn('Send', send, 'primary'))
+        : el('p', { class: 'small muted', text: 'It has been more than 24 hours since this student last wrote. WhatsApp only allows an approved template now; reply from your phone with a template, or wait for the student to write.' }))
+    : PW.key ? el('div', { class: 'card' }, el('p', { class: 'muted', text: 'Loading...' })) : el('div', { class: 'card' }, el('p', { class: 'muted', text: 'Pick a chat to read and reply.' }));
+  if (PW.tpls == null && !PW.tbusy) { PW.tbusy = true; pwCall('waTemplates').then((d) => { PW.tbusy = false; PW.tpls = (d && d.templates) || []; render(); }); }
+  const f = PW.tplForm;
+  const tpl = el('section', { class: 'card' }, el('h2', { text: 'Message templates' }), el('p', { class: 'small muted', text: 'Templates are the messages you can send to a student after 24 hours. Meta approves each one, usually within a day.' }),
+    (PW.tpls || []).length ? el('table', { class: 'tbl' }, el('tbody', null, PW.tpls.map((x) => el('tr', null, el('td', { text: x.name }), el('td', { text: x.category }), el('td', { text: x.status + (x.reason && x.reason !== 'NONE' ? ' (' + x.reason + ')' : '') }))))) : el('p', { class: 'muted', text: PW.tpls ? 'No templates yet.' : 'Loading...' }),
+    f ? el('div', null, el('input', { placeholder: 'Name, e.g. booking_update', value: f.name, oninput: (e) => { f.name = e.target.value; } }),
+        el('textarea', { rows: 3, style: { width: '100%' }, placeholder: 'Text. Use {{1}}, {{2}} for the parts that change, e.g. Hi {{1}}, your room at {{2}} is confirmed.', value: f.body, oninput: (e) => { f.body = e.target.value; } }),
+        el('input', { placeholder: 'Example values, comma separated, e.g. Riya, iQ Leeds', value: f.ex, oninput: (e) => { f.ex = e.target.value; } }),
+        el('div', { class: 'row' }, btn('Send to Meta for approval', async () => { const d = await pwCall('waTplCreate', { name: f.name, body: f.body, example: f.ex ? f.ex.split(',').map((x) => x.trim()) : [], category: 'UTILITY' }); if (d) { toast('Sent to Meta: ' + d.name + ' (' + d.status + ')'); PW.tplForm = null; PW.tpls = null; render(); } }, 'primary'), btn('Cancel', () => { PW.tplForm = null; render(); })))
+      : btn('+ New template', () => { PW.tplForm = { name: '', body: '', ex: '' }; render(); }));
+  return el('div', null, el('h1', { text: 'WhatsApp' }),
+    el('div', { class: 'small muted', style: { marginBottom: '10px' } }, 'Connected: ' + PW.st.display + (PW.st.name ? ' (' + PW.st.name + ')' : '') + ' · ', el('a', { href: '#', onclick: async (e) => { e.preventDefault(); if (!window.confirm('Disconnect ' + PW.st.display + ' from this portal? Your WhatsApp Business app keeps working.')) return; const d = await pwCall('waDisconnect'); if (d) { PW.st = null; PW.list = null; PW.chat = null; PW.key = ''; PW.tpls = null; toast('Disconnected.'); render(); } }, text: 'Disconnect' })),
+    el('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(220px,1fr) 2fr', gap: '12px' } }, list, chat), tpl);
+}
 function render() {
   const keep = {}; document.querySelectorAll('form .in').forEach((n) => { if (n.id) keep[n.id] = n.value; });
   const app = document.getElementById('app'); app.textContent = '';
@@ -1305,13 +1356,15 @@ function render() {
   const items = [['overview', 'Overview', 'grid', 'Your students and commission at a glance'], ['enquiries', 'Enquiries', 'people', 'Every student you referred and where each one stands'], ['refer', 'Refer a student', 'plus', 'Send us a new student'],
     window.PD_HOMES ? ['inventory', 'Inventory', 'home', 'Find homes and share them with a student on WhatsApp'] : null, ['commission', 'Commission', 'wallet', 'What each booking earns you'], ['agreement', 'Agreement', 'doc', 'Your signed agreement and contact']].filter(Boolean);
   const views = { overview: pOverview, enquiries: pEnquiries, refer: pRefer, inventory: pInventory, commission: pCommission, agreement: pAgreement };
+  if (S.B.wa) { views.whatsapp = pWhatsApp; items.push(['whatsapp', 'WhatsApp', 'chat', 'Your students\' WhatsApp chats, from your own number']); }
   const np = npOn(); document.documentElement.classList.toggle('np', np);
   if (np) Object.assign(views, { action: pAction, analysis: pAnalysisNP, counsellors: pCounsellors });
   const npN = np ? S.B.enquiries.filter((e) => npAsk(e)).length : 0;
   const npGroups = [['Students', [['overview', 'Overview', 'grid', 'Your students and commission at a glance'], ['action', 'Your Action Needed', 'bell', 'Students who need a push from you', npN], ['enquiries', 'Your Students', 'people', 'Every student you referred and where each one stands'], ['refer', 'Refer a Student', 'plus', 'Send us a new student']]],
+    S.B.wa ? ['WhatsApp', [['whatsapp', 'WhatsApp', 'chat', 'Your students\' WhatsApp chats, from your own number']]] : null,
     ['Insights', [['analysis', 'Analysis', 'spark', 'Why your students book, and what to do next']]],
     ['Earnings and Properties', [['commission', 'Commission', 'wallet', 'What each booking earns you'], window.PD_HOMES ? ['inventory', 'Properties', 'home', 'Find properties and share them with a student on WhatsApp'] : null, ['agreement', 'Agreement', 'doc', 'Your signed agreement and contact']].filter(Boolean)],
-    ['Your Team', [['counsellors', 'Your Counsellors', 'team', 'Logins, students and bookings by counsellor']]]].map(([g, its]) => [g, its.filter((it) => npAdmin() || !['commission', 'agreement', 'counsellors'].includes(it[0]))]).filter(([g, its]) => its.length);
+    ['Your Team', [['counsellors', 'Your Counsellors', 'team', 'Logins, students and bookings by counsellor']]]].filter(Boolean).map(([g, its]) => [g, its.filter((it) => npAdmin() || !['commission', 'agreement', 'counsellors'].includes(it[0]))]).filter(([g, its]) => its.length);
   if (np && !npAdmin()) ['commission', 'agreement', 'counsellors'].forEach((k) => { delete views[k]; });
   const ini = (p.name || 'P').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
   const signOut = async () => { await call('pApi', S.token, 'signOut', {}); S.token = null; stash('sml_pp_token', null); try { sessionStorage.removeItem('sml_pp_boot'); } catch (e) { /* ignore */ } S.B = null; S.login = { step: 'email', email: '', msg: '', err: '' }; render(); };
