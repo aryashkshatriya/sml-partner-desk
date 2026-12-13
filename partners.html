@@ -252,6 +252,10 @@ table.genrates th.reg{text-align:left;padding-left:8px} table.genrates td.r{text
 :root.np table.t{width:100%;border-collapse:collapse} :root.np table.t th{font-size:12px;color:#5B6B82;text-align:left;padding:8px;border-bottom:1px solid #E3E8F0} :root.np table.t td{padding:10px 8px;border-bottom:1px solid #EDF1F6;font-size:14px}
 .np-empty{text-align:center;padding:36px}
 @media (max-width:760px){ .np-asks{grid-template-columns:1fr} .np-banner{flex-direction:column;align-items:flex-start} .np-kpis{grid-template-columns:1fr 1fr} .np-ask-h{flex-direction:column} :root.np h1{font-size:22px} .np-org{margin:4px 0 10px} }
+
+.np-wa{font-size:12.5px;font-weight:600;color:#1C7C45;text-decoration:none} .np-wa:hover{text-decoration:underline}
+.np-addrow{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin:8px 0} .np-c.off{opacity:.6}
+@media (max-width:760px){ .np-addrow{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -1174,7 +1178,7 @@ function pOverview() {
   const dl = Object.keys(dest).map((k) => [k, dest[k]]).sort((a, b) => b[1].n - a[1].n).slice(0, 6), top = dl.length ? dl[0][1].n : 1;
   const go = (f) => () => { S.view = 'enquiries'; S.filter = f; S.q = ''; S.who = 'All'; render(); };
   return [
-    el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Hello' + (p.poc ? ', ' + p.poc.split(' ')[0] : '') }), el('div', { class: 'sub', text: p.name + (p.smlPoc ? ' · your Sort My Living contact is ' + p.smlPoc : '') })),
+    el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Hello' + (S.B.me && S.B.me.role === 'counsellor' ? ', ' + S.B.me.name.split(' ')[0] : p.poc ? ', ' + p.poc.split(' ')[0] : '') }), el('div', { class: 'sub', text: p.name + (p.smlPoc ? ' · your Sort My Living contact is ' + p.smlPoc : '') })),
       el('div', { class: 'row' }, el('div', { class: 'seg', role: 'group', 'aria-label': 'Period' }, [[30, '30 days'], [90, '90 days'], [0, 'All time']].map(([v, t]) => el('button', { type: 'button', class: S.period === v ? 'on' : '', 'aria-pressed': String(S.period === v), onclick: () => { S.period = v; render(); }, text: t }))), btn(npOn() ? 'Refer a Student' : 'Refer a student', () => { S.view = 'refer'; render(); }, 'primary'))),
     npOn() ? npBanner() : null,
     el('div', { class: 'stats' }, stat(c.n, 'Enquiries', '', go('All'), delta(c.n, pc.n)), stat(c.progress, 'In progress', 'teal', go('In progress'), delta(c.progress, pc.progress, true)), stat(c.hold, 'On hold', 'warn', go('On hold'), delta(c.hold, pc.hold, true)), stat(c.booked, 'Bookings confirmed', 'good', go('Booked'), delta(c.booked, pc.booked)), stat(c.lost, 'Not booked', 'crit', go('Lost'), delta(c.lost, pc.lost, true))),
@@ -1183,7 +1187,7 @@ function pOverview() {
       el('section', { class: 'card' }, el('h2', { text: npOn() ? 'Latest Updates' : 'Latest updates' }), recent.length ? recent.map((x) => el('button', { class: 'upd', type: 'button', onclick: () => { S.view = 'enquiries'; S.filter = 'All'; S.q = ''; S.who = 'All'; S.open = x.e.id; render(); } },
         el('div', { class: 'row between' }, el('b', { text: x.e.student }), pill(x.e.status === 'Lost' ? 'Not booked' : x.e.status, tone(x.e.status))), el('div', { class: 'small', text: x.u.text }), el('div', { class: 'tiny muted', text: fmt(x.u.t) + ' · ' + [x.e.city, x.e.country].filter(Boolean).join(', ') }))) : el('div', { class: 'empty', text: 'Updates on your students will appear here. Refer your first student to get started.' })),
       el('div', { class: 'stack' },
-        el('section', { class: 'card' }, el('h2', { text: npOn() ? 'Your Commission' : 'Your commission' }),
+        S.B.me && S.B.me.role === 'counsellor' ? null : el('section', { class: 'card' }, el('h2', { text: npOn() ? 'Your Commission' : 'Your commission' }),
           el('div', { class: 'money' }, el('div', null, el('span', { class: 'tiny muted', text: 'Payable' }), el('b', { class: 'num', text: inr(due) })), el('div', null, el('span', { class: 'tiny muted', text: 'Paid so far' }), el('b', { class: 'num', text: inr(paid) }))),
           el('p', { class: 'small muted', text: booked.length + ' confirmed booking' + (booked.length === 1 ? '' : 's') + ' on Plan ' + p.plan + ' of your agreement. Amounts exclude GST.' }),
           el('div', { style: { marginTop: '12px' } }, btn('Open commission statement', () => { S.view = 'commission'; render(); }, 'sm'))),
@@ -1307,7 +1311,8 @@ function render() {
   const npGroups = [['Students', [['overview', 'Overview', 'grid', 'Your students and commission at a glance'], ['action', 'Your Action Needed', 'bell', 'Students who need a push from you', npN], ['enquiries', 'Your Students', 'people', 'Every student you referred and where each one stands'], ['refer', 'Refer a Student', 'plus', 'Send us a new student']]],
     ['Insights', [['analysis', 'Analysis', 'spark', 'Why your students book, and what to do next']]],
     ['Earnings and Properties', [['commission', 'Commission', 'wallet', 'What each booking earns you'], window.PD_HOMES ? ['inventory', 'Properties', 'home', 'Find properties and share them with a student on WhatsApp'] : null, ['agreement', 'Agreement', 'doc', 'Your signed agreement and contact']].filter(Boolean)],
-    ['Your Team', [['counsellors', 'Your Counsellors', 'team', 'Students, bookings and requests by counsellor']]]];
+    ['Your Team', [['counsellors', 'Your Counsellors', 'team', 'Logins, students and bookings by counsellor']]]].map(([g, its]) => [g, its.filter((it) => npAdmin() || !['commission', 'agreement', 'counsellors'].includes(it[0]))]).filter(([g, its]) => its.length);
+  if (np && !npAdmin()) ['commission', 'agreement', 'counsellors'].forEach((k) => { delete views[k]; });
   const ini = (p.name || 'P').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
   const signOut = async () => { await call('pApi', S.token, 'signOut', {}); S.token = null; stash('sml_pp_token', null); try { sessionStorage.removeItem('sml_pp_boot'); } catch (e) { /* ignore */ } S.B = null; S.login = { step: 'email', email: '', msg: '', err: '' }; render(); };
   const first = !S.sideShown; S.sideShown = true;
@@ -1320,8 +1325,8 @@ function render() {
       np ? el('div', { class: 'np-org' }, el('span', { class: 'np-code', text: (p.code || ini) }), el('div', null, el('b', { text: p.name }), el('span', { class: 'tiny muted', text: 'Plan ' + p.plan + ' · ' + S.B.enquiries.length + (S.B.enquiries.length === 1 ? ' student' : ' students') }))) : null,
       np ? el('div', { class: 'np-refer' }, btn('+ Refer a Student', () => go('refer'), 'primary')) : null,
       el('nav', { class: 'ps-nav', 'aria-label': 'Portal sections' }, np ? npGroups.map(([g, its]) => [el('div', { class: 'ps-label', text: g }), its.map(item)]) : [el('div', { class: 'ps-label', text: 'Your portal' }), items.map(item)],
-        el('div', { class: 'ps-label', text: 'Help' }), el('a', { class: 'ps-item', href: 'mailto:partnerships@sortmyliving.com', title: 'Write to the Sort My Living partnerships team' }, picon('mail'), el('span', { class: 't', text: np ? 'Contact Us' : 'Contact us' })), np && p.smlPoc ? el('div', { class: 'np-contact' }, el('span', { class: 'tiny muted', text: 'Your Sort My Living contact' }), el('b', { text: p.smlPoc })) : null),
-      el('div', { class: 'ps-foot' }, el('span', { class: 'av', 'aria-hidden': 'true', text: ini }), el('div', { class: 'who small' }, el('b', { text: p.name }), el('span', { text: 'Partner' })),
+        el('div', { class: 'ps-label', text: 'Help' }), el('a', { class: 'ps-item', href: 'mailto:partnerships@sortmyliving.com', title: 'Write to the Sort My Living partnerships team' }, picon('mail'), el('span', { class: 't', text: np ? 'Contact Us' : 'Contact us' })), np && p.smlPoc ? el('div', { class: 'np-contact' }, el('span', { class: 'tiny muted', text: 'Your Sort My Living Contact' }), el('b', { text: p.smlPoc }), p.smlPhone ? el('a', { class: 'np-wa', href: 'https://wa.me/' + String(p.smlPhone).replace(/\D/g, ''), target: '_blank', rel: 'noopener', text: p.smlPhone + ' · WhatsApp' }) : null) : null),
+      el('div', { class: 'ps-foot' }, el('span', { class: 'av', 'aria-hidden': 'true', text: ini }), el('div', { class: 'who small' }, el('b', { text: S.B.me && S.B.me.role === 'counsellor' ? S.B.me.name : p.name }), el('span', { text: S.B.me && S.B.me.role === 'counsellor' ? 'Counsellor · ' + p.name : 'Partner' })),
         el('button', { class: 'ps-out', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: signOut }, picon('exit')))));
   if (first) setTimeout(() => side.classList.remove('first'), 1200);
   add(app, el('div', { class: 'ps' + (S.pmini ? ' mini' : '') }, side,
@@ -1406,13 +1411,24 @@ function pAnalysisNP() {
     el('section', { class: 'card' }, el('h2', { text: 'Students by Counsellor' }), el('table', { class: 't' }, el('thead', null, el('tr', null, ['Counsellor', 'Referred', 'Booked', 'Conversion'].map((h) => el('th', { text: h })))), el('tbody', null, st.counsellors.map((c) => el('tr', null, el('td', { text: c[0] }), el('td', { class: 'num', text: c[1] }), el('td', { class: 'num', text: c[2] }), el('td', { class: 'num', text: (c[1] ? Math.round(c[2] * 100 / c[1]) : 0) + '%' }))))))
   ];
 }
+const npAdmin = () => !(S.B.me && S.B.me.role === 'counsellor');
 function pCounsellors() {
-  const m = {}; S.B.enquiries.forEach((e) => { const k = e.counsellor || 'No counsellor named'; const x = m[k] = m[k] || { n: 0, b: 0, ask: 0, last: 0 }; x.n++; if (e.booking) x.b++; if (npAsk(e)) x.ask++; x.last = Math.max(x.last, e.received || 0); });
-  const rows = Object.keys(m).map((k) => [k, m[k]]).sort((a, b) => b[1].n - a[1].n);
-  return [npH('Your Counsellors', 'Each counsellor’s students, bookings and open requests. Individual counsellor logins are coming soon; until then, everything is visible to your admin login.'),
-    el('div', { class: 'np-team' }, rows.map(([k, x]) => el('section', { class: 'card np-c' }, el('div', { class: 'row' }, el('span', { class: 'av', text: k.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() }), el('b', { text: k })),
-      el('div', { class: 'np-cn' }, [['Referred', x.n], ['Booked', x.b], ['Need Help', x.ask]].map((v) => el('div', null, el('b', { class: 'num', text: v[1] }), el('span', { class: 'tiny muted', text: v[0] })))),
-      el('div', { class: 'tiny muted', text: 'Last referral: ' + (x.last ? fmt(x.last) : '—') }))))];
+  const team = (S.B.partner.team || []), byName = {}; S.B.enquiries.forEach((e) => { const k = (e.counsellor || 'No counsellor named').trim(); const x = byName[k.toLowerCase()] = byName[k.toLowerCase()] || { name: k, n: 0, b: 0, ask: 0 }; x.n++; if (e.booking) x.b++; if (npAsk(e)) x.ask++; });
+  const stat = (nm) => byName[String(nm || '').trim().toLowerCase()] || { n: 0, b: 0, ask: 0 };
+  const F = NP.tf = NP.tf || { name: '', email: '' };
+  const addOne = async () => { const r = await papi('teamAdd', { name: F.name, email: F.email }); if (r) { NP.tf = { name: '', email: '' }; toast('Added. They can now sign in with their email and a code.'); await load(); } };
+  const setOne = async (m, on) => { if (!on && !confirm('Remove ' + m.name + '’s login? Their students stay with you.')) return; const r = await papi('teamSet', { id: m.id, active: on }); if (r) { toast(on ? 'Login restored.' : 'Login removed.'); await load(); } };
+  const known = new Set(team.map((m) => m.name.trim().toLowerCase()));
+  const others = Object.values(byName).filter((x) => !known.has(x.name.toLowerCase()));
+  const card = (name, x, m) => el('section', { class: 'card np-c' + (m && !m.active ? ' off' : '') }, el('div', { class: 'row between' }, el('div', { class: 'row' }, el('span', { class: 'av', text: name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() }), el('div', null, el('b', { text: name }), el('div', { class: 'tiny muted', text: m ? m.email + (m.active ? ' · can sign in' : ' · login removed') : 'No login yet' }))),
+      m ? btn(m.active ? 'Remove Login' : 'Restore', () => setOne(m, !m.active), 'sm') : name === 'No counsellor named' ? null : btn('Give a Login', () => { F.name = name === 'No counsellor named' ? '' : name; render(); const n = document.getElementById('tm_email'); if (n) n.focus(); }, 'sm')),
+    el('div', { class: 'np-cn' }, [['Referred', x.n], ['Booked', x.b], ['Need Help', x.ask]].map((v) => el('div', null, el('b', { class: 'num', text: v[1] }), el('span', { class: 'tiny muted', text: v[0] })))));
+  return [npH('Your Counsellors', 'Give each counsellor their own login. A counsellor sees only their own students and requests, and can refer new students; commission and your agreement stay with your admin login.'),
+    el('section', { class: 'card np-add' }, el('h2', { text: 'Add a Counsellor' }), el('div', { class: 'np-addrow' },
+      el('input', { class: 'in', id: 'tm_name', placeholder: 'Full name, as you write it on referrals', value: F.name, oninput: (e) => { F.name = e.target.value; } }),
+      el('input', { class: 'in', id: 'tm_email', type: 'email', placeholder: 'Work email', value: F.email, oninput: (e) => { F.email = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') addOne(); } }),
+      btn('Add Counsellor', addOne, 'primary')), el('p', { class: 'tiny muted', text: 'They sign in at the same page with their email and a 6-digit code. No password needed. Sort My Living can also add counsellors for you.' })),
+    el('div', { class: 'np-team' }, team.map((m) => card(m.name, stat(m.name), m)).concat(others.map((x) => card(x.name, x, null))))];
 }
 /* the banner at the top of the Overview */
 function npBanner() {
