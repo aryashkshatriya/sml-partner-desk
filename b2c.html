@@ -406,9 +406,14 @@ var B2C = (function () {
   function words(t) { t = String(t || '').trim(); return t ? t.split(/\s+/).length : 0; }
   /* a note that says something: NOTE_MIN words, not the same word repeated, not a filler phrase */
   function fullNote(t) { t = String(t || '').trim(); var w = t.toLowerCase().split(/\s+/).filter(Boolean), uniq = {}; w.forEach(function (x) { uniq[x.replace(/[^a-z0-9]/g, '')] = 1; }); return w.length >= NOTE_MIN && Object.keys(uniq).length >= Math.ceil(NOTE_MIN / 2) && !FILLER.test(t.toLowerCase().replace(/[^a-z\/ ]/g, '').trim()); }
-  function newLead(d, a, by, now) {
-    var student = str(a.student, 80), phone = str(a.phone, 30); if (!student || phone.replace(/\D/g, '').length < 7) fail('Add the student\'s name and a phone number.');
-    var email = str(a.email, 120).toLowerCase(); if (email && !emailOk(email)) fail('That email does not look right.');
+  function newLead(d, a, by, now, lenient) { /* lenient is only ever set by fromWeb (server side), never by a client call */
+    var student = str(a.student, 80), phone = str(a.phone, 30), email = str(a.email, 120).toLowerCase(), check = [];
+    /* 13 Dec (backlog #67, bug A2): a website enquiry is never dropped. If its details fail a check, the student is still created,
+       flagged "check details" for the team to fix; people adding students by hand still get the error. */
+    if (!student) { if (lenient) check.push('No name'); else fail('Add the student\'s name and a phone number.'); }
+    if (phone.replace(/\D/g, '').length < 7) { if (lenient) check.push(phone ? 'Phone number too short' : 'No phone number'); else fail('Add the student\'s name and a phone number.'); }
+    if (email && !emailOk(email)) { if (lenient) check.push('Email looks wrong'); else fail('That email does not look right.'); }
+    if (!student) student = (lenient && str(a.fallbackName, 80)) || 'Website student';
     var country = COUNTRIES.indexOf(a.country) >= 0 ? a.country : 'Other', source = SOURCES.indexOf(a.source) >= 0 ? a.source : 'Other';
     var key = phone.replace(/\D/g, '').slice(-9), twins = d.leads.filter(function (x) { return String(x.phone).replace(/\D/g, '').slice(-9) === key; }).map(function (x) { return x.id; });
     d.seq++;
@@ -418,6 +423,7 @@ var B2C = (function () {
     var l = { id: 'STU-' + ('000' + d.seq).slice(-Math.max(4, String(d.seq).length)), received: now, student: student, phone: phone, email: email, country: country, city: str(a.city, 60), uni: str(a.uni, 120), intake: str(a.intake, 30), movein: /^\d{4}-\d{2}-\d{2}$/.test(a.movein || '') ? a.movein : '', room: ROOMS.indexOf(a.room) >= 0 ? a.room : '', budget: str(a.budget, 40),
       source: source, partner: source === 'Consultancy' ? str(a.partner, 100) : '', partnerId: source === 'Consultancy' ? str(a.partnerId, 20) : '', counsellor: str(a.counsellor, 60), status: 'New', lost: '', revisit: '', nextAt: now + DAY, nextNote: 'First call to the student', shared: '', dupOf: twins.slice(0, 5), rep: rep ? rep.id : '', held: false, booking: null,
       timeline: [{ t: now, by: by, text: 'Lead received from ' + (source === 'Consultancy' ? (str(a.partner, 100) || 'a consultancy') : source === 'Website' ? 'the website' : 'another source') + '.' }] };
+    if (check.length) { l.check = check; l.timeline.push({ t: now, by: 'System', text: 'Check details: ' + check.join(', ') + '. Kept as the student typed them; check them with the student and save the right ones on the student page.' }); }
     /* the only rep on a country stops getting new students automatically once they have the claim limit of active students; the student waits with the managers instead */
     if (l.partnerId) l.pupdates = [{ t: now, by: 'Sort My Living', text: PTEXT.New }];
     if (rep && fbUsed) { l.timeline.push({ t: now, by: 'System', text: 'Assigned to ' + rep.name + ' (no student reps yet).' }); }
@@ -479,6 +485,15 @@ var B2C = (function () {
       if (!many.length) fail('There are no students to add.');
       many.forEach(function (r, i) { try { var nl2 = newLead(d, Object.assign({}, r, { source: a.source, partner: a.partner, partnerId: a.partnerId, counsellor: r.counsellor || a.counsellor }), u.name, now); if (a.via) nl2.timeline.push({ t: now, by: u.name, text: a.via }); ids.push(nl2.id); } catch (e) { skipped.push((str(r.student, 40) || 'Row ' + (i + 1)) + ': ' + e.message); } });
       log('import', '', ids.length + ' added from WhatsApp' + (a.partner ? ' (' + a.partner + ')' : '')); return { added: ids.length, ids: ids, skipped: skipped };
+    }
+    if (name === 'fixDetails') { /* 13 Dec: correct a student's name, phone or email (clears the "check details" flag once all three pass) */
+      var fx = lead(a.id); if (!canWork(u, fx)) fail('Take this student first, then fix the details.');
+      var fn = str(a.student, 80), fp = str(a.phone, 30), fe = str(a.email, 120).toLowerCase();
+      if (!fn || fp.replace(/\D/g, '').length < 7) fail('Add the student\'s name and a phone number with the country code (7 or more digits).');
+      if (fe && !emailOk(fe)) fail('That email does not look right.');
+      var was = [fx.student, fx.phone, fx.email].join(' · '); fx.student = fn; fx.phone = fp; fx.email = fe; var hadCheck = !!fx.check; delete fx.check;
+      fx.timeline.push({ t: now, by: u.name, text: 'Details corrected' + (hadCheck ? ' (check details cleared)' : '') + '. Before: ' + str(was, 200) });
+      log('lead_fix', fx.id, hadCheck ? 'check cleared' : 'details'); return { ok: true };
     }
     if (name === 'addLead') { var nl = newLead(d, a, u.name, now); log('lead_add', nl.id, nl.source); return { id: nl.id, rep: nl.rep }; }
     if (name === 'importLeads') {
@@ -579,10 +594,10 @@ var B2C = (function () {
     var amt = Number(e.budgetAmount);
     var a = { student: [e.firstName, e.lastName].map(function (x) { return str(x, 40); }).join(' ').trim(), phone: str(e.mobile, 30), email: str(e.email, 120), country: webCountry(e.country || e.city), city: str(e.city, 60), uni: str(e.school, 120),
       movein: mi, intake: mi ? MON[Number(mi.slice(5, 7)) - 1] + ' ' + mi.slice(0, 4) : '', budget: amt > 0 ? Math.round(amt) + (e.budgetUnit === 'MONTH' ? ' a month' : ' a week') : '', room: webRoom([e.roomType, e.roomName].join(' ')),
-      source: partner ? 'Consultancy' : 'Website', partner: partner ? partner.name : '', partnerId: partner ? partner.id : '' };
-    var l = newLead(d, a, partner ? partner.name : 'Website', now); l.webId = wid;
+      source: partner ? 'Consultancy' : 'Website', partner: partner ? partner.name : '', partnerId: partner ? partner.id : '', fallbackName: 'Website student #' + str(e.id, 20) };
+    var l = newLead(d, a, partner ? partner.name : 'Website', now, true); l.webId = wid;
     var what = [e.propertyTitle, e.roomName, e.tenancyTerm, e.priceDisplay].map(function (x) { return str(x, 120); }).filter(Boolean).join(' · ');
-    l.timeline.push({ t: now, by: 'Website', text: str((e.source === 'booking_modal' ? 'Booking request on the website #' : 'Website enquiry #') + e.id + (partner ? ', through ' + partner.name + '\'s share link' : '') + (what ? ': ' + what : '') + (e.moveOutDate ? '. Move out ' + str(e.moveOutDate, 20) : '') + (e.contactPreference ? '. Prefers ' + (e.contactPreference === 'whatsapp' ? 'WhatsApp' : e.contactPreference) : '') + '.' + (e.message ? ' Message: "' + str(e.message, 600) + '"' : ''), 1200) });
+    l.timeline.push({ t: now, by: 'Website', text: str((e.source === 'booking_modal' ? 'Booking request on the website #' : 'Website enquiry #') + e.id + (partner ? ', through ' + partner.name + '\'s share link' : '') + (what ? ': ' + what : '') + (e.moveOutDate ? '. Move out ' + str(e.moveOutDate, 20) : '') + (e.contactPreference ? '. Prefers ' + (e.contactPreference === 'whatsapp' ? 'WhatsApp' : e.contactPreference) : '') + '.' + (e.message ? ' Message: "' + str(e.message, 2000) + '"' : ''), 2600) });
     d.log.push({ t: now, by: 'website', a: 'web_lead', lead: l.id, d: str('Website enquiry #' + e.id + (partner ? ' via ' + partner.name : ''), 120) });
     return l;
   }
@@ -1662,6 +1677,29 @@ function missedBox(l) {
     el('pre', { style: { whiteSpace: 'pre-wrap', font: 'inherit', margin: '6px 0' }, text: missedOpening(l) }),
     el('div', { class: 'row' }, go, el('span', { class: 'small muted', text: 'Pick the homes on the next screen; this line goes at the top of the message.' })));
 }
+/* 13 Dec (backlog #67, bug A2): website enquiries are never dropped.
+   webFailBanner: on the home page, managers see any website enquiry the CRM could not take yet (it is tried again on every pull).
+   checkBox: a student whose website details failed a check (no name, short phone, odd email) carries a "check details" flag until fixed. */
+function webFailBanner() {
+  const f = (B && B.webFails) || []; if (!f.length) return null;
+  return el('section', { class: 'card', role: 'alert', style: { borderLeft: '4px solid var(--crit)', margin: '0 0 12px' } },
+    el('b', { text: f.length + (f.length === 1 ? ' website enquiry could not be added yet' : ' website enquiries could not be added yet') }),
+    el('div', { class: 'small muted', text: 'Nothing is lost: the CRM tries again every hour and whenever a new enquiry comes in. If one stays here, tell the developer.' }),
+    el('ul', { class: 'small', style: { margin: '6px 0 0', paddingLeft: '18px' } }, f.slice(0, 8).map((x) => el('li', { text: 'Website enquiry #' + x.id + ' · ' + (x.at || '') + ' · ' + x.err }))));
+}
+function checkPill(l) { return l && l.check && l.check.length ? pill('Check details', 'crit') : null; }
+function checkBox(l, can) {
+  if (!l.check || !l.check.length) return null;
+  const save = async () => { const r = await api('fixDetails', { id: l.id, student: val('fx_name'), phone: val('fx_phone'), email: val('fx_email') }, 'Details saved.'); if (r) { await api('boot'); } };
+  return el('div', { class: 'note', role: 'status', style: { margin: '10px 0', borderLeft: '4px solid var(--crit)' } },
+    el('b', { text: 'Check details: ' + l.check.join(', ') }),
+    el('div', { class: 'small muted', text: 'These came from the website exactly as the student typed them. Check them with the student, then save the right ones.' }),
+    can ? el('div', { class: 'row', style: { marginTop: '8px', flexWrap: 'wrap', gap: '8px' } },
+      el('input', { class: 'in', id: 'fx_name', 'aria-label': 'Student name', placeholder: 'Full name', value: /^Website student/.test(l.student) ? '' : l.student }),
+      el('input', { class: 'in', id: 'fx_phone', 'aria-label': 'Phone with country code', placeholder: 'Phone with country code, e.g. +44 7911 123456', value: l.phone || '' }),
+      el('input', { class: 'in', id: 'fx_email', type: 'email', 'aria-label': 'Email', placeholder: 'Email', value: l.email || '' }),
+      btn('Save details', save, 'primary sm')) : el('div', { class: 'small muted', text: 'Only the rep on this student or a manager can fix these.' }));
+}
 function detail(l) {
   if (!S.as && S.seenOpen !== l.id) { S.seenOpen = l.id; api('event', { a: 'open', lead: l.id }); } /* every open of a student is recorded once (re-renders do not count); an admin's View as is not recorded against that person */
   const can = isMgr() || l.rep === B.me.id, canFiles = can, st = S.status || l.status, b = l.booking;
@@ -1669,7 +1707,8 @@ function detail(l) {
   const live = () => { const n = document.getElementById('ld_calc'); if (!n) return; const mi = val('ld_in'), mo = val('ld_out'), dw = mi && mo && Date.parse(mo) > Date.parse(mi) ? Math.round((Date.parse(mo) - Date.parse(mi)) / (7 * DAY)) : 0; const we = document.getElementById('ld_weeks'); if (dw && we) we.value = dw; const w = dw || +val('ld_weeks'), r = +val('ld_rent'), wk = Math.round(val('ld_unit') === 'month' ? r * 12 / 52 : r); n.textContent = w > 0 && r > 0 ? w + ' weeks at about ' + CUR(l) + wk.toLocaleString('en-GB') + ' a week: contract value ' + CUR(l) + (wk * w).toLocaleString('en-GB') : ''; };
   return el('aside', { class: 'card detail', 'aria-label': 'Student ' + l.student },
     el('div', { class: 'row', style: { justifyContent: 'space-between' } }, el('div', null, el('h2', { text: l.student }), el('div', { class: 'small muted', text: l.id + (l.pref ? ' · ' + l.partner + ' no. ' + l.pref : '') + ' · received ' + fmt(l.received) })), btn('Close', () => { S.open = null; S.status = null; S.call = null; render(); }, 'sm')),
-    el('div', { class: 'row', style: { margin: '8px 0' } }, pill(l.status, tone(l.status)), l.calls && l.calls.missed ? pill(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'warn') : null, pill(l.source === 'Consultancy' ? 'From ' + (l.partner || 'a consultancy') + (l.partnerId ? ' (signed partner)' : '') : l.source, l.partnerId ? 'teal' : ''), cameFrom(l) ? pill('Came from ' + cameShort(l), 'blue') : null, l.dupOf.length ? pill('Same phone as ' + l.dupOf.join(', '), 'warn') : null),
+    el('div', { class: 'row', style: { margin: '8px 0' } }, pill(l.status, tone(l.status)), checkPill(l), l.calls && l.calls.missed ? pill(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'warn') : null, pill(l.source === 'Consultancy' ? 'From ' + (l.partner || 'a consultancy') + (l.partnerId ? ' (signed partner)' : '') : l.source, l.partnerId ? 'teal' : ''), cameFrom(l) ? pill('Came from ' + cameShort(l), 'blue') : null, l.dupOf.length ? pill('Same phone as ' + l.dupOf.join(', '), 'warn') : null),
+    checkBox(l, can),
     el('dl', { class: 'facts' }, l.phone ? [el('dt', { text: 'Phone' }), el('dd', null, phoneLine(l))] : null, row('Email', l.email), row('Going to', [l.city, l.country].filter(Boolean).join(', ')), row('University', l.uni), row('Intake', l.intake), row('Budget', l.budget), row('Room', l.room), row('Rep', l.repName || (l.held ? 'With co-founders and managers' : 'To be claimed by: ' + l.claimBy)), row('Next follow-up', l.nextAt ? fmtDT(l.nextAt) + (l.nextNote ? ' · ' + l.nextNote : '') : ''), row('Options shared', l.shared), row('Lost because', l.lost)),
     b ? el('div', { class: 'note', style: { marginTop: '10px' } }, el('b', { text: 'Booked: ' + b.property + (b.room ? ' (' + b.room + ')' : '') }), el('dl', { class: 'facts', style: { marginTop: '6px' } }, row('Supplier', b.operator), row('City', b.city), row('Move in', b.moveIn ? fmtD(b.moveIn) : ''), row('Move out', b.moveOut ? fmtD(b.moveOut) : ''), row('Tenancy', b.weeks + ' weeks'), row('Rent', CUR(l) + Number(b.rentEntered).toLocaleString('en-GB') + ' a ' + b.rentUnit + (b.rentUnit === 'month' ? ' (about ' + CUR(l) + b.rent + ' a week)' : '')), row('Contract value', CUR(l) + b.value.toLocaleString('en-GB')), row('Booking reference', b.ref), row('Deposit', b.depositPaid ? 'Paid' + (b.deposit ? ': ' + CUR(l) + b.deposit.toLocaleString('en-GB') : '') : 'Not paid yet'), row('Provider commission', b.noCommission ? 'None: booking fee ₹' + Number(b.fee).toLocaleString('en-IN') + (b.feeReceived ? ', received' + (b.feeReceivedOn ? ' on ' + fmtD(b.feeReceivedOn) : '') : ', not received yet') : 'Yes'), row('Booked on', fmtD(b.date)))) : null,
     can && (S.call === 'missed' || (S.status || l.status) === 'Did Not Pickup' || (S.call == null && l.calls && l.calls.last === 'missed')) ? missedBox(l) : null,
@@ -1777,7 +1816,7 @@ function vConfirms() {
     el('p', { class: 'note', text: 'These students went through Book on sortmyliving.com and confirmed their details. Process each one with the property, then set the student to Booking Confirmed so it moves to Bookings. The booking reference (SML-…) is in the website admin under Bookings.' }),
     el('section', { class: 'card', style: { padding: 0, overflow: 'hidden', marginTop: '14px' } }, rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Booked on the website', 'Going to', 'Received', 'Rep', 'Status'].map((h) => el('th', { text: h })))),
       el('tbody', null, rows.map(({ l, w }) => el('tr', { style: { cursor: 'pointer' }, tabindex: 0, onclick: () => open(l), onkeydown: (e) => { if (e.key === 'Enter') open(l); } },
-        el('td', null, el('b', { text: l.student }), el('div', { class: 'small muted', text: [l.id, l.phone].filter(Boolean).join(' · ') }), l.source === 'Consultancy' ? el('div', { class: 'small muted', text: 'Through ' + (l.partner || 'a consultancy') }) : null),
+        el('td', null, el('b', { text: l.student }), checkPill(l), el('div', { class: 'small muted', text: [l.id, l.phone].filter(Boolean).join(' · ') }), l.source === 'Consultancy' ? el('div', { class: 'small muted', text: 'Through ' + (l.partner || 'a consultancy') }) : null),
         el('td', null, w.what || 'Home not recorded', el('div', { class: 'small muted', text: [l.movein ? 'Move in ' + fmtD(l.movein) : '', w.out ? 'Move out ' + fmtD(w.out) : ''].filter(Boolean).join(' · ') })),
         el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni || '' })),
         el('td', null, fmtDT(w.t), el('div', { class: 'small muted', text: 'Website booking #' + w.id }), cameShort(l) ? el('div', { class: 'small muted', text: 'From ' + cameShort(l) }) : null),
@@ -1864,6 +1903,7 @@ function vLeads() {
   return [
     el('div', { class: 'head' }, el('div', null, el('h1', { text: S.view === 'open' ? (mgr ? 'Unassigned students' : 'Students to claim') : mgr ? 'All student leads' : 'My students' }), el('div', { class: 'sub', text: S.view === 'open' ? (mgr ? 'Students waiting for a rep to claim them, and students handed back to co-founders and managers to transfer.' : 'The first rep to claim a student gets it. You can claim while you have fewer than ' + B.cap + ' active students; you have ' + B.myOpen + '.') : mgr ? 'Every lead from the website and from consultancies, with the rep it was routed to.' : 'Students routed to you because you cover ' + (B.me.countries.join(', ') || 'no countries yet') + '.' })),
       el('div', { class: 'row' }, mgr ? btn('Upload website leads', () => { S.imp = !S.imp; render(); }, 'sm') : null, WA_ASSIST ? btn('Add from WhatsApp', () => { S.view = 'wa'; render(); }, 'sm') : null, btn('Add a lead', () => { S.view = 'add'; render(); }, 'primary'))),
+    mgr && S.view !== 'open' ? webFailBanner() : null,
     S.imp ? importBox() : null,
     S.view !== 'open' ? el('div', { class: 'stats' }, stat('Follow-ups due', own.filter(due).length, 'crit', 'Due now'), stat('New', own.filter(F.New).length, '', 'New'), stat('In progress', own.filter(F['In progress']).length, 'teal', 'In progress'), stat('On hold', own.filter(F['On hold']).length, 'warn', 'On hold'), stat('Booked', own.filter(F.Booked).length, 'good', 'Booked')) : null,
     el('div', { class: 'toolbar' }, el('input', { class: 'in search', id: 'q', type: 'search', placeholder: 'Search student, phone, city, university or ID', 'aria-label': 'Search', value: S.q, oninput: (e) => { S.q = e.target.value; S.open = null; render(); const x = document.getElementById('q'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }),
@@ -1872,7 +1912,7 @@ function vLeads() {
     el('div', { class: open ? 'split' : '' },
       el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Going to', 'Source', mgr || S.view === 'open' ? 'Rep' : null, 'Status', 'Next follow-up'].filter(Boolean).map((h) => el('th', { text: h })))),
         el('tbody', null, rows.map((l) => el('tr', { class: S.open === l.id ? 'on' : '', style: { cursor: 'pointer' }, tabindex: 0, onclick: () => { S.open = l.id; S.status = null; S.call = null; render(); }, onkeydown: (e) => { if (e.key === 'Enter') { S.open = l.id; S.status = null; S.call = null; render(); } } },
-          el('td', null, el('b', { text: l.student }), el('div', { class: 'small muted', text: l.id + ' · ' + l.phone }), whyTag(l)), el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni })), el('td', null, l.source === 'Consultancy' ? (l.partner || 'Consultancy') : l.source, cameShort(l) ? el('div', { class: 'small muted', text: cameShort(l) }) : null),
+          el('td', null, el('b', { text: l.student }), checkPill(l), el('div', { class: 'small muted', text: l.id + ' · ' + l.phone }), whyTag(l)), el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni })), el('td', null, l.source === 'Consultancy' ? (l.partner || 'Consultancy') : l.source, cameShort(l) ? el('div', { class: 'small muted', text: cameShort(l) }) : null),
           mgr || S.view === 'open' ? el('td', null, l.repName || (B2C.isOpen(l) ? pill(l.held ? 'With managers' : 'Claim: ' + l.claimBy, l.held ? 'crit' : 'warn') : el('span', { class: 'muted', text: 'No rep' }))) : null, el('td', null, pill(l.status, tone(l.status))), el('td', null, l.nextAt ? [due(l) ? pill('Due', 'crit') : null, ' ', fmtDT(l.nextAt), el('div', { class: 'small muted', text: l.nextNote })] : el('span', { class: 'muted', text: 'None' }))))))) : el('div', { class: 'empty', text: 'No students match this view.' })),
       open ? detail(open) : null)
   ];
@@ -2027,7 +2067,7 @@ function ndRow(l) {
     el('div', { class: 'nd-lmain' },
       el('div', { class: 'nd-lhead' }, el('div', { class: 'nd-row', style: { gap: '8px' } }, el('b', { class: 'nd-name', text: l.student }), el('span', { class: 'nd-sm', text: l.id + (l.pref ? ' · ' + l.pref : '') }), ndDots(l)),
         when ? el('span', { class: 'nd-when ' + tone }, ndIco('clock'), el('span', { text: r === 2 ? 'Was due ' + when : when })) : null),
-      el('div', { class: 'nd-row' }, ndWhy(l), ndStage(l.status), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, isMgr() ? ndChip(l.repName || (l.held ? 'With managers' : 'No rep yet'), l.repName ? 'gray' : 'red') : null, l.calls && l.calls.missed > 1 ? ndChip(l.calls.missed + ' missed in a row', 'amber') : null, ndAskReplied(l) ? ndChip('Partner replied', 'green') : ndAskOpen(l) ? ndChip(ndAskOpen(l).state === 'escalated' ? 'No partner reply' : 'Asked the partner', ndAskOpen(l).state === 'escalated' ? 'red' : 'gray') : null),
+      el('div', { class: 'nd-row' }, ndWhy(l), l.check && l.check.length ? ndChip('Check details', 'red') : null, ndStage(l.status), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, isMgr() ? ndChip(l.repName || (l.held ? 'With managers' : 'No rep yet'), l.repName ? 'gray' : 'red') : null, l.calls && l.calls.missed > 1 ? ndChip(l.calls.missed + ' missed in a row', 'amber') : null, ndAskReplied(l) ? ndChip('Partner replied', 'green') : ndAskOpen(l) ? ndChip(ndAskOpen(l).state === 'escalated' ? 'No partner reply' : 'Asked the partner', ndAskOpen(l).state === 'escalated' ? 'red' : 'gray') : null),
       el('div', { class: 'nd-metas' }, ndMeta('pin', [l.city, l.country].filter(Boolean).join(', ')), ndMeta('cap', [l.uni, l.intake].filter(Boolean).join(' · ')), l.shared ? ndMeta('home', 'Shared: ' + l.shared) : null),
       last ? el('div', { class: 'nd-last' }, ndIco('note'), el('span', { text: last.text }), el('span', { class: 'nd-sm', text: ' · ' + (last.by || '') })) : null,
       l.nextNote ? el('div', { class: 'nd-sm' }, el('b', { text: 'Next: ' }), l.nextNote) : null,
@@ -2046,6 +2086,7 @@ function ndToday() {
   const segs = groups.map(([g, f]) => [g, list.filter(f)]).filter((x) => x[1].length);
   return [
     ndHead(hi + ', ' + String((B.viewer || B.me).name).split(' ')[0], mgr ? (S.ndMine ? 'Your own students, most urgent first.' : 'The whole team\'s day in one list, most urgent first.') : 'Your day in one list. Work top to bottom; the desk picks the order for you.', [mgr ? el('div', { class: 'nd-seg' }, el('button', { type: 'button', 'aria-pressed': S.ndMine ? 'false' : 'true', onclick: () => { S.ndMine = false; render(); } }, 'Whole team'), el('button', { type: 'button', 'aria-pressed': S.ndMine ? 'true' : 'false', onclick: () => { S.ndMine = true; render(); } }, 'Mine')) : null]),
+    mgr ? webFailBanner() : null,
     el('div', { class: 'nd-kpis' }, ndKpi('Due today', dueN, list.filter((l) => rankOf(l) === 2).length + ' overdue', 'amber'), ndKpi('Partner questions', asks.length, 'Waiting on you', 'ai'), ndKpi('New to call', list.filter((l) => rankOf(l) === 1).length, 'Call within 1 working day', 'blue'), ndKpi('Booked this month', booked, ndSeesTotals() ? 'Across the team' : '', 'green')),
     asks.length ? ndSec('Questions from partners', asks.slice(0, 5).map((l) => el('div', { class: 'nd-ask' }, ndAv(l.partner || 'P', 'teal'), el('div', { class: 'nd-lmain' }, el('b', { text: (l.partner || 'Consultancy') + ' asked about ' + l.student }), el('span', { class: 'nd-sm', text: '"' + (l.query.text || '') + '"' })), btn('Answer', () => ndOpen(l), 'primary sm'))), ndChip(asks.length + '', 'ai')) : null,
     ndSec('Call next', [el('div', { class: 'nd-prog' }, el('div', { class: 'bar' }, el('i', { style: { width: Math.min(100, Math.round(doneToday * 100 / Math.max(1, doneToday + dueN))) + '%' } })), el('span', { class: 'nd-sm', text: doneToday + ' of ' + (doneToday + dueN) + ' done today' })),
@@ -2148,6 +2189,7 @@ function ndStudent(l) {
     el('div', { class: 'nd-crumb' }, el('button', { class: 'nd-back', type: 'button', onclick: () => { S.open = null; S.status = null; S.call = null; render(); } }, '← Back'), el('span', { class: 'nd-sm', text: l.id + (l.pref ? ' · ' + (l.partner || 'partner') + ' no. ' + l.pref : '') })),
     el('section', { class: 'nd-card nd-hero' }, el('div', { class: 'nd-row', style: { justifyContent: 'space-between', alignItems: 'flex-start' } }, el('div', { class: 'nd-row', style: { flexWrap: 'nowrap' } }, el('span', { class: 'nd-av big nd-cc', style: ndCol(sc), 'aria-hidden': 'true', text: String(l.student || '?').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() }), el('div', null, el('h1', { text: l.student }), el('div', { class: 'nd-row' }, ndStage(l.status), ndWhy(l), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, PUSH.why(l) ? el('span', { class: 'nd-chip nd-cc', style: ndCol(ND_RC[PUSH.why(l)]), text: 'Likely: ' + PUSH.reasonOf(PUSH.why(l)).t }) : null, l.calls && l.calls.missed ? ndChip(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'amber') : null))),
       el('div', { class: 'nd-row' }, l.phone ? waBtn(l, 'WhatsApp') : null)),
+      checkBox(l, can),
       l.phone || l.email ? el('div', { class: 'nd-contact' }, l.phone ? phoneLine(l) : null, l.email ? el('span', { class: 'nd-sm', text: l.email }) : null) : null,
       stepper,
       el('div', { class: 'nd-facts' }, [['Going to', [l.city, l.country].filter(Boolean).join(', '), 'pin', '#2457D6'], ['University', l.uni, 'cap', '#6D3FD1'], ['Intake', l.intake, 'cal', '#0E8A7A'], ['Budget', l.budget, 'wallet', '#1C7C45'], ['Room', l.room, 'home', '#A16207'], ['Source', l.source === 'Consultancy' ? (l.partner || 'Consultancy') + (l.counsellor ? ' · ' + l.counsellor : '') : l.source, 'link', '#0E8A7A'], ['Received', l.received ? fmt(l.received) : '', 'inbox', '#475569'], ['Rep', l.repName || (l.held ? 'With managers' : 'Not claimed'), 'user', '#2457D6'], ['Next follow-up', l.nextAt ? fmtDT(l.nextAt) : 'None', 'clock', !l.nextAt ? '#C2560C' : l.nextAt < NOW() ? '#B42323' : l.nextAt < dayStart(NOW()) + 864e5 ? '#C2560C' : '#1C7C45']].filter((x) => x[1]).map(([k, v, ic, c]) => el('div', { class: 'nd-fact', style: { '--c': c } }, el('span', { class: 'nd-fi' }, ndIco(ic)), el('span', null, el('span', { class: 'nd-sm', text: k }), el('b', { text: v, style: k === 'Next follow-up' ? { color: c } : null })))))),
