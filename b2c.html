@@ -1544,7 +1544,23 @@ function vBotSetup() {
   } else if (WC.stab === 'tpl') {
     body = el('section', { class: 'card' }, el('p', { class: 'small muted', text: 'WhatsApp only allows a pre-approved template as the first message to a student, or after 24 hours of silence. Meta reviews each one, usually within a day.' }),
       !(st.conn && st.conn.registered) ? el('p', { class: 'small c-crit', style: { marginTop: '8px' }, text: 'Connect the number first (Connection tab).' }) :
-        el('div', { class: 'row', style: { margin: '10px 0' } }, btn('Check now', async () => { const r = await wcCall('templates'); if (r) { WC.tpl = r.templates; render(); } }, 'sm'), btn('Create the 3 Sort My Living templates', async () => { const r = await wcCall('tplCreate', {}); if (r) { toast(r.created.map((x) => x.name + ': ' + (x.ok ? (x.status || 'sent for review') : x.error)).join(' · '), r.created.some((x) => !x.ok)); const l2 = await wcCall('templates'); if (l2) { WC.tpl = l2.templates; render(); } } }, 'primary sm')),
+        el('div', { class: 'row', style: { margin: '10px 0' } }, btn('Check now', async () => { const r = await wcCall('templates'); if (r) { WC.tpl = r.templates; render(); } }, 'sm'), btn('Create the 3 Sort My Living templates', async () => { const r = await wcCall('tplCreate', {}); if (r) { toast(r.created.map((x) => x.name + ': ' + (x.ok ? (x.status || 'sent for review') : x.error)).join(' · '), r.created.some((x) => !x.ok)); const l2 = await wcCall('templates'); if (l2) { WC.tpl = l2.templates; render(); } } }, 'primary sm'), btn(WC.tnew ? 'Close the form' : 'New template', () => { WC.tnew = !WC.tnew; render(); }, 'sm')),
+      WC.tnew && st.conn && st.conn.registered ? el('div', { class: 'card', style: { margin: '0 0 12px', padding: '12px 14px' } },
+        el('h3', { class: 'sec', text: 'New template' }),
+        el('p', { class: 'small muted', text: 'Use {{1}}, {{2}} for the parts that change (the student\'s name, a home). Give one example for each. Utility is for updates about a booking; Marketing is for offers.' }),
+        el('div', { class: 'row', style: { gap: '10px', flexWrap: 'wrap', margin: '8px 0' } },
+          el('input', { class: 'in', id: 'tn_name', placeholder: 'name_in_lowercase', style: { maxWidth: '260px' } }),
+          el('select', { class: 'in', id: 'tn_cat', style: { maxWidth: '160px' } }, el('option', { value: 'UTILITY', text: 'Utility' }), el('option', { value: 'MARKETING', text: 'Marketing' }))),
+        el('textarea', { class: 'in', id: 'tn_body', rows: 3, placeholder: 'Hi {{1}}, ...' }),
+        el('div', { class: 'row', style: { gap: '10px', flexWrap: 'wrap', margin: '8px 0' } },
+          el('input', { class: 'in', id: 'tn_ex', placeholder: 'Examples, in order, separated by |  e.g. Riya | iQ Bloomsbury', style: { flex: '1 1 320px' } }),
+          el('input', { class: 'in', id: 'tn_bt', placeholder: 'Quick-reply buttons (optional), separated by |', style: { flex: '1 1 260px' } })),
+        btn('Send to Meta for review', async () => { const g = (i) => (document.getElementById(i) || {}).value || '', sp = (x) => x.split('|').map((y) => y.trim()).filter(Boolean);
+          const d = { name: g('tn_name').trim().toLowerCase(), category: g('tn_cat'), body: g('tn_body').trim(), example: sp(g('tn_ex')), buttons: sp(g('tn_bt')) };
+          if (!/^[a-z0-9_]{3,60}$/.test(d.name)) return toast('Name: 3 to 60 lowercase letters, numbers or _.', true);
+          if (d.body.length < 10) return toast('Write the message text.', true);
+          const n = new Set(d.body.match(/\{\{\d+\}\}/g) || []).size; if (d.example.length !== n) return toast('Give ' + n + ' example' + (n === 1 ? '' : 's') + ', one for each {{n}}.', true);
+          const r = await wcCall('tplCreate', { defs: [d] }); if (r) { const c = r.created[0] || {}; toast(d.name + ': ' + (c.ok ? (c.status || 'sent for review') : c.error), !c.ok); if (c.ok) WC.tnew = false; const l2 = await wcCall('templates'); if (l2) { WC.tpl = l2.templates; render(); } } }, 'primary sm')) : null,
       WC.tpl ? (WC.tpl.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Name', 'Status', 'Text'].map((h) => el('th', { text: h })))), el('tbody', null, WC.tpl.map((x) => el('tr', null, el('td', { text: x.name }), el('td', null, pill({ APPROVED: 'Approved', PENDING: 'Waiting for Meta', REJECTED: 'Rejected' }[x.status] || x.status, x.status === 'APPROVED' ? 'good' : x.status === 'REJECTED' ? 'crit' : 'warn'), x.reason && x.reason !== 'NONE' ? el('div', { class: 'tiny c-crit', text: x.reason }) : null), el('td', { class: 'small', style: { whiteSpace: 'pre-wrap' }, text: x.body })))))) : el('p', { class: 'small muted', text: 'No templates on this WhatsApp account yet.' })) : null);
   } else {
     const brief = st.brief || st.briefDefault, gaps = (brief.match(/\[[^\]]*\]/g) || []).length;
