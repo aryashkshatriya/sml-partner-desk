@@ -25,8 +25,8 @@ p{margin:4px 0} .muted{color:var(--muted)} .small{font-size:13px} .red{color:var
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:22px}
-.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px} .kpi b{display:block;font:600 26px Poppins,Lato,sans-serif} .kpi span{color:var(--muted);font-size:13px}
-.kpi.red b{color:var(--red)} .kpi.amber b{color:var(--amber)} .kpi.blue b{color:var(--brand)} .kpi.green b{color:var(--green)}
+.kpi{background:#fff;border:1px solid var(--line);border-top:4px solid var(--line);border-radius:0;padding:14px 16px;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px} .kpi b{display:block;font:600 32px/1.1 Poppins,Lato,sans-serif;color:var(--text)} .kpi span{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.kpi.t-red{border-top-color:#E5243B} .kpi.t-amber{border-top-color:#FBBF24} .kpi.t-blue{border-top-color:var(--brand)} .kpi.t-teal{border-top-color:#28A1B8} .kpi.t-green{border-top-color:#007741} .kpi.red b{color:var(--red)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start} .cols.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .side{display:flex;flex-direction:column;gap:16px;position:sticky;top:16px}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px} .wrap>.card,.cols .card{margin-bottom:22px} .side .card{margin-bottom:0} .card textarea{width:100%;margin:8px 0}
 .sec{margin-bottom:22px} .cnt{background:var(--sunk);color:var(--muted);border-radius:10px;padding:0 8px;font:700 12px Lato,sans-serif}
@@ -131,7 +131,7 @@ input,select,textarea{width:100%;min-height:40px;border:1px solid #CBD3DD;border
 :root.nd-theme h1{font-size:26px;font-weight:700}
 :root.nd-theme button,:root.nd-theme input,:root.nd-theme select,:root.nd-theme textarea{font-family:Inter,system-ui,sans-serif}
 :root.nd-theme .card{background:#FFFFFF;border:1px solid #E3E8F0;border-radius:16px;box-shadow:0 1px 2px rgba(15,35,64,.05)}
-:root.nd-theme .tile,:root.nd-theme .kpi,:root.nd-theme .stat{border-radius:14px;border-color:#E3E8F0;box-shadow:0 1px 2px rgba(15,35,64,.05)}
+:root.nd-theme .tile{border-radius:14px;border-color:#E3E8F0;box-shadow:0 1px 2px rgba(15,35,64,.05)} :root.nd-theme .kpi,:root.nd-theme .stat{border-radius:0;border-color:#E3E8F0;box-shadow:none}
 :root.nd-theme .btn{border-radius:10px;font-family:Inter,system-ui,sans-serif;font-weight:600;border-color:#D5DCE7}
 :root.nd-theme .btn.primary,:root.nd-theme .btn.p{background:#2457D6;border-color:#2457D6;color:#FFFFFF}
 :root.nd-theme .btn.primary:hover,:root.nd-theme .btn.p:hover{background:#1F4FB8}
@@ -270,12 +270,12 @@ function section(title, list, empty, opts) {
 /* ---------- My Day ---------- */
 function vMy() {
   const m = mine(), B = S.B, upd = B.updates.find((u) => u.email === B.me.email && u.day === B.today);
-  const kpi = (n, label, cls) => el('div', { class: 'kpi ' + (cls || '') }, el('b', { text: String(n) }), el('span', { text: label }));
+  const kpi = (n, label, cls, tone) => el('div', { class: 'kpi t-' + (tone || cls || 'blue') + ' ' + (cls || '') }, el('b', { text: String(n) }), el('span', { text: label }));
   const hi = new Date().getHours();
   return [
     head((hi < 12 ? 'Good morning' : hi < 17 ? 'Good afternoon' : 'Good evening') + ', ' + B.me.name.split(' ')[0], 'Pick your top 3 for today with the star. Everything due, late or waiting on you is below.'),
     B.ai.quick ? quickBar() : null,
-    el('div', { class: 'kpis' }, kpi(m.over.length, 'Overdue', m.over.length ? 'red' : ''), kpi(m.today.length, 'Due today', m.today.length ? 'amber' : ''), kpi(m.asks.length, 'Asked to take', m.asks.length ? 'blue' : ''), kpi(m.waiting.length, 'Waiting on others'), kpi(m.doneWeek.length, 'Done this week', 'green')),
+    el('div', { class: 'kpis' }, kpi(m.over.length, 'Overdue', m.over.length ? 'red' : '', 'red'), kpi(m.today.length, 'Due today', m.today.length ? 'amber' : '', 'amber'), kpi(m.asks.length, 'Asked to take', m.asks.length ? 'blue' : ''), kpi(m.waiting.length, 'Waiting on others', '', 'teal'), kpi(m.doneWeek.length, 'Done this week', 'green')),
     el('div', { class: 'cols' },
       el('div', { class: 'main' },
         m.asks.length ? el('section', { class: 'sec asks' }, el('h3', null, 'Asked to take', el('span', { class: 'cnt', text: String(m.asks.length) })), m.asks.map((x) => el('div', { class: 'ask-card' },
@@ -576,9 +576,9 @@ function vReview() {
   const B = S.B, R = B.review, byId = (id) => B.tasks.find((x) => x.id === id);
   const L = (ids) => ids.map(byId).filter(Boolean);
   const risky = B.projects.filter((p) => p.risk);
-  const kpi = (n, label, cls) => el('div', { class: 'kpi ' + (cls || '') }, el('b', { text: String(n) }), el('span', { text: label }));
+  const kpi = (n, label, cls, tone) => el('div', { class: 'kpi t-' + (tone || cls || 'blue') + ' ' + (cls || '') }, el('b', { text: String(n) }), el('span', { text: label }));
   return [head('Weekly review', B.me.top ? 'The whole team, this week. Takes 15 minutes: what got done, what slipped, what is stuck, and the ideas to decide.' : 'Your teams, this week.'),
-    el('div', { class: 'kpis' }, kpi(R.done.length, 'Done this week', 'green'), kpi(R.overdue.length, 'Overdue', R.overdue.length ? 'red' : ''), kpi(R.blocked.length, 'Waiting on someone', R.blocked.length ? 'amber' : ''), kpi(R.inbox.length, 'In inboxes, nobody on it', R.inbox.length ? 'blue' : ''), kpi(risky.length, 'Projects at risk', risky.length ? 'red' : '')),
+    el('div', { class: 'kpis' }, kpi(R.done.length, 'Done this week', 'green'), kpi(R.overdue.length, 'Overdue', R.overdue.length ? 'red' : '', 'red'), kpi(R.blocked.length, 'Waiting on someone', R.blocked.length ? 'amber' : '', 'amber'), kpi(R.inbox.length, 'In inboxes, nobody on it', R.inbox.length ? 'blue' : ''), kpi(risky.length, 'Projects at risk', risky.length ? 'red' : '', 'teal')),
     !B.ai.review ? null : el('section', { class: 'card aicard' }, el('div', { class: 'ph' }, el('h3', null, ic('spark', 'ai'), 'The week in a few sentences'), el('button', { class: 'btn ai sm', type: 'button', onclick: async (ev) => { const d = await ai('review', { fresh: !!S.aiReview }, ev.currentTarget); if (d) { S.aiReview = d; render(); } } }, S.aiReview ? 'Write it again' : 'Write it with AI')),
       S.aiReview ? [el('p', { class: 'sum', text: S.aiReview.summary }), el('div', { class: 'three' }, [['Wins', 'wins', 'green'], ['Slipping or stuck', 'risks', 'red'], ['Decisions and help needed', 'asks', 'blue']].map(([t, k, c]) => el('div', { class: 'col3 ' + c }, el('h4', { text: t }), S.aiReview[k].length ? el('ul', null, S.aiReview[k].map((x) => el('li', { text: x }))) : el('p', { class: 'muted small', text: 'Nothing this week.' }))))]
         : el('p', { class: 'muted small', text: 'AI reads this week\'s tasks, projects, ideas and daily updates, and writes what moved, what is stuck and what needs a decision.' })),

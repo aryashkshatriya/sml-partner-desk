@@ -42,7 +42,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .seg{display:inline-flex;border:1px solid var(--line-2);border-radius:var(--r);overflow:hidden;background:var(--surface)}
 .seg button{border:0;background:transparent;padding:8px 12px;cursor:pointer;font-weight:700;font-size:13px;color:var(--ink-2);min-height:40px} .seg button.on{background:var(--navy);color:#fff}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.stat{display:grid;gap:4px;text-align:left;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:14px;padding:14px 16px;cursor:pointer;box-shadow:var(--shadow)}
+.stat{display:grid;gap:4px;text-align:left;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:0;padding:14px 16px;cursor:pointer;box-shadow:none}
 .stat .k{font:600 11px var(--font-display);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)} .stat b{font:600 32px/1.1 var(--font-display);color:var(--navy)}
 .stat.teal{border-top-color:#28A1B8} .stat.warn{border-top-color:#FBBF24} .stat.good{border-top-color:#007741} .stat.crit{border-top-color:#E5243B} .stat:hover{border-color:var(--brand)}
 .delta{font-size:12px;color:var(--ink-2)} .delta.up{color:var(--good)} .delta.down{color:var(--crit)}
@@ -266,7 +266,7 @@ body.nd #app{min-height:100vh}
 .nd-card{background:#FFFFFF;border:1px solid #E3E8F0;border-radius:16px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,35,64,.05);display:flex;flex-direction:column;gap:12px}
 .nd-sec-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap} .nd-sec-h h2{margin:0;font-size:17px;font-weight:700}
 .nd-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
-.nd-kpi{background:#FFFFFF;border:1px solid #E3E8F0;border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:4px;text-align:left;font:inherit;color:inherit;border-top:4px solid #DCE2EC} .nd-kpi .k{font-size:13px;color:#4A5A72;font-weight:500} .nd-kpi b{font-size:30px} .nd-kpi .n{font-size:12px;color:#5B6B82}
+.nd-kpi{background:#FFFFFF;border:1px solid #E3E8F0;border-radius:0;padding:14px 16px;display:flex;flex-direction:column;gap:4px;text-align:left;font:inherit;color:inherit;border-top:4px solid #0066CC} .nd-kpi .k{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#646870} .nd-kpi b{font-size:32px;line-height:1.1;font-weight:600;color:#1B1B1B} .nd-kpi .n{font-size:13px;color:#646870}
 .nd-kpi.amber{border-top-color:#E8930C} .nd-kpi.blue{border-top-color:#2457D6} .nd-kpi.green{border-top-color:#2E9E5B} .nd-kpi.ai{border-top-color:#5B3FC4}
 .nd-prog{display:flex;gap:12px;align-items:center} .nd-prog .bar,.nd-load .bar{flex:1;height:10px;background:#EEF1F6;border-radius:6px;overflow:hidden} .nd-prog .bar i,.nd-load .bar i{display:block;height:10px;background:#2E9E5B;border-radius:6px} .nd-load .bar i{background:#2457D6}
 .nd-gh{font-size:12px;letter-spacing:.1em;font-weight:700;color:#5B6B82;padding:14px 0 2px} .nd-gh span{font-size:11px;background:#F1F4F9;border-radius:20px;padding:1px 7px;margin-left:4px}
@@ -342,7 +342,7 @@ body.nd .btn.primary{background:#2457D6;border-color:#2457D6} body.nd .btn{borde
 :root.nd-theme h1{font-size:26px;font-weight:700}
 :root.nd-theme button,:root.nd-theme input,:root.nd-theme select,:root.nd-theme textarea{font-family:Inter,system-ui,sans-serif}
 :root.nd-theme .card{background:#FFFFFF;border:1px solid #E3E8F0;border-radius:16px;box-shadow:0 1px 2px rgba(15,35,64,.05)}
-:root.nd-theme .tile,:root.nd-theme .kpi,:root.nd-theme .stat{border-radius:14px;border-color:#E3E8F0;box-shadow:0 1px 2px rgba(15,35,64,.05)}
+:root.nd-theme .tile{border-radius:14px;border-color:#E3E8F0;box-shadow:0 1px 2px rgba(15,35,64,.05)} :root.nd-theme .kpi,:root.nd-theme .stat{border-radius:0;border-color:#E3E8F0;box-shadow:none}
 :root.nd-theme .btn{border-radius:10px;font-family:Inter,system-ui,sans-serif;font-weight:600;border-color:#D5DCE7}
 :root.nd-theme .btn.primary,:root.nd-theme .btn.p{background:#2457D6;border-color:#2457D6;color:#FFFFFF}
 :root.nd-theme .btn.primary:hover,:root.nd-theme .btn.p:hover{background:#1F4FB8}
