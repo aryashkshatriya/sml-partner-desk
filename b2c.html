@@ -480,6 +480,8 @@ var B2C = (function () {
   function canWork(u, l) { return mgr(u) || l.rep === u.id; }
   function seesSupplier(u) { return u.role === 'super' || !!u.supplier; }
   /* contract files: only the rep on the student, managers, co-founders and the super admin; the storage location never leaves the server */
+  /* 17 Dec (her call): how interested the student is, rated by the rep after talking to them. Hot first in the follow-up order. */
+  var TEMPS = ['Hot', 'Warm', 'Cold'];
   function view(d, l, u) { var r = d.users.filter(function (x) { return x.id === l.rep; })[0], cv = l.rep || l.held ? [] : covers(d, l.country); var o = Object.assign({}, l, { repName: r ? r.name : '', claimBy: l.rep ? '' : !isOpen(l) ? 'Closed' : l.held ? 'With managers' : cv.length ? cv.map(function (x) { return x.name; }).join(' or ') : 'Any rep' }); if (!u || !seesSupplier(u)) delete o.sup; o.files = u && canWork(u, l) ? (l.files || []).map(function (f) { return { id: f.id, name: f.name, kind: f.kind, size: f.size, at: f.at, by: f.by }; }) : []; return o; }
   /* 13 Dec: the 'Replied on WhatsApp' tag. l.wa = { at: last message from the student, reply: true when we had written to them first, done: when the team last acted } */
   function waTag(l) { var w = l && l.wa; if (!w || !w.at || w.done >= w.at) return ''; return w.reply ? 'Replied on WhatsApp' : 'Messaged on WhatsApp'; }
@@ -594,6 +596,14 @@ var B2C = (function () {
     }
     /* 16 Dec (her call): hand a student to Amber Student. Website and WhatsApp students go to the SortMyLiving Pvt Ltd sheet; a consultancy's student
        may go to either company's sheet. The sheets are rewritten by the relay; they show the student, dates and notes, never our team's names. */
+    /* 17 Dec: one-tap rating from the student's page, without logging a call */
+    if (name === 'temp') {
+      var tl = lead(a.id); if (!canWork(u, tl)) fail('Take this student first, then rate them.');
+      if (TEMPS.indexOf(a.temp) < 0) fail('Pick Hot, Warm or Cold.');
+      if (tl.temp === a.temp) return { ok: true, temp: tl.temp };
+      var was1 = tl.temp; tl.temp = a.temp; tl.tempAt = now; tl.timeline.push({ t: now, by: u.name, text: 'Rated ' + a.temp + (was1 ? ' (was ' + was1 + ')' : '') + '.' });
+      log('temp', tl.id, a.temp); return { ok: true, temp: tl.temp };
+    }
     if (name === 'amber') {
       var am = lead(a.id); if (!canWork(u, am)) fail('Take this student first, then send it to Amber.');
       if (a.undo) { if (!am.amber) fail('This student is not on an Amber sheet.'); if (!mgr(u)) fail('Only a manager can take a student off the Amber sheet.');
@@ -634,6 +644,8 @@ var B2C = (function () {
       /* 13 Dec (her call): a team note saved on a New student means we have been in touch, so it moves to Contacted. A missed call on its own is not contact, so it stays New. */
       var autoContacted = !missedShared && l.status === 'New' && status === 'New' && call !== 'missed' && !!note.trim();
       if (autoContacted) status = 'Contacted';
+      var temp = TEMPS.indexOf(a.temp) >= 0 ? a.temp : '';
+      if (call === 'picked' && !temp && !l.temp && status !== 'Lost' && status !== 'Booking Confirmed') fail('You spoke to the student: rate them Hot, Warm or Cold.');
       if (l.payout && l.payout.paid && status !== 'Booking Confirmed') fail('The consultancy\'s payout on this booking is marked as paid. Ask an admin to mark it unpaid in the Partner Desk before changing the status.');
       /* her rule (8 Dec): every update carries a proper team note, and for a consultancy's student a proper update for them, each at least NOTE_MIN words and not filler */
       /* 11 Dec (her call): a missed call with no stage change is one tap: no note needed, and the follow-up defaults to the same time tomorrow */
@@ -677,6 +689,7 @@ var B2C = (function () {
       if (l.partnerId && (pnote || changed)) { l.pupdates = l.pupdates || []; l.pupdates.push({ t: now, by: u.role === 'super' ? 'Sort My Living' : u.name, text: pnote || (status === 'Booking Confirmed' && l.booking ? 'The booking is confirmed at ' + l.booking.property + '.' : status === 'Lost' ? PTEXT.Lost + (l.lost ? ' Reason: ' + l.lost + '.' : '') : PTEXT[status]) }); if (l.pupdates.length > 60) l.pupdates.splice(0, l.pupdates.length - 60); if (pnote && l.query && l.query.open) { l.query.open = false; l.query.answeredAt = now; } }
       if (missedShared) callText = 'Did not pick up' + (l.calls.missed > 1 ? ' (' + l.calls.missed + ' missed calls in a row)' : '') + ', homes sent on WhatsApp' + (note.trim() ? ': ' : '.');
       if (l.wa && l.wa.at && !(l.wa.done >= l.wa.at)) l.wa.done = now; /* the team has acted, so the 'Replied on WhatsApp' tag goes */
+      if (temp && temp !== l.temp) { var was = l.temp; l.temp = temp; l.tempAt = now; l.timeline.push({ t: now, by: u.name, text: 'Rated ' + temp + (was ? ' (was ' + was + ')' : '') + '.' }); }
       l.timeline.push({ t: now, by: u.name, text: missedShared ? (changed ? status + ': ' : '') + callText + (note.trim() ? note : '') : quickMiss && !note.trim() && !pnote.trim() ? callText.replace(/: $/, '.') : (changed ? status + ': ' : '') + callText + (note || (pnote ? 'Update sent to ' + (l.partner || 'the consultancy') + ': ' + pnote : status === 'Booking Confirmed' ? 'Booking recorded.' : 'Updated.')) }); if (l.timeline.length > 60) l.timeline.splice(0, l.timeline.length - 60);
       log('update', l.id, status); return {};
     }
@@ -727,7 +740,7 @@ var B2C = (function () {
     return l;
   }
   function ask(st, l, text, byName, now) { var d = ensure(st); text = str(text, 400); if (text.length < 3) fail('Write your question or message first.'); if (l.query && l.query.open) fail('Your earlier message on this student is still waiting for a reply from our team.'); l.query = { open: true, t: now, text: text }; l.pupdates = l.pupdates || []; l.pupdates.push({ t: now, by: byName, text: text, from: 'partner' }); l.timeline.push({ t: now, by: byName, text: 'Question from the consultancy: ' + text }); l.nextAt = Math.min(l.nextAt || now, now); l.nextNote = 'Reply to ' + byName; d.log.push({ t: now, by: 'partner', a: 'p_ask', lead: l.id, d: '' }); return l; }
-  return { newLead: newLead, NOTE_MIN: NOTE_MIN, fullNote: fullNote, canWork: canWork, canSee: canSee, mgr: mgr, PTEXT: PTEXT, external: external, fromWeb: fromWeb, webCountry: webCountry, webRoom: webRoom, ask: ask, OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route, waTag: waTag, waIn: waIn, waOut: waOut, EARLY_STAGES: EARLY_STAGES, dupInfo: dupInfo, DUP_CAP: DUP_CAP };
+  return { TEMPS: TEMPS, newLead: newLead, NOTE_MIN: NOTE_MIN, fullNote: fullNote, canWork: canWork, canSee: canSee, mgr: mgr, PTEXT: PTEXT, external: external, fromWeb: fromWeb, webCountry: webCountry, webRoom: webRoom, ask: ask, OPERATORS: OPERATORS, CURRENCY: CURRENCY, FILE_KINDS: FILE_KINDS, FILE_MAX: FILE_MAX, STATUSES: STATUSES, LOST: LOST, COUNTRIES: COUNTRIES, SOURCES: SOURCES, ROOMS: ROOMS, ensure: ensure, call: call, group: group, isOpen: isOpen, route: route, waTag: waTag, waIn: waIn, waOut: waOut, EARLY_STAGES: EARLY_STAGES, dupInfo: dupInfo, DUP_CAP: DUP_CAP };
 })();
 
 /* Partner asks ("Your action needed"): the team asks a consultancy's counsellor for a push on one student, the partner replies in one tap,
@@ -1300,7 +1313,7 @@ function makeShareUI(ad) {
 function el(tag, props) { const n = document.createElement(tag); if (props) for (const k in props) { const v = props[k]; if (v == null || v === false) continue; if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (k === 'style') { for (const s in v) { if (s.slice(0, 2) === '--') n.style.setProperty(s, v[s]); else n.style[s] = v[s]; } } else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), v); else if (['value', 'checked', 'disabled', 'selected'].includes(k)) n[k] = v; else n.setAttribute(k, v === true ? '' : v); } for (let i = 2; i < arguments.length; i++) add(n, arguments[i]); return n; }
 function add(n, c) { if (c == null || c === false) return; if (Array.isArray(c)) c.forEach((x) => add(n, x)); else n.append(c.nodeType ? c : document.createTextNode(String(c))); }
 const DAY = 864e5, NOW = () => Date.now();
-const S = { as: '', gate: 'load', email: '', msg: '', view: 'leads', filter: 'All', q: '', rep: 'all', country: 'all', source: 'all', open: null, status: null, form: null, uform: null, imp: false, toast: '', bad: false };
+const S = { as: '', gate: 'load', email: '', msg: '', view: 'leads', filter: 'All', q: '', rep: 'all', country: 'all', source: 'all', temp: 'all', sort: 'priority', open: null, status: null, form: null, uform: null, imp: false, toast: '', bad: false };
 let B = null;
 function toast(t, bad) { S.toast = t; S.bad = !!bad; render(); setTimeout(() => { if (S.toast === t) { S.toast = ''; render(); } }, 3800); }
 const API = window.SML_API, LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* private mode */ } } };
@@ -1393,7 +1406,7 @@ async function wmOpen(key, quiet) { const d = await wcCall('mainOpen', { key }, 
 const digits = (p) => String(p || '').replace(/\D/g, '');
 async function openLeadChat(l) {
   const ph = digits(l.phone), hit = (x) => x.leadId === l.id || (ph.length >= 8 && digits(x.key).endsWith(ph.slice(-10)));
-  WC.setup = false; S.view = 'chats'; S.open = null; S.status = null; S.call = null; WC.q = ''; WC.mobileSide = false;
+  WC.setup = false; S.view = 'chats'; S.open = null; S.status = null; S.call = null; S.ftemp = null; WC.q = ''; WC.mobileSide = false;
   const [d, m] = await Promise.all([WC.list ? WC.list : wcCall('list', {}, null, true), wcCall('mainList', {}, null, true)]);
   if (d && !WC.list) { WC.list = d; WC.need = d.counts.need; }
   if (m) WM.list = m;
@@ -1850,8 +1863,9 @@ function detail(l) {
   const row = (k, v) => v ? [el('dt', { text: k }), el('dd', { text: v })] : null;
   const live = () => { const n = document.getElementById('ld_calc'); if (!n) return; const mi = val('ld_in'), mo = val('ld_out'), dw = mi && mo && Date.parse(mo) > Date.parse(mi) ? Math.round((Date.parse(mo) - Date.parse(mi)) / (7 * DAY)) : 0; const we = document.getElementById('ld_weeks'); if (dw && we) we.value = dw; const w = dw || +val('ld_weeks'), r = +val('ld_rent'), wk = Math.round(val('ld_unit') === 'month' ? r * 12 / 52 : r); n.textContent = w > 0 && r > 0 ? w + ' weeks at about ' + CUR(l) + wk.toLocaleString('en-GB') + ' a week: contract value ' + CUR(l) + (wk * w).toLocaleString('en-GB') : ''; };
   return el('aside', { class: 'card detail', 'aria-label': 'Student ' + l.student },
-    el('div', { class: 'row', style: { justifyContent: 'space-between' } }, el('div', null, el('h2', { text: l.student }), el('div', { class: 'small muted', text: l.id + (l.pref ? ' · ' + l.partner + ' no. ' + l.pref : '') + ' · received ' + fmt(l.received) })), btn('Close', () => { S.open = null; S.status = null; S.call = null; render(); }, 'sm')),
-    el('div', { class: 'row', style: { margin: '8px 0' } }, pill(l.status, tone(l.status)), checkPill(l), waPill(l), amberPill(l), l.calls && l.calls.missed ? pill(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'warn') : null, pill(l.source === 'Consultancy' ? 'From ' + (l.partner || 'a consultancy') + (l.partnerId ? ' (signed partner)' : '') : l.source, l.partnerId ? 'teal' : ''), cameFrom(l) ? pill('Came from ' + cameShort(l), 'blue') : null, dupPillL(l)),
+    el('div', { class: 'row', style: { justifyContent: 'space-between' } }, el('div', null, el('h2', { text: l.student }), el('div', { class: 'small muted', text: l.id + (l.pref ? ' · ' + l.partner + ' no. ' + l.pref : '') + ' · received ' + fmt(l.received) })), btn('Close', () => { S.open = null; S.status = null; S.call = null; S.ftemp = null; render(); }, 'sm')),
+    can && B2C.isOpen(l) ? el('div', { style: { margin: '10px 0 4px' } }, el('div', { class: 'small muted', style: { marginBottom: '6px' }, text: l.temp ? 'Interest: ' + l.temp + (l.tempAt ? ' · rated ' + fmtDT(l.tempAt) : '') + '. Tap to change.' : 'How interested is this student? Tap to rate.' }), tempSeg(l.temp || '', (t) => { if (t !== l.temp) api('temp', { id: l.id, temp: t }, 'Rated ' + t + '.'); })) : null,
+    el('div', { class: 'row', style: { margin: '8px 0' } }, pill(l.status, tone(l.status)), can && B2C.isOpen(l) ? null : tempPill(l), checkPill(l), waPill(l), amberPill(l), l.calls && l.calls.missed ? pill(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'warn') : null, pill(l.source === 'Consultancy' ? 'From ' + (l.partner || 'a consultancy') + (l.partnerId ? ' (signed partner)' : '') : l.source, l.partnerId ? 'teal' : ''), cameFrom(l) ? pill('Came from ' + cameShort(l), 'blue') : null, dupPillL(l)),
     checkBox(l, can),
     el('dl', { class: 'facts' }, l.phone ? [el('dt', { text: 'Phone' }), el('dd', null, phoneLine(l))] : null, row('Email', l.email), row('Going to', [l.city, l.country].filter(Boolean).join(', ')), row('University', l.uni), row('Intake', l.intake), row('Budget', l.budget), row('Room', l.room), row('Rep', l.repName || (l.held ? 'With co-founders and managers' : 'To be claimed by: ' + l.claimBy)), row('Next follow-up', l.nextAt ? fmtDT(l.nextAt) + (l.nextNote ? ' · ' + l.nextNote : '') : ''), row('Options shared', l.shared), row('Lost because', l.lost)),
     b ? el('div', { class: 'note', style: { marginTop: '10px' } }, el('b', { text: 'Booked: ' + b.property + (b.room ? ' (' + b.room + ')' : '') }), el('dl', { class: 'facts', style: { marginTop: '6px' } }, row('Supplier', b.operator), row('City', b.city), row('Move in', b.moveIn ? fmtD(b.moveIn) : ''), row('Move out', b.moveOut ? fmtD(b.moveOut) : ''), row('Tenancy', b.weeks + ' weeks'), row('Rent', CUR(l) + Number(b.rentEntered).toLocaleString('en-GB') + ' a ' + b.rentUnit + (b.rentUnit === 'month' ? ' (about ' + CUR(l) + b.rent + ' a week)' : '')), row('Contract value', CUR(l) + b.value.toLocaleString('en-GB')), row('Booking reference', b.ref), row('Deposit', b.depositPaid ? 'Paid' + (b.deposit ? ': ' + CUR(l) + b.deposit.toLocaleString('en-GB') : '') : 'Not paid yet'), row('Provider commission', b.noCommission ? 'None: booking fee ₹' + Number(b.fee).toLocaleString('en-IN') + (b.feeReceived ? ', received' + (b.feeReceivedOn ? ' on ' + fmtD(b.feeReceivedOn) : '') : ', not received yet') : 'Yes'), row('Booked on', fmtD(b.date)))) : null,
@@ -1866,6 +1880,7 @@ function detail(l) {
     B.me.role === 'super' && !S.as ? el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Delete this student', () => { if (confirm('Delete ' + l.id + ' ' + l.student + ' for good? Use this only for test or duplicate entries. It cannot be undone.')) api('remove', { ids: [l.id] }, 'Deleted.').then((r) => { if (r) { S.open = null; render(); } }); }, 'sm')) : null,
     can ? el('div', { style: { display: 'grid', gap: '10px', marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--line)' } }, el('div', { class: 'row', style: { justifyContent: 'space-between', alignItems: 'center' } }, el('h3', { class: 'sec', text: 'Log a call or message' }), waBtn(l)),
       field('Call', select('ld_call', [['', 'No call this time'], ['picked', 'Picked up'], ['missed', 'Did not pick up'], ['missedShared', 'Did not pick up, homes sent on WhatsApp']], S.call != null ? S.call : '', (e) => { S.call = e.target.value; render(); })),
+      field(S.call === 'picked' && !l.temp ? 'How interested is the student? Pick one: you spoke to them' : 'How interested is the student?' + (l.temp ? ' (now ' + l.temp + '; tap to change)' : ''), el('div', null, tempSeg(S.ftemp || l.temp || '', (t) => { S.ftemp = t; render(); }, true), el('input', { type: 'hidden', id: 'ld_temp', value: S.ftemp && S.ftemp !== l.temp ? S.ftemp : '' }))),
       field('Stage after this', select('ld_status', B.statuses.filter((x) => x !== 'Did Not Pickup' || l.status === 'Did Not Pickup'), st, (e) => { S.status = e.target.value; render(); })),
       st === 'Lost' ? field('Why was it lost', select('ld_lost', [['', 'Choose']].concat(B.lost), l.lost || '')) : null,
       st === 'On Hold' ? field('Look at this again on', input({ id: 'ld_revisit', type: 'date', value: l.revisit || '' })) : null,
@@ -1879,7 +1894,7 @@ function detail(l) {
       !['Lost', 'On Hold', 'Booking Confirmed'].includes(st) ? el('div', { class: 'form-grid' }, field('Next follow-up', input({ id: 'ld_next', type: 'datetime-local', value: localInput(Math.max(l.nextAt || 0, NOW() + DAY)) })), field('What to do then', input({ id: 'ld_nnote', value: '' })), field('Options shared so far', input({ id: 'ld_shared', value: l.shared || '' }))) : null,
       field(S.call === 'missedShared' ? 'Team note (optional: which homes you sent)' : 'Team note (internal, at least ' + B2C.NOTE_MIN + ' words)' + (l.status === 'New' && S.call !== 'missed' ? '. Saving it moves the student to Contacted' : ''), el('div', null, el('textarea', { class: 'in', id: 'ld_note', rows: 3, oninput: () => noteCount('ld_note'), placeholder: 'Which options you shared, how the student sounded, budget, worries, what is next' }), el('div', { class: 'small muted', id: 'ld_note_n', text: '0 of ' + B2C.NOTE_MIN + ' words' }))),
       l.partnerId ? field('Update for ' + (l.partner || 'the consultancy') + (S.call === 'missedShared' ? ' (optional; left empty, they see: we tried calling and sent options on WhatsApp)' : ' (they see this in their portal, at least ' + B2C.NOTE_MIN + ' words)'), el('div', null, el('textarea', { class: 'in', id: 'ld_pnote', rows: 2, oninput: () => noteCount('ld_pnote'), placeholder: 'Shared 3 options near the university from £152 a week; the family is deciding by Friday and we follow up then.' }), el('div', { class: 'small muted', id: 'ld_pnote_n', text: '0 of ' + B2C.NOTE_MIN + ' words' }))) : null,
-      el('div', { class: 'row' }, btn('Save', () => { const a = { id: l.id, call: val('ld_call'), status: val('ld_status'), note: val('ld_note'), lost: val('ld_lost'), revisit: val('ld_revisit'), nextAt: val('ld_next') ? new Date(val('ld_next')).getTime() : 0, nextNote: val('ld_nnote'), pnote: val('ld_pnote') }; if (document.getElementById('ld_shared')) a.shared = val('ld_shared'); if (a.status === 'Booking Confirmed') a.booking = { property: val('ld_prop'), operator: val('ld_op'), city: val('ld_city'), room: val('ld_room'), moveIn: val('ld_in'), moveOut: val('ld_out'), weeks: val('ld_weeks'), rent: val('ld_rent'), rentUnit: val('ld_unit'), ref: val('ld_ref'), depositPaid: val('ld_dep') === 'yes', depositAmount: val('ld_depamt'), noCommission: val('ld_nc') === 'yes', fee: val('ld_fee'), feeReceived: val('ld_feerec') === 'yes', feeReceivedOn: val('ld_feeon') }; api('update', a).then((r) => { if (r) { S.status = null; S.call = null; delete DRAFT[l.id]; toast('Saved.'); } }); }, 'primary'))) : null,
+      el('div', { class: 'row' }, btn('Save', () => { const a = { id: l.id, call: val('ld_call'), status: val('ld_status'), note: val('ld_note'), lost: val('ld_lost'), revisit: val('ld_revisit'), nextAt: val('ld_next') ? new Date(val('ld_next')).getTime() : 0, nextNote: val('ld_nnote'), pnote: val('ld_pnote'), temp: val('ld_temp') }; if (document.getElementById('ld_shared')) a.shared = val('ld_shared'); if (a.status === 'Booking Confirmed') a.booking = { property: val('ld_prop'), operator: val('ld_op'), city: val('ld_city'), room: val('ld_room'), moveIn: val('ld_in'), moveOut: val('ld_out'), weeks: val('ld_weeks'), rent: val('ld_rent'), rentUnit: val('ld_unit'), ref: val('ld_ref'), depositPaid: val('ld_dep') === 'yes', depositAmount: val('ld_depamt'), noCommission: val('ld_nc') === 'yes', fee: val('ld_fee'), feeReceived: val('ld_feerec') === 'yes', feeReceivedOn: val('ld_feeon') }; api('update', a).then((r) => { if (r) { S.status = null; S.call = null; S.ftemp = null; delete DRAFT[l.id]; toast('Saved.'); } }); }, 'primary'))) : null,
     l.partnerId && (l.pupdates || []).length ? [el('h3', { class: 'sec', style: { marginTop: '16px' }, text: 'What ' + (l.partner || 'the consultancy') + ' has been told' }), el('ul', { class: 'tl' }, l.pupdates.slice().reverse().map((e) => el('li', null, el('div', { class: 'small muted', text: fmtDT(e.t) + ' · ' + e.by + (e.from === 'partner' ? ' (consultancy)' : '') }), el('div', { text: e.text }))))] : null,
     SH.onLead(l, () => shareFrom(l)),
     el('h3', { class: 'sec', style: { marginTop: '16px' }, text: 'History (team only)' }), el('ul', { class: 'tl' }, l.timeline.slice().reverse().map((e) => el('li', null, el('div', { class: 'small muted', text: fmtDT(e.t) + ' · ' + e.by }), el('div', { text: e.text })))));
@@ -1955,7 +1970,7 @@ function webBooking(l) {
 const webBookings = () => B.leads.filter((l) => isMgr() || l.rep === B.me.id).map((l) => ({ l, w: webBooking(l) })).filter((x) => x.w).sort((a, b) => (b.w.t || 0) - (a.w.t || 0));
 function vConfirms() {
   const rows = webBookings(), todo = rows.filter((x) => x.l.status === 'New').length, booked = rows.filter((x) => B2C.group(x.l) === 'booked').length;
-  const open = (l) => { S.view = 'leads'; S.filter = 'All'; S.open = l.id; S.status = null; S.call = null; render(); window.scrollTo(0, 0); };
+  const open = (l) => { S.view = 'leads'; S.filter = 'All'; S.open = l.id; S.status = null; S.call = null; S.ftemp = null; render(); window.scrollTo(0, 0); };
   return [
     el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Confirmations received' }), el('div', { class: 'sub', text: rows.length + (rows.length === 1 ? ' student has' : ' students have') + ' confirmed a booking on the website. ' + (todo ? todo + (todo === 1 ? ' is' : ' are') + ' still New and waiting to be processed. ' : '') + booked + ' marked Booking Confirmed.' }))),
     el('p', { class: 'note', text: 'These students went through Book on sortmyliving.com and confirmed their details. Process each one with the property, then set the student to Booking Confirmed so it moves to Bookings. The booking reference (SML-…) is in the website admin under Bookings.' }),
@@ -1966,7 +1981,7 @@ function vConfirms() {
         el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni || '' })),
         el('td', null, fmtDT(w.t), el('div', { class: 'small muted', text: 'Website booking #' + w.id }), cameShort(l) ? el('div', { class: 'small muted', text: 'From ' + cameShort(l) }) : null),
         el('td', null, l.repName || el('span', { class: 'muted', text: 'No rep yet' })),
-        el('td', null, pill(l.status, tone(l.status)))))))) : el('div', { class: 'empty', text: 'No bookings confirmed on the website yet. When a student completes Book on sortmyliving.com, they appear here.' }))
+        el('td', null, pill(l.status, tone(l.status)), tempPill(l) ? [' ', tempPill(l)] : null)))))) : el('div', { class: 'empty', text: 'No bookings confirmed on the website yet. When a student completes Book on sortmyliving.com, they appear here.' }))
   ];
 }
 function vBookings() {
@@ -1984,7 +1999,7 @@ function vBookings() {
     el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, keys.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, [{ operator: 'Supplier', city: 'City', month: 'Month booked' }[S.bkBy || 'operator'], 'Bookings', 'Contract value', 'Contract uploaded', sup ? 'Commission expected' : null, sup ? 'Commission received' : null].filter(Boolean).map((h) => el('th', { text: h })))),
       el('tbody', null, keys.map((k) => { const g = groups[k]; return el('tr', null, el('td', null, el('b', { text: S.bkBy === 'month' ? mName(k) : k })), el('td', { class: 'num', text: g.n }), el('td', { text: money(g.value) }), el('td', { class: 'num', text: g.docs + ' of ' + g.n }), sup ? el('td', { text: money(g.exp) }) : null, sup ? el('td', { text: money(g.rec) }) : null); })))) : el('div', { class: 'empty', text: 'No confirmed bookings yet.' })),
     booked.length ? el('section', { class: 'card', style: { padding: 0, overflow: 'hidden', marginTop: '14px' } }, el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Property', 'Supplier', 'Move in', 'Weeks', 'Contract value', 'Rep', 'Contract', sup ? 'Commission' : null, B.me.role === 'super' ? 'Consultancy payout' : null].filter(Boolean).map((h) => el('th', { text: h })))),
-      el('tbody', null, booked.slice().sort((a, b) => (b.booking.date || '').localeCompare(a.booking.date || '')).map((l) => el('tr', { style: { cursor: 'pointer' }, tabindex: 0, onclick: () => { S.view = 'leads'; S.filter = 'All'; S.open = l.id; S.status = null; S.call = null; render(); window.scrollTo(0, 0); } },
+      el('tbody', null, booked.slice().sort((a, b) => (b.booking.date || '').localeCompare(a.booking.date || '')).map((l) => el('tr', { style: { cursor: 'pointer' }, tabindex: 0, onclick: () => { S.view = 'leads'; S.filter = 'All'; S.open = l.id; S.status = null; S.call = null; S.ftemp = null; render(); window.scrollTo(0, 0); } },
         el('td', null, el('b', { text: l.student }), el('div', { class: 'small muted', text: l.id + (l.source === 'Consultancy' ? ' · ' + (l.partner || 'consultancy') : '') })), el('td', null, l.booking.property, el('div', { class: 'small muted', text: [l.booking.room, l.booking.city].filter(Boolean).join(', ') })), el('td', { text: l.booking.operator || '' }), el('td', { text: l.booking.moveIn ? fmtD(l.booking.moveIn) : '' }), el('td', { class: 'num', text: l.booking.weeks }), el('td', { text: CUR(l) + l.booking.value.toLocaleString('en-GB') }), el('td', { text: l.repName || '' }),
         el('td', null, (l.files || []).length ? pill((l.files || []).length + (l.files.length === 1 ? ' file' : ' files'), 'good') : pill('Missing', 'warn')), sup ? el('td', null, l.sup ? pill((SYM[l.sup.currency] || '') + l.sup.expected.toLocaleString('en-GB') + (l.sup.received ? ' received' : ' expected'), l.sup.received ? 'good' : 'blue') : el('span', { class: 'muted', text: 'Not recorded' })) : null, B.me.role === 'super' ? el('td', null, l.payout ? pill((l.payout.amount != null ? '₹' + l.payout.amount.toLocaleString('en-IN') : 'Agree') + (l.payout.paid ? ' paid' : ' due'), l.payout.paid ? 'good' : 'warn') : el('span', { class: 'muted', text: l.partnerId ? '' : 'Not a partner' })) : null)))))) : null
   ];
@@ -2027,13 +2042,47 @@ function rankOf(l) {
   if (l.nextAt < today) return 2; if (l.nextAt < tomorrow) return 3; return 5;
 }
 const soon = (l) => { const m = moveInAt(l); return m != null && m - NOW() <= 30 * 864e5 && m - NOW() > -15 * 864e5; };
+/* 17 Dec (her call): Hot / Warm / Cold, rated by the rep after talking to the student. Overdue and due-today follow-ups form one queue, Hot first. */
+const TEMP_RANK = { Hot: 0, Warm: 1, '': 2, Cold: 3 };
+const tempRank = (l) => TEMP_RANK[l.temp || ''];
+const TEMP_C = { Hot: ['#FDECEA', '#E5484D', '#B42318'], Warm: ['#FFF4E5', '#F59E0B', '#B45309'], Cold: ['#EAF2FD', '#3B82F6', '#1D4ED8'] };
+const TEMP_LABEL = { Hot: '🔥 Hot', Warm: '☀️ Warm', Cold: '❄️ Cold' };
+const TEMP_HINT = { Hot: 'Ready to book soon', Warm: 'Interested, still deciding', Cold: 'Not responding or not serious' };
+/* three one-tap buttons; the chosen one is filled */
+function tempSeg(cur, pick, big) {
+  return el('div', { role: 'radiogroup', 'aria-label': 'How interested is the student', style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' } }, B2C.TEMPS.map((t) => {
+    const c = TEMP_C[t], on = cur === t;
+    return el('button', { type: 'button', role: 'radio', 'aria-checked': on ? 'true' : 'false', onclick: () => pick(t), title: TEMP_HINT[t],
+      style: { border: '1.5px solid ' + (on ? c[1] : 'var(--line, #dfe3ea)'), background: on ? c[1] : c[0], color: on ? '#fff' : c[2], borderRadius: '10px', padding: big ? '10px 8px' : '6px 8px', cursor: 'pointer', textAlign: 'center', font: 'inherit', fontWeight: 700, fontSize: big ? '14px' : '13px', lineHeight: 1.2, transition: 'all .12s' } },
+      TEMP_LABEL[t], big ? el('div', { style: { fontWeight: 500, fontSize: '11px', opacity: on ? 0.95 : 0.85, marginTop: '2px' }, text: TEMP_HINT[t] }) : null);
+  }));
+}
+function tempPill(l) { if (!l || !TEMP_C[l.temp]) return null; const c = TEMP_C[l.temp]; return el('span', { class: 'pill', style: { background: c[0], color: c[2], border: '1px solid ' + c[1] + '55', fontWeight: 700 } }, TEMP_LABEL[l.temp]); }
 function byPriority(a, b) {
-  const ra = rankOf(a), rb = rankOf(b); if (ra !== rb) return ra - rb;
+  const ra = rankOf(a), rb = rankOf(b), ga = ra === 3 ? 2 : ra, gb = rb === 3 ? 2 : rb; if (ga !== gb) return ga - gb;
+  if (ra !== 1 && ra < 7 && tempRank(a) !== tempRank(b)) return tempRank(a) - tempRank(b);
+  if (ra !== rb) return ra - rb;
   if (ra <= 3 && soon(a) !== soon(b)) return soon(a) ? -1 : 1;
   if (ra === 1) return (b.received || 0) - (a.received || 0);
   if (ra === 2 || ra === 3 || ra === 5 || ra === 6) return (a.nextAt || 9e15) - (b.nextAt || 9e15);
   if (ra === 4) return lastTouch(a) - lastTouch(b);
   return lastTouch(b) - lastTouch(a);
+}
+/* headings in the follow-up queue: one per interest level, only when following up Hot first */
+function grpHead(rows, i, cols) {
+  if (S.sort !== 'priority' || S.filter !== 'Due now') return null;
+  const t = rows[i].temp || '', prev = i ? rows[i - 1].temp || '' : null; if (i && t === prev) return null;
+  const n = rows.filter((x) => (x.temp || '') === t).length, c = TEMP_C[t];
+  return el('tr', { class: 'grp' }, el('td', { colspan: cols, style: { background: c ? c[0] : 'var(--bg-2, #f4f6f9)', color: c ? c[2] : 'var(--muted, #667085)', fontWeight: 700, fontSize: '12px', letterSpacing: '.04em', textTransform: 'uppercase', padding: '8px 14px' } }, (t ? TEMP_LABEL[t] : 'Not rated yet') + ' · ' + n + (t === 'Hot' ? ' · call these first' : '')));
+}
+const SORTS = [['priority', 'Follow-ups: Hot first'], ['next', 'Next follow-up: soonest'], ['temp', 'Hot → Warm → Cold'], ['newest', 'Newest first'], ['oldest', 'Oldest first'], ['movein', 'Moving in soonest'], ['name', 'Name A–Z']];
+function sortRows(rows) {
+  const k = S.sort, mv = (l) => { const m = moveInAt(l); return m == null ? 9e15 : m; };
+  const f = k === 'next' ? (a, b) => (B2C.isOpen(b) && b.nextAt ? 0 : 1) - (B2C.isOpen(a) && a.nextAt ? 0 : 1) || (a.nextAt || 9e15) - (b.nextAt || 9e15)
+    : k === 'temp' ? (a, b) => tempRank(a) - tempRank(b) || byPriority(a, b)
+    : k === 'newest' ? (a, b) => (b.received || 0) - (a.received || 0) : k === 'oldest' ? (a, b) => (a.received || 0) - (b.received || 0)
+    : k === 'movein' ? (a, b) => mv(a) - mv(b) : k === 'name' ? (a, b) => String(a.student || '').localeCompare(String(b.student || '')) : byPriority;
+  return rows.slice().sort(f);
 }
 function agoShort(t) { const m = Math.max(0, Math.round((NOW() - t) / 6e4)); return m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' d'; }
 function whyTag(l) {
@@ -2047,11 +2096,13 @@ function whyTag(l) {
 function vLeads() {
   const mgr = isMgr(), all = B.leads, mineOpen = all.filter((l) => l.rep || mgr);
   let rows = all.filter((l) => S.view === 'open' ? !l.rep && B2C.isOpen(l) : (mgr ? true : l.rep === B.me.id));
-  if (mgr && S.view !== 'open') { if (S.rep !== 'all') rows = rows.filter((l) => (S.rep === 'none' ? !l.rep : l.rep === S.rep)); if (S.country !== 'all') rows = rows.filter((l) => l.country === S.country); if (S.source !== 'all') rows = rows.filter((l) => l.source === S.source); }
+  if (mgr && S.view !== 'open' && S.rep !== 'all') rows = rows.filter((l) => (S.rep === 'none' ? !l.rep : l.rep === S.rep));
+  if (S.country !== 'all') rows = rows.filter((l) => l.country === S.country); if (S.source !== 'all') rows = rows.filter((l) => l.source === S.source);
+  const preTemp = rows; if (S.temp !== 'all') rows = rows.filter((l) => (S.temp === 'none' ? !l.temp : l.temp === S.temp));
   const base = rows, F = { All: () => true, 'Due now': due, New: (l) => l.status === 'New', 'In progress': (l) => B2C.group(l) === 'progress' && l.status !== 'New', 'On hold': (l) => B2C.group(l) === 'hold', Booked: (l) => B2C.group(l) === 'booked', Lost: (l) => B2C.group(l) === 'lost' };
   rows = rows.filter(F[S.filter] || F.All);
   const q = S.q.toLowerCase().trim(); if (q) rows = rows.filter((l) => [l.student, l.phone, l.city, l.country, l.uni, l.id, l.partner].join(' ').toLowerCase().includes(q));
-  rows = rows.slice().sort(byPriority);
+  rows = sortRows(rows);
   const open = S.open ? all.find((l) => l.id === S.open) : null;
   if (!open) S.seenOpen = null; /* closing a student lets the next open of it be recorded again */
   const stat = (k, n, cls, f) => el('button', { class: 'stat ' + (cls || ''), type: 'button', onclick: () => { S.filter = f; S.open = null; render(); } }, el('span', { class: 'k', text: k }), el('b', { text: n }));
@@ -2061,15 +2112,19 @@ function vLeads() {
       el('div', { class: 'row' }, mgr ? btn('Upload website leads', () => { S.imp = !S.imp; render(); }, 'sm') : null, WA_ASSIST ? btn('Add from WhatsApp', () => { S.view = 'wa'; render(); }, 'sm') : null, btn('Add a lead', () => { S.view = 'add'; render(); }, 'primary'))),
     mgr && S.view !== 'open' ? webFailBanner() : null,
     S.imp ? importBox() : null,
-    S.view !== 'open' ? el('div', { class: 'stats' }, stat('Follow-ups due', own.filter(due).length, 'crit', 'Due now'), stat('New', own.filter(F.New).length, '', 'New'), stat('In progress', own.filter(F['In progress']).length, 'teal', 'In progress'), stat('On hold', own.filter(F['On hold']).length, 'warn', 'On hold'), stat('Booked', own.filter(F.Booked).length, 'good', 'Booked')) : null,
+    S.view !== 'open' ? el('div', { class: 'stats' }, stat('Follow-ups due', own.filter(due).length, 'crit', 'Due now'), el('button', { class: 'stat crit', type: 'button', onclick: () => { S.temp = S.temp === 'Hot' ? 'all' : 'Hot'; S.open = null; render(); } }, el('span', { class: 'k', text: '🔥 Hot students' }), el('b', { text: own.filter((l) => l.temp === 'Hot' && B2C.isOpen(l)).length })), stat('New', own.filter(F.New).length, '', 'New'), stat('In progress', own.filter(F['In progress']).length, 'teal', 'In progress'), stat('On hold', own.filter(F['On hold']).length, 'warn', 'On hold'), stat('Booked', own.filter(F.Booked).length, 'good', 'Booked')) : null,
     el('div', { class: 'toolbar' }, el('input', { class: 'in search', id: 'q', type: 'search', placeholder: 'Search student, phone, city, university or ID', 'aria-label': 'Search', value: S.q, oninput: (e) => { S.q = e.target.value; S.open = null; render(); const x = document.getElementById('q'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }),
-      mgr && S.view !== 'open' ? [select('f_rep', [['all', 'All reps'], ['none', 'Unassigned']].concat(B.team.filter((x) => x.role === 'rep').map((x) => [x.id, x.name])), S.rep, (e) => { S.rep = e.target.value; render(); }), select('f_country', [['all', 'All countries']].concat(B.countries), S.country, (e) => { S.country = e.target.value; render(); }), select('f_source', [['all', 'All sources']].concat(B.sources), S.source, (e) => { S.source = e.target.value; render(); })] : null),
+      mgr && S.view !== 'open' ? select('f_rep', [['all', 'All reps'], ['none', 'Unassigned']].concat(B.team.filter((x) => x.role === 'rep').map((x) => [x.id, x.name])), S.rep, (e) => { S.rep = e.target.value; render(); }) : null,
+      select('f_country', [['all', 'All countries']].concat(B.countries), S.country, (e) => { S.country = e.target.value; render(); }), select('f_source', [['all', 'All sources']].concat(B.sources), S.source, (e) => { S.source = e.target.value; render(); }),
+      el('label', { class: 'small muted', style: { display: 'flex', alignItems: 'center', gap: '6px' } }, 'Sort', select('f_sort', SORTS, S.sort, (e) => { S.sort = e.target.value; render(); }))),
+    el('div', { class: 'chips', style: { marginBottom: '6px' } }, el('span', { class: 'small muted', style: { alignSelf: 'center', marginRight: '2px' }, text: 'Interest' }), [['all', 'All'], ['Hot', TEMP_LABEL.Hot], ['Warm', TEMP_LABEL.Warm], ['Cold', TEMP_LABEL.Cold], ['none', 'Not rated']].map(([k, lab]) => { const c = TEMP_C[k], on = S.temp === k, n = preTemp.filter((l) => (k === 'all' ? true : k === 'none' ? !l.temp : l.temp === k)).filter(F[S.filter] || F.All).length;
+      return el('button', { class: 'chip' + (on ? ' on' : ''), type: 'button', style: c && on ? { background: c[1], borderColor: c[1], color: '#fff' } : c ? { background: c[0], borderColor: c[1] + '66', color: c[2] } : null, onclick: () => { S.temp = k; S.open = null; render(); } }, lab + ' ', el('span', { class: 'n', text: n })); })),
     el('div', { class: 'chips' }, Object.keys(F).map((k) => el('button', { class: 'chip' + (S.filter === k ? ' on' : ''), type: 'button', onclick: () => { S.filter = k; S.open = null; render(); } }, k + ' ', el('span', { class: 'n', text: base.filter(F[k]).length })))),
     el('div', { class: open ? 'split' : '' },
       el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Student', 'Going to', 'Source', mgr || S.view === 'open' ? 'Rep' : null, 'Status', 'Next follow-up'].filter(Boolean).map((h) => el('th', { text: h })))),
-        el('tbody', null, rows.map((l) => el('tr', { class: S.open === l.id ? 'on' : '', style: { cursor: 'pointer' }, tabindex: 0, onclick: () => { S.open = l.id; S.status = null; S.call = null; render(); }, onkeydown: (e) => { if (e.key === 'Enter') { S.open = l.id; S.status = null; S.call = null; render(); } } },
-          el('td', null, el('b', { text: l.student }), checkPill(l), waPill(l), amberPill(l), dupPillL(l), el('div', { class: 'small muted', text: l.id + ' · ' + l.phone }), whyTag(l)), el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni })), el('td', null, l.source === 'Consultancy' ? (l.partner || 'Consultancy') : l.source, cameShort(l) ? el('div', { class: 'small muted', text: cameShort(l) }) : null),
-          mgr || S.view === 'open' ? el('td', null, l.repName || (B2C.isOpen(l) ? pill(l.held ? 'With managers' : 'Claim: ' + l.claimBy, l.held ? 'crit' : 'warn') : el('span', { class: 'muted', text: 'No rep' }))) : null, el('td', null, pill(l.status, tone(l.status))), el('td', null, l.nextAt ? [due(l) ? pill('Due', 'crit') : null, ' ', fmtDT(l.nextAt), el('div', { class: 'small muted', text: l.nextNote })] : el('span', { class: 'muted', text: 'None' }))))))) : el('div', { class: 'empty', text: 'No students match this view.' })),
+        el('tbody', null, rows.map((l, i) => [grpHead(rows, i, mgr || S.view === 'open' ? 6 : 5), el('tr', { class: S.open === l.id ? 'on' : '', style: { cursor: 'pointer' }, tabindex: 0, onclick: () => { S.open = l.id; S.status = null; S.call = null; S.ftemp = null; render(); }, onkeydown: (e) => { if (e.key === 'Enter') { S.open = l.id; S.status = null; S.call = null; S.ftemp = null; render(); } } },
+          el('td', { style: TEMP_C[l.temp] ? { boxShadow: 'inset 4px 0 0 ' + TEMP_C[l.temp][1] } : null }, el('b', { text: l.student }), checkPill(l), waPill(l), amberPill(l), dupPillL(l), el('div', { class: 'small muted', text: l.id + ' · ' + l.phone }), whyTag(l)), el('td', null, [l.city, l.country].filter(Boolean).join(', '), el('div', { class: 'small muted', text: l.uni })), el('td', null, l.source === 'Consultancy' ? (l.partner || 'Consultancy') : l.source, cameShort(l) ? el('div', { class: 'small muted', text: cameShort(l) }) : null),
+          mgr || S.view === 'open' ? el('td', null, l.repName || (B2C.isOpen(l) ? pill(l.held ? 'With managers' : 'Claim: ' + l.claimBy, l.held ? 'crit' : 'warn') : el('span', { class: 'muted', text: 'No rep' }))) : null, el('td', null, pill(l.status, tone(l.status)), tempPill(l) ? [' ', tempPill(l)] : null), el('td', null, l.nextAt ? [due(l) ? pill('Due', 'crit') : null, ' ', fmtDT(l.nextAt), el('div', { class: 'small muted', text: l.nextNote })] : el('span', { class: 'muted', text: 'None' })))])))) : el('div', { class: 'empty', text: 'No students match this view.' })),
       open ? detail(open) : null)
   ];
 }
@@ -2133,10 +2188,10 @@ function renderPage() {
   toCRM({ at: ['add', 'share', 'wa'].includes(S.view) ? 'leads' : S.view, counts: { open: openN, replies: typeof ndRepliesN === 'function' ? ndRepliesN() : 0, chats: WC.need, confirm: webBookings().filter((x) => x.l.status === 'New').length } });
   if (ND()) return ndPage(app);
   document.body.classList.remove('nd');
-  const nav = (id, label, n) => el('button', { class: 'nav' + (S.view === id ? ' on' : ''), type: 'button', 'aria-current': S.view === id ? 'page' : null, onclick: () => { if (id === 'chats') WC.setup = false; S.view = id; S.open = null; S.status = null; S.call = null; S.filter = 'All'; render(); window.scrollTo(0, 0); } }, label, n ? [' ', el('span', { class: 'pill warn', text: n })] : null);
+  const nav = (id, label, n) => el('button', { class: 'nav' + (S.view === id ? ' on' : ''), type: 'button', 'aria-current': S.view === id ? 'page' : null, onclick: () => { if (id === 'chats') WC.setup = false; S.view = id; S.open = null; S.status = null; S.call = null; S.ftemp = null; S.filter = 'All'; render(); window.scrollTo(0, 0); } }, label, n ? [' ', el('span', { class: 'pill warn', text: n })] : null);
   add(app, [
     ndSwitch(),
-    B.viewer && B.viewer.role === 'super' ? el('div', { class: 'note', style: { borderRadius: 0, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', background: S.as ? 'var(--warn-soft)' : null, color: S.as ? 'var(--warn)' : null } }, S.as ? el('b', { text: 'You are viewing as ' + B.me.name + '. Anything you do here is recorded under their name.' }) : el('b', { text: 'Super admin.' }), 'Open the desk as', select('actas', (B.people || []).map((u) => [u.id === B.viewer.id ? '' : u.id, u.id === B.viewer.id ? 'Myself' : u.name + (u.role === 'rep' ? ' (' + u.countries.join(', ') + ')' : '')]), S.as, (e) => { S.as = e.target.value; S.view = 'leads'; S.open = null; S.status = null; S.call = null; S.filter = 'All'; S.rep = 'all'; S.country = 'all'; S.source = 'all'; S.uform = null; api('boot'); })) : null,
+    B.viewer && B.viewer.role === 'super' ? el('div', { class: 'note', style: { borderRadius: 0, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', background: S.as ? 'var(--warn-soft)' : null, color: S.as ? 'var(--warn)' : null } }, S.as ? el('b', { text: 'You are viewing as ' + B.me.name + '. Anything you do here is recorded under their name.' }) : el('b', { text: 'Super admin.' }), 'Open the desk as', select('actas', (B.people || []).map((u) => [u.id === B.viewer.id ? '' : u.id, u.id === B.viewer.id ? 'Myself' : u.name + (u.role === 'rep' ? ' (' + u.countries.join(', ') + ')' : '')]), S.as, (e) => { S.as = e.target.value; S.view = 'leads'; S.open = null; S.status = null; S.call = null; S.ftemp = null; S.filter = 'All'; S.rep = 'all'; S.country = 'all'; S.source = 'all'; S.uform = null; api('boot'); })) : null,
     EMBED ? null : el('header', { class: 'top' }, el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' })), el('span', { class: 'ptag', text: 'B2C Desk' })),
       el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), nav('inventory', 'Inventory'), nav('chats', 'WhatsApp chats', WC.need), B.me.role === 'super' && !S.as ? nav('reports', 'Sharing report') : null, B.me.role === 'super' && !S.as ? nav('wabot', 'WhatsApp assistant') : null, B.me.role === 'super' && !S.as ? nav('supply', 'Manage inventory') : null, nav('confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length), mgr ? nav('bookings', 'Bookings') : null, mgr ? nav('numbers', 'Numbers') : null, mgr ? nav('team', 'Team and countries') : null),
       el('div', { class: 'who small' }, S.hatPD ? [btn('Partner Desk ↗', toPD, 'sm'), ' '] : null, (B.viewer || B.me).name, ' ', btn('Sign out', () => { const t = TOKEN; signedOut(''); server('bSignOut', [t, DEV]).catch(() => {}); }, 'sm'))),
@@ -2169,7 +2224,7 @@ if (EMBED) { try { const as = new URLSearchParams(location.search).get('as'); if
 (function toCRM() { try { if (window.parent === window && location.hostname === 'crm.strategichousingcorp.com' && /\/b2c\.html$/.test(location.pathname) && !/[?&]solo=1\b/.test(location.search)) location.replace('/?go=' + encodeURIComponent('b2c:' + (new URLSearchParams(location.search).get('view') || 'leads'))); } catch (e) { /* stay here */ } })();
 const toCRM = (m) => { if (EMBED) try { window.parent.postMessage(Object.assign({ sml: 1, desk: 'b2c' }, m), location.origin); } catch (e) { /* ignore */ } };
 if (EMBED) {
-  window.addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || e.data.sml !== 1 || e.data.to !== 'b2c') return; if (e.data.view && typeof e.data.view === 'string') { if (e.data.view === 'chats') WC.setup = false; S.view = e.data.view; S.open = null; S.status = null; S.call = null; S.filter = 'All'; if (B) render(); window.scrollTo(0, 0); } if (e.data.refresh && TOKEN) api('boot'); });
+  window.addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || e.data.sml !== 1 || e.data.to !== 'b2c') return; if (e.data.view && typeof e.data.view === 'string') { if (e.data.view === 'chats') WC.setup = false; S.view = e.data.view; S.open = null; S.status = null; S.call = null; S.ftemp = null; S.filter = 'All'; if (B) render(); window.scrollTo(0, 0); } if (e.data.refresh && TOKEN) api('boot'); });
   const v0 = (location.search.match(/[?&]view=([a-z]+)/) || [])[1]; if (v0) S.view = v0;
 }
 const HASH_ID = decodeURIComponent((location.hash || '').slice(1));
