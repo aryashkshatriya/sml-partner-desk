@@ -2451,11 +2451,12 @@ function ndSwitch() { if (!B || !ndAllowed(B.me, B.viewer, '1')) return null; re
    Suppliers  site-wide On/Off per supplier, plus country and city rules (always previewed before they apply)
    Homes      every home on the website, live or hidden and why; Auto / Always show / Always hide, one or many
    Health     dead and dummy listings found by the checks (read only for now; nothing is hidden by them yet)
+   To review  uhomes room photos the AI check was unsure about (Amber + uhomes room media, backlog #68)
    Log        who changed what, and when
    The rules stay saved in the website's database. The server passes each change to sortmyliving.com and records who made it.
    Uses the page's el, btn, toast, render, server, TOKEN, DEV and S. */
 const SUP = { tab: 'suppliers', data: null, busy: false, err: '', pending: null, ruleForm: { place: '', provider: 'uhomes', on: 'off' },
-  homes: null, hq: { q: '', city: '', provider: '', showing: '', page: 1 }, sel: {}, health: null, hf: { check: '', city: '', provider: '', live: true, page: 1 }, log: null };
+  homes: null, hq: { q: '', city: '', provider: '', showing: '', page: 1 }, sel: {}, health: null, hf: { check: '', city: '', provider: '', live: true, page: 1 }, log: null, rm: null, rmForm: { place: '', on: 'on' } };
 const SUP_NAME = { amber: 'Amber', uhomes: 'uhomes' };
 const SUP_NOTE = { amber: 'Main supplier. Offers, cashback and Amber’s ranking come with its feed.', uhomes: 'Off by default. Before switching it on: rotate the uhomes key and get SML’s tracking code (xcode) from uhomes.' };
 const supNum = (n) => Number(n || 0).toLocaleString('en-IN');
@@ -2466,6 +2467,7 @@ async function supCall(name, args, okMsg) {
 async function supLoad() { SUP.busy = true; SUP.err = ''; render(); try { const r = await server('bApi', [TOKEN, DEV, 'supplyGet', {}, null]); if (r.ok) SUP.data = r.data; else SUP.err = r.error; } catch (e) { SUP.err = 'Could not reach the server.'; } SUP.busy = false; render(); }
 async function supHomes() { SUP.homes = 'loading'; render(); const d = await supCall('supplyHomes', SUP.hq); SUP.homes = d || { rows: [], total: 0, page: 1, pageSize: 50, failed: true }; render(); }
 async function supHealth() { SUP.health = 'loading'; render(); const d = await supCall('supplyHealth', { provider: SUP.hf.provider, check: SUP.hf.check, country: SUP.hf.city.split('|')[0] || '', city: SUP.hf.city.split('|')[1] || '', live: SUP.hf.live, page: SUP.hf.page }); SUP.health = d || { failed: true }; render(); }
+async function supRm() { SUP.rm = 'loading'; render(); const d = await supCall('supplyRoomMedia', {}); SUP.rm = d || { failed: true }; render(); }
 async function supLog() { SUP.log = 'loading'; render(); const d = await supCall('supplyLog', { limit: 150 }); SUP.log = d || []; render(); }
 
 /* every change is previewed first: how many homes would hide, show or change supplier; Apply makes it */
@@ -2475,6 +2477,7 @@ async function supPreview(rule, label) {
 }
 async function supApply() {
   const p = SUP.pending; if (!p) return; SUP.pending = null;
+  if (p.kind === 'rm') { const d = await supCall('supplyRoomMediaRule', p.rule, 'Done: ' + p.label); if (d) { SUP.rm = null; SUP.log = null; } render(); return; }
   const d = await supCall('supplyRule', Object.assign({}, p.rule, { preview: false }), 'Done: ' + p.label); if (d) { SUP.data = null; SUP.homes = null; SUP.log = null; supLoad(); } else render();
 }
 const supStatsText = (s) => { const parts = []; if (s.hidden) parts.push(supNum(s.hidden) + ' homes will leave the site'); if (s.shown) parts.push(supNum(s.shown) + ' homes will come back'); if (s.switched) parts.push(supNum(s.switched) + ' buildings will switch supplier'); return parts.length ? parts.join(', ') + '.' : 'No home changes: the site already looks like this.'; };
@@ -2482,13 +2485,13 @@ const supStatsText = (s) => { const parts = []; if (s.hidden) parts.push(supNum(
 function vSupply() {
   if (!B || B.me.role !== 'super' || S.as) return el('div', { class: 'card', text: 'Only a super admin can manage the inventory.' });
   if (!SUP.data && !SUP.busy && !SUP.err) supLoad();
-  const tabs = el('div', { class: 'chips wci-tabs', role: 'tablist' }, [['suppliers', 'Suppliers'], ['homes', 'Homes'], ['health', 'Health'], ['log', 'Log']].map(([k, t]) =>
+  const tabs = el('div', { class: 'chips wci-tabs', role: 'tablist' }, [['suppliers', 'Suppliers'], ['homes', 'Homes'], ['health', 'Health'], ['review', 'To review' + (SUP.rm && SUP.rm.toReview && SUP.rm.toReview.length ? ' (' + SUP.rm.toReview.length + ')' : '')], ['log', 'Log']].map(([k, t]) =>
     el('button', { class: 'chip' + (SUP.tab === k ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': SUP.tab === k ? 'true' : 'false', onclick: () => { SUP.tab = k; render(); } }, t)));
   const pending = SUP.pending ? el('section', { class: 'card', style: { borderColor: 'var(--brand)', marginBottom: '14px' } },
     el('h3', { style: { margin: '0 0 6px' }, text: SUP.pending.label + '?' }),
-    el('p', { style: { margin: '0 0 10px' }, text: supStatsText(SUP.pending.stats) + ' Nothing is deleted; you can undo it the same way.' }),
+    el('p', { style: { margin: '0 0 10px' }, text: (SUP.pending.kind === 'rm' ? SUP.pending.text : supStatsText(SUP.pending.stats)) + ' Nothing is deleted; you can undo it the same way.' }),
     el('div', { class: 'row' }, btn('Cancel', () => { SUP.pending = null; render(); }), btn('Apply', supApply, 'primary'))) : null;
-  const body = SUP.tab === 'homes' ? supHomesTab() : SUP.tab === 'health' ? supHealthTab() : SUP.tab === 'log' ? supLogTab() : supSuppliersTab();
+  const body = SUP.tab === 'homes' ? supHomesTab() : SUP.tab === 'health' ? supHealthTab() : SUP.tab === 'log' ? supLogTab() : SUP.tab === 'review' ? supReviewTab() : supSuppliersTab();
   return [el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Manage inventory' }), el('div', { class: 'sub', text: 'Which suppliers’ homes students see on sortmyliving.com and the team can share. One setting controls both.' }))),
     tabs, pending, body];
 }
@@ -2528,6 +2531,7 @@ function supSuppliersTab() {
   return [cards,
     el('section', { class: 'card', style: { marginTop: '14px' } }, el('h3', { style: { margin: '0 0 4px' }, text: 'Rules by country and city' }),
       el('p', { class: 'small muted', style: { margin: '0 0 10px' }, text: 'A home’s own setting beats a city rule, a city rule beats a country rule, and both beat the site-wide switch. A building listed by both suppliers shows Amber’s version only.' }), rulesTable, form),
+    supRoomMediaCard(d, cityName, countries),
     el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Refresh', () => { SUP.data = null; supLoad(); }, 'sm'))];
 }
 
@@ -2609,6 +2613,60 @@ function supLogTab() {
     el('thead', null, el('tr', null, ['When (UTC)', 'Who', 'What', 'Effect'].map((h) => el('th', { text: h })))),
     el('tbody', null, SUP.log.map((x) => { const dt = x.detail || {}, fx = [dt.hidden ? dt.hidden + ' hidden' : '', dt.shown ? dt.shown + ' shown' : '', dt.switched ? dt.switched + ' switched' : ''].filter(Boolean).join(', ');
       return el('tr', null, el('td', { text: String(x.at || '').slice(0, 16) }), el('td', { text: x.by || '' }), el('td', { text: dt.summary || x.action }), el('td', { class: 'small muted', text: fx })); })))));
+}
+
+/* Amber + uhomes (room media), backlog #68: on buildings Amber lists, matching Amber rooms also show
+   uhomes room photos (and a floor plan or 3D tour only where Amber has none). uhomes listings stay off. */
+function supRoomMediaCard(d, cityName, countries) {
+  if (SUP.rm === null) { supRm(); return el('p', { class: 'muted', text: 'Loading uhomes merged media...' }); }
+  if (SUP.rm === 'loading') return el('p', { class: 'muted', text: 'Loading uhomes merged media...' });
+  const r = SUP.rm;
+  if (r.failed) return el('section', { class: 'card', style: { marginTop: '14px' } }, el('b', { text: 'uhomes merged media switch' }), el('p', { class: 'small muted', text: 'Not available yet: needs the website update for uhomes merged media.' }));
+  const t = r.totals || {}, run = r.lastRun, rules = (r.rules || []).filter((x) => x.countryCode), f = SUP.rmForm;
+  const place = (x) => x.cityCode ? (cityName[x.countryCode + '|' + x.cityCode] || x.cityCode) + ', ' + x.countryCode : x.countryCode + ' (whole country)';
+  const ask = (rule, label, text) => { SUP.pending = { kind: 'rm', rule, label, text }; render(); window.scrollTo(0, 0); };
+  const gains = supNum(t.buildings) + ' buildings: ' + supNum(t.roomsWithPhotos) + ' rooms gain photos, ' + supNum(t.roomsWithFloorPlan) + ' a floor plan, ' + supNum(t.roomsWithTour) + ' a 3D tour.';
+  const siteLabel = r.site ? 'Turn uhomes merged media off site-wide' : 'Turn uhomes merged media on site-wide';
+  return el('section', { class: 'card', style: { marginTop: '14px' } },
+    el('div', { class: 'row', style: { justifyContent: 'space-between', alignItems: 'center' } }, el('h3', { style: { margin: 0 }, text: 'uhomes merged media switch' }),
+      el('span', { class: 'chip', style: { background: r.site ? 'var(--good-soft,#D1FAE5)' : 'var(--crit-soft,#FEE2E2)', color: r.site ? 'var(--good,#047857)' : 'var(--crit,#B91C1C)' }, text: r.site ? 'On' : 'Off' + (r.rules && r.rules.some((x) => !x.countryCode) ? '' : ' (default)') })),
+    el('p', { class: 'small muted', style: { margin: '6px 0' }, text: 'uhomes listings stay off. On buildings Amber already lists, matching Amber rooms also show uhomes room photos that passed the checks, plus a floor plan or 3D tour only where Amber has none. Served from sortmyliving.com, so uhomes never sees students.' }),
+    el('div', { class: 'small', text: 'Ready to show: ' + gains }),
+    run ? el('div', { class: 'small muted', text: 'Last nightly run ' + run.night + ': ' + (run.finishedAt ? 'finished' : 'not finished') + ((run.stats && run.stats.citiesFailed && run.stats.citiesFailed.length) ? ' · uhomes failed for ' + run.stats.citiesFailed.join(', ') + ' (last good photos kept)' : '') }) : null,
+    el('div', { class: 'row', style: { marginTop: '8px' } }, btn(siteLabel, () => ask({ enabled: !r.site }, siteLabel, r.site ? 'Every uhomes photo, floor plan and 3D tour mixed into Amber rooms is removed at once (except where an On rule says otherwise). Pages show Amber’s media only.' : 'Matching Amber rooms show the checked uhomes media wherever no Off rule says otherwise.'), r.site ? '' : 'primary'),
+      (r.toReview || []).length ? btn((r.toReview || []).length + ' photos to review', () => { SUP.tab = 'review'; render(); }, 'sm') : null),
+    rules.length ? el('div', { class: 'table-wrap', style: { marginTop: '10px' } }, el('table', { class: 't' }, el('thead', null, el('tr', null, ['Place', 'Room media', ''].map((h) => el('th', { text: h })))),
+      el('tbody', null, rules.map((x) => el('tr', null, el('td', { text: place(x) }), el('td', null, el('span', { class: 'chip', text: x.enabled ? 'On' : 'Off' })),
+        el('td', { style: { textAlign: 'right' } }, btn('Remove', () => ask({ countryCode: x.countryCode, cityCode: x.cityCode || undefined, enabled: null }, 'Remove the merged media rule in ' + place(x), 'This place follows the site-wide setting again.'), 'sm'))))))) : null,
+    el('div', { style: { display: 'flex', marginTop: '10px', alignItems: 'flex-end', flexWrap: 'wrap', gap: '8px' } },
+      el('label', { class: 'small' }, 'Place ', el('select', { class: 'in', onchange: (e) => { f.place = e.target.value; } }, el('option', { value: '', text: 'Choose a country or city', selected: !f.place }),
+        countries.map((cc) => [el('option', { value: cc, text: cc + ' · whole country', selected: f.place === cc }), (d.cities || []).filter((c) => c.countryCode === cc).map((c) => el('option', { value: cc + '|' + c.cityCode, text: '  ' + c.name, selected: f.place === cc + '|' + c.cityCode }))]))),
+      el('label', { class: 'small' }, 'Setting ', el('select', { class: 'in', onchange: (e) => { f.on = e.target.value; } }, [['on', 'On'], ['off', 'Off']].map(([k, tx]) => el('option', { value: k, text: tx, selected: f.on === k })))),
+      btn('Add merged media rule', () => { if (!f.place) return toast('Choose a place first.', true); const [cc, city] = f.place.split('|'), on = f.on === 'on', where = city ? (cityName[f.place] || city) : cc + ' (whole country)';
+        ask({ countryCode: cc, cityCode: city || undefined, enabled: on }, 'uhomes merged media ' + (on ? 'On' : 'Off') + ' in ' + where, on ? 'Matching Amber rooms here show the checked uhomes media.' : 'All uhomes media mixed into Amber rooms here is removed at once; Amber’s media only.'); }, 'primary')));
+}
+
+function supReviewTab() {
+  if (SUP.rm === null) { supRm(); return el('p', { class: 'muted', text: 'Loading...' }); }
+  if (SUP.rm === 'loading') return el('p', { class: 'muted', text: 'Loading...' });
+  const list = (SUP.rm && SUP.rm.toReview) || [];
+  const intro = el('p', { class: 'small muted', text: 'uhomes room photos the AI check was unsure about. None of these show until you choose Show. Hide is final: the photo never shows and is never checked again. Shown photos appear after the next nightly run.' });
+  const un = (SUP.rm && SUP.rm.unconfirmed) || [];
+  const spot = un.length ? el('details', { style: { marginTop: '18px' } },
+    el('summary', { text: 'Spot check: ' + un.length + ' rooms show uhomes photos with no photo identical to Amber’s (shown anyway; matched by room name)' }),
+    el('div', { class: 'table-wrap', style: { marginTop: '8px' } }, el('table', { class: 't' },
+      el('thead', null, el('tr', null, ['Building', 'City', 'Amber room', 'uhomes room', 'Photos'].map((h) => el('th', { text: h })))),
+      el('tbody', null, un.map((x) => el('tr', null,
+        el('td', null, x.slug ? el('a', { href: 'https://www.sortmyliving.com/property/' + x.slug, target: '_blank', rel: 'noopener noreferrer', text: x.building || x.slug }) : (x.building || '')),
+        el('td', { text: x.city || '' }), el('td', { text: x.amberRoom || '' }), el('td', { text: x.uhomesRoom || '' }), el('td', { text: String(x.photos) }))))))) : null;
+  if (!list.length) return [intro, el('p', { class: 'muted', text: SUP.rm.failed ? 'Could not load the list.' : 'Nothing to review.' }), spot];
+  const decide = async (x, decision) => { const ok = await supCall('supplyRoomMediaReview', { id: x.id, decision }, decision === 'approved' ? 'Will show' : 'Hidden for good'); if (ok) { SUP.rm.toReview = SUP.rm.toReview.filter((y) => y.id !== x.id); SUP.log = null; render(); } };
+  return [intro, el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', gap: '12px' } }, list.map((x) =>
+    el('div', { class: 'card', style: { padding: '10px', display: 'grid', gap: '6px' } },
+      el('img', { src: x.photo, alt: 'uhomes photo for ' + (x.amberRoom || 'a room'), loading: 'lazy', referrerpolicy: 'no-referrer', style: { width: '100%', aspectRatio: '4/3', objectFit: 'cover', borderRadius: '8px', background: 'var(--sunk)' } }),
+      el('div', { class: 'small' }, x.slug ? el('a', { href: 'https://www.sortmyliving.com/property/' + x.slug, target: '_blank', rel: 'noopener noreferrer', text: x.building || x.slug }) : (x.building || ''), x.city ? ', ' + x.city : ''),
+      el('div', { class: 'small muted', text: 'Amber room: ' + (x.amberRoom || '?') + ' · uhomes room: ' + (x.uhomesRoom || '?') }),
+      el('div', { class: 'row', style: { gap: '8px' } }, btn('Show', () => decide(x, 'approved'), 'sm primary'), btn('Hide', () => decide(x, 'rejected'), 'sm'))))), spot];
 }
 </script>
 </body>
