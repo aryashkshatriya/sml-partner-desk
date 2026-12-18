@@ -566,6 +566,7 @@ var B2C = (function () {
       log('feeShare', fs.id, fs.feeShare == null ? 'default' : fs.feeShare + '%'); return {};
     }
     /* the server stores the file itself; these calls only keep the list and decide who may touch it */
+    if (name === 'bfSetOk') { var sl = lead(a.id); if (!canSee(d, u, sl) || !canWork(u, sl)) fail('Only the student\'s rep or a manager can set up their booking form.'); return { lead: sl.id, uid: u.id }; }
     if (name === 'bfLinkOk') { var bl = lead(a.id); if (!canSee(d, u, bl)) fail('You can\'t open this student.'); if (!bl.webId || !(bl.timeline || []).some(function (x) { return x.by === 'Website' && /^Booking request on the website #/.test(x.text || ''); })) fail('Only website booking requests get a booking form link.'); return { lead: bl.id, uid: u.id }; }
     if (name === 'fileCheck') { var fc = lead(a.id); if (!canWork(u, fc)) fail('Only the rep on this student, managers and co-founders can add contract files.'); if (!fc.booking) fail('Record the booking first, then upload the contract.'); if ((fc.files || []).length >= FILES_PER_STUDENT) fail('This student already has ' + FILES_PER_STUDENT + ' files. Remove one first.'); return { lead: fc.id, uid: u.id }; }
     if (name === 'fileAdd') { var fa = lead(a.id); if (!canWork(u, fa) || a.uid !== u.id) fail('Only the rep on this student, managers and co-founders can add contract files.'); var f = a.file || {};
@@ -1868,7 +1869,7 @@ function detail(l) {
     can && B2C.isOpen(l) ? el('div', { style: { margin: '10px 0 4px' } }, el('div', { class: 'small muted', style: { marginBottom: '6px' }, text: l.temp ? 'Interest: ' + l.temp + (l.tempAt ? ' · rated ' + fmtDT(l.tempAt) : '') + '. Tap to change.' : 'How interested is this student? Tap to rate.' }), tempSeg(l.temp || '', (t) => { if (t !== l.temp) api('temp', { id: l.id, temp: t }, 'Rated ' + t + '.'); })) : null,
     el('div', { class: 'row', style: { margin: '8px 0' } }, pill(l.status, tone(l.status)), can && B2C.isOpen(l) ? null : tempPill(l), checkPill(l), waPill(l), amberPill(l), l.calls && l.calls.missed ? pill(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'warn') : null, pill(l.source === 'Consultancy' ? 'From ' + (l.partner || 'a consultancy') + (l.partnerId ? ' (signed partner)' : '') : l.source, l.partnerId ? 'teal' : ''), cameFrom(l) ? pill('Came from ' + cameShort(l), 'blue') : null, dupPillL(l)),
     checkBox(l, can),
-    bookFormBox(l),
+    bookFormBox(l, can),
     el('dl', { class: 'facts' }, l.phone ? [el('dt', { text: 'Phone' }), el('dd', null, phoneLine(l))] : null, row('Email', l.email), row('Going to', [l.city, l.country].filter(Boolean).join(', ')), row('University', l.uni), row('Intake', l.intake), row('Budget', l.budget), row('Room', l.room), row('Rep', l.repName || (l.held ? 'With co-founders and managers' : 'To be claimed by: ' + l.claimBy)), row('Next follow-up', l.nextAt ? fmtDT(l.nextAt) + (l.nextNote ? ' · ' + l.nextNote : '') : ''), row('Options shared', l.shared), row('Lost because', l.lost)),
     b ? el('div', { class: 'note', style: { marginTop: '10px' } }, el('b', { text: 'Booked: ' + b.property + (b.room ? ' (' + b.room + ')' : '') }), el('dl', { class: 'facts', style: { marginTop: '6px' } }, row('Supplier', b.operator), row('City', b.city), row('Move in', b.moveIn ? fmtD(b.moveIn) : ''), row('Move out', b.moveOut ? fmtD(b.moveOut) : ''), row('Tenancy', b.weeks + ' weeks'), row('Rent', CUR(l) + Number(b.rentEntered).toLocaleString('en-GB') + ' a ' + b.rentUnit + (b.rentUnit === 'month' ? ' (about ' + CUR(l) + b.rent + ' a week)' : '')), row('Contract value', CUR(l) + b.value.toLocaleString('en-GB')), row('Booking reference', b.ref), row('Deposit', b.depositPaid ? 'Paid' + (b.deposit ? ': ' + CUR(l) + b.deposit.toLocaleString('en-GB') : '') : 'Not paid yet'), row('Provider commission', b.noCommission ? 'None: booking fee ₹' + Number(b.fee).toLocaleString('en-IN') + (b.feeReceived ? ', received' + (b.feeReceivedOn ? ' on ' + fmtD(b.feeReceivedOn) : '') : ', not received yet') : 'Yes'), row('Booked on', fmtD(b.date)))) : null,
     can && S.call !== 'missedShared' && (S.call === 'missed' || (S.status || l.status) === 'Did Not Pickup' || (S.call == null && l.calls && l.calls.last === 'missed')) ? missedBox(l) : null,
@@ -1915,20 +1916,54 @@ function bfSummary(l) {
     + '\nEMERGENCY CONTACT\n' + line('First name', em.firstName) + line('Last name', em.lastName) + line('Email', em.email) + line('Phone', em.phone) + line('Home address', em.address) + line('Pincode/Postcode', em.pincode) + line('Relation', em.relation) + line('Date of birth', em.dob)
     + '\nGUARANTOR\n' + (gu.firstName ? line('First name', gu.firstName) + line('Last name', gu.lastName) + line('Gender', gu.gender) + line('Email', gu.email) + line('Contact', gu.phone) + line('Date of birth', gu.dob) + line('Nationality', gu.nationality) : 'Not added\n');
 }
-function bookFormBox(l) {
-  if (!bfIsReq(l)) return null;
+/* 18 Dec (Dhruvi): for bookings the team makes directly or gets from consultancies, the rep picks the property, room and lease here */
+const BFP = {};
+function bfPicker(l, onDone) {
+  const st = BFP[l.id] = BFP[l.id] || { q: (l.bookReq && l.bookReq.property) || '', homes: null, home: null, room: '', lease: '' };
+  const money = (n, cur, cyc) => (n == null ? '' : ({ GBP: '£', EUR: '€', USD: 'US$', AUD: 'A$', CAD: 'C$', NZD: 'NZ$', SGD: 'S$' }[String(cur || '').toUpperCase()] || (cur ? cur + ' ' : '')) + Math.round(n).toLocaleString('en-GB') + '/' + (cyc === 'month' ? 'mo' : 'wk'));
+  const day = (iso) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  const inp = el('input', { type: 'text', placeholder: 'Property name or its sortmyliving.com link', value: st.q, style: { flex: '1', minWidth: '200px' } });
+  inp.oninput = () => { st.q = inp.value; };
+  const search = async () => { st.q = inp.value.trim(); if (st.q.length < 2) return toast('Type at least 2 letters of the property name.', true); const r = await api('bfHomes', { id: l.id, q: st.q }); if (r) { st.homes = r; st.home = null; if (r.length === 1) return pick(r[0]); render(); } };
+  inp.onkeydown = (e) => { if (e.key === 'Enter') search(); };
+  const pick = async (h) => { const r = await api('bfRooms', { id: l.id, slug: h.slug }); if (r) { st.home = r; st.room = (r.rooms[0] || {}).name || ''; st.lease = '0'; render(); } };
+  const kids = [el('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, inp, btn('Find', search, 'sm'))];
+  if (st.homes && !st.home) kids.push(st.homes.length ? el('div', { class: 'col', style: { gap: '4px', marginTop: '6px' } }, st.homes.map((h) => btn(h.title + (h.city ? ' · ' + h.city : ''), () => pick(h), 'sm'))) : el('div', { class: 'small muted', style: { marginTop: '6px' }, text: 'No property with that name. Try fewer words, or paste its link from sortmyliving.com.' }));
+  if (st.home) {
+    const rooms = st.home.rooms || [];
+    if (!rooms.length) kids.push(el('div', { class: 'small', style: { marginTop: '8px' }, text: st.home.title + ' has no open rooms on our website right now.' }));
+    else {
+      const room = rooms.find((x) => x.name === st.room) || rooms[0];
+      const rs = el('select', { style: { width: '100%' } }, rooms.map((x) => el('option', { value: x.name, text: x.name, selected: x.name === room.name })));
+      rs.onchange = () => { st.room = rs.value; st.lease = '0'; render(); };
+      const ls = el('select', { style: { width: '100%' } }, room.leases.map((x, i) => el('option', { value: String(i), text: [x.label, x.from ? day(x.from) + ' → ' + day(x.to) : '', money(x.price, room.currency, room.cycle)].filter(Boolean).join(' · '), selected: String(i) === st.lease })));
+      ls.onchange = () => { st.lease = ls.value; };
+      kids.push(el('div', { class: 'small', style: { fontWeight: '600', margin: '10px 0 4px' }, text: st.home.title }),
+        el('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } }, el('label', { class: 'small muted', text: 'Room' }), rs), el('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' } }, el('label', { class: 'small muted', text: 'Lease' }), ls),
+        el('div', { class: 'row', style: { marginTop: '10px', gap: '6px' } }, btn(l.bookForm ? 'Save the new booking' : 'Make the form link', async () => { const r = await api('bfSet', { id: l.id, slug: st.home.slug, room: room.name, lease: ls.value }, l.bookForm ? 'Booking changed. The same link now shows it.' : 'Form link ready.'); if (r) { delete BFP[l.id]; if (onDone) onDone(); } }, 'primary'),
+          btn('Pick another property', () => { st.home = null; render(); }, 'sm ghost')));
+    }
+  }
+  return el('div', { style: { marginTop: '6px' } }, kids);
+}
+function bookFormBox(l, can) {
+  if (!bfIsReq(l) && !(can)) return null;
   const copy = async (text, ok) => { try { await navigator.clipboard.writeText(text); toast(ok); } catch (e) { toast('Copy did not work in this browser. Select the text and copy it.', true); } };
   const box = (...kids) => el('div', { class: 'card', style: { marginTop: '10px', padding: '12px' } }, el('h3', { class: 'sec', text: 'Booking completion form' }), ...kids);
-  if (!l.bookForm) return box(el('div', { class: 'small muted', style: { margin: '2px 0 8px' }, text: 'A private form for this student: their details, emergency contact, guarantor, passport and offer letter, prefilled with what they already gave us.' }),
-    btn('Make the form link', () => api('bfLink', { id: l.id }, 'Form link ready.')));
+  const edit = BFP[l.id] && BFP[l.id].open;
+  if (!l.bookForm) return box(el('div', { class: 'small muted', style: { margin: '2px 0 8px' }, text: 'A private form for this student (or their consultancy) to fill in: their details, emergency contact, guarantor, passport and offer letter. Pick the property, room and lease they are booking.' }),
+    bfIsReq(l) ? btn('Make the form link from their website request', () => api('bfLink', { id: l.id }, 'Form link ready.'), 'sm') : null,
+    can ? bfPicker(l) : null);
   const link = BF_SITE + l.bookForm.t, d = l.bookDetails, first = String(l.student || '').split(/\s+/)[0];
-  const r0 = l.bookReq || {}, wa = String(l.phone || '').replace(/\D/g, ''), msg = 'Hi ' + first + ', thank you for your booking request' + (r0.property ? ' for ' + r0.property : '') + (l.bookRef ? ' (booking no. ' + l.bookRef + ')' : '') + '.\n\nTo complete your booking, please fill in your details and upload your passport and university offer letter here:\n' + link + '\n\nIt takes about 5 minutes. - Team SortMyLiving';
+  const r0 = l.bookReq || {}, wa = String(l.phone || '').replace(/\D/g, ''), msg = 'Hi ' + first + ', ' + (r0.by ? 'here is the booking form for your room' + (r0.property ? ' at ' + r0.property : '') : 'thank you for your booking request' + (r0.property ? ' for ' + r0.property : '')) + (l.bookRef ? ' (booking no. ' + l.bookRef + ')' : '') + '.\n\nTo complete your booking, please fill in your details and upload your passport and university offer letter here:\n' + link + '\n\nIt takes about 5 minutes. - Team SortMyLiving';
   const files = (l.files || []).filter((f) => f.form);
   const open = async (f) => { const w = window.open('', '_blank'); const r = await api('fileOpen', { id: l.id, file: f.id }); if (r && r.url) { if (w) w.location.href = r.url; else location.assign(r.url); } else if (w) w.close(); };
   const sec = (title, o, keys) => [el('div', { class: 'small', style: { fontWeight: '600', marginTop: '8px' }, text: title }), el('dl', { class: 'facts' }, keys.filter((k) => o && o[k[0]]).map((k) => [el('dt', { text: k[1] }), el('dd', { text: o[k[0]] })]))];
   return box(
     el('div', { class: 'row', style: { alignItems: 'center', gap: '6px', flexWrap: 'wrap' } }, l.bookRef ? pill('Booking no. ' + l.bookRef, 'blue') : null, pill(d ? 'Received ' + fmtDT(d.at) : 'Not filled yet', d ? 'good' : 'warn'),
       l.bookForm.mailed ? el('span', { class: 'small muted', text: 'Emailed ' + fmtDT(l.bookForm.mailed) }) : null),
+    l.bookReq && l.bookReq.property ? el('div', { class: 'small', style: { marginTop: '8px' }, text: [l.bookReq.property, l.bookReq.room, l.bookReq.term, l.bookReq.price].filter(Boolean).join(' · ') }) : null,
+    can ? (edit ? bfPicker(l, () => render()) : btn('Change property, room or lease', () => { BFP[l.id] = { q: (l.bookReq && l.bookReq.property) || '', open: true }; render(); }, 'sm ghost')) : null,
     el('div', { class: 'small muted', style: { margin: '8px 0 4px' }, text: 'WhatsApp message (ready to send or copy)' }),
     el('div', { class: 'note', style: { whiteSpace: 'pre-wrap', fontSize: '13px' }, text: msg }),
     el('div', { class: 'row', style: { marginTop: '8px', gap: '6px', flexWrap: 'wrap' } },
@@ -2460,7 +2495,7 @@ function ndStudent(l) {
     el('section', { class: 'nd-card nd-hero' }, el('div', { class: 'nd-row', style: { justifyContent: 'space-between', alignItems: 'flex-start' } }, el('div', { class: 'nd-row', style: { flexWrap: 'nowrap' } }, el('span', { class: 'nd-av big nd-cc', style: ndCol(sc), 'aria-hidden': 'true', text: String(l.student || '?').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() }), el('div', null, el('h1', { text: l.student }), el('div', { class: 'nd-row' }, ndStage(l.status), ndWhy(l), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, PUSH.why(l) ? el('span', { class: 'nd-chip nd-cc', style: ndCol(ND_RC[PUSH.why(l)]), text: 'Likely: ' + PUSH.reasonOf(PUSH.why(l)).t }) : null, l.calls && l.calls.missed ? ndChip(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'amber') : null, ndWaTag(l), ndDup(l)))),
       el('div', { class: 'nd-row' }, l.phone ? waBtn(l, 'WhatsApp') : null)),
       checkBox(l, can),
-      bookFormBox(l),
+      bookFormBox(l, can),
       l.phone || l.email ? el('div', { class: 'nd-contact' }, l.phone ? phoneLine(l) : null, l.email ? el('span', { class: 'nd-sm', text: l.email }) : null) : null,
       stepper,
       el('div', { class: 'nd-facts' }, [['Going to', [l.city, l.country].filter(Boolean).join(', '), 'pin', '#2457D6'], ['University', l.uni, 'cap', '#6D3FD1'], ['Intake', l.intake, 'cal', '#0E8A7A'], ['Budget', l.budget, 'wallet', '#1C7C45'], ['Room', l.room, 'home', '#A16207'], ['Source', l.source === 'Consultancy' ? (l.partner || 'Consultancy') + (l.counsellor ? ' · ' + l.counsellor : '') : l.source, 'link', '#0E8A7A'], ['Received', l.received ? fmt(l.received) : '', 'inbox', '#475569'], ['Rep', l.repName || (l.held ? 'With managers' : 'Not claimed'), 'user', '#2457D6'], ['Next follow-up', l.nextAt ? fmtDT(l.nextAt) : 'None', 'clock', !l.nextAt ? '#C2560C' : l.nextAt < NOW() ? '#B42323' : l.nextAt < dayStart(NOW()) + 864e5 ? '#C2560C' : '#1C7C45']].filter((x) => x[1]).map(([k, v, ic, c]) => el('div', { class: 'nd-fact', style: { '--c': c } }, el('span', { class: 'nd-fi' }, ndIco(ic)), el('span', null, el('span', { class: 'nd-sm', text: k }), el('b', { text: v, style: k === 'Next follow-up' ? { color: c } : null })))))),
