@@ -482,7 +482,7 @@ var B2C = (function () {
   /* contract files: only the rep on the student, managers, co-founders and the super admin; the storage location never leaves the server */
   /* 17 Dec (her call): how interested the student is, rated by the rep after talking to them. Hot first in the follow-up order. */
   var TEMPS = ['Hot', 'Warm', 'Cold'];
-  function view(d, l, u) { var r = d.users.filter(function (x) { return x.id === l.rep; })[0], cv = l.rep || l.held ? [] : covers(d, l.country); var o = Object.assign({}, l, { repName: r ? r.name : '', claimBy: l.rep ? '' : !isOpen(l) ? 'Closed' : l.held ? 'With managers' : cv.length ? cv.map(function (x) { return x.name; }).join(' or ') : 'Any rep' }); if (!u || !seesSupplier(u)) delete o.sup; o.files = u && canWork(u, l) ? (l.files || []).map(function (f) { return { id: f.id, name: f.name, kind: f.kind, size: f.size, at: f.at, by: f.by }; }) : []; return o; }
+  function view(d, l, u) { var r = d.users.filter(function (x) { return x.id === l.rep; })[0], cv = l.rep || l.held ? [] : covers(d, l.country); var o = Object.assign({}, l, { repName: r ? r.name : '', claimBy: l.rep ? '' : !isOpen(l) ? 'Closed' : l.held ? 'With managers' : cv.length ? cv.map(function (x) { return x.name; }).join(' or ') : 'Any rep' }); if (!u || !seesSupplier(u)) delete o.sup; o.files = u && canWork(u, l) ? (l.files || []).map(function (f) { return { id: f.id, name: f.name, kind: f.kind, size: f.size, at: f.at, by: f.by, form: f.form || undefined }; }) : []; return o; }
   /* 13 Dec: the 'Replied on WhatsApp' tag. l.wa = { at: last message from the student, reply: true when we had written to them first, done: when the team last acted } */
   function waTag(l) { var w = l && l.wa; if (!w || !w.at || w.done >= w.at) return ''; return w.reply ? 'Replied on WhatsApp' : 'Messaged on WhatsApp'; }
   function waIn(l, t, reply) { l.wa = l.wa || {}; l.wa.at = Math.max(l.wa.at || 0, t); if (reply) l.wa.reply = true; }
@@ -566,6 +566,7 @@ var B2C = (function () {
       log('feeShare', fs.id, fs.feeShare == null ? 'default' : fs.feeShare + '%'); return {};
     }
     /* the server stores the file itself; these calls only keep the list and decide who may touch it */
+    if (name === 'bfLinkOk') { var bl = lead(a.id); if (!canSee(d, u, bl)) fail('You can\'t open this student.'); if (!bl.webId || !(bl.timeline || []).some(function (x) { return x.by === 'Website' && /^Booking request on the website #/.test(x.text || ''); })) fail('Only website booking requests get a booking form link.'); return { lead: bl.id, uid: u.id }; }
     if (name === 'fileCheck') { var fc = lead(a.id); if (!canWork(u, fc)) fail('Only the rep on this student, managers and co-founders can add contract files.'); if (!fc.booking) fail('Record the booking first, then upload the contract.'); if ((fc.files || []).length >= FILES_PER_STUDENT) fail('This student already has ' + FILES_PER_STUDENT + ' files. Remove one first.'); return { lead: fc.id, uid: u.id }; }
     if (name === 'fileAdd') { var fa = lead(a.id); if (!canWork(u, fa) || a.uid !== u.id) fail('Only the rep on this student, managers and co-founders can add contract files.'); var f = a.file || {};
       if (FILE_KINDS.indexOf(f.kind) < 0) fail('Upload a PDF or a photo (JPG, PNG, WEBP or HEIC).'); if (!(f.size > 0 && f.size <= FILE_MAX)) fail('Each file can be up to 10 MB.');
@@ -1867,6 +1868,7 @@ function detail(l) {
     can && B2C.isOpen(l) ? el('div', { style: { margin: '10px 0 4px' } }, el('div', { class: 'small muted', style: { marginBottom: '6px' }, text: l.temp ? 'Interest: ' + l.temp + (l.tempAt ? ' · rated ' + fmtDT(l.tempAt) : '') + '. Tap to change.' : 'How interested is this student? Tap to rate.' }), tempSeg(l.temp || '', (t) => { if (t !== l.temp) api('temp', { id: l.id, temp: t }, 'Rated ' + t + '.'); })) : null,
     el('div', { class: 'row', style: { margin: '8px 0' } }, pill(l.status, tone(l.status)), can && B2C.isOpen(l) ? null : tempPill(l), checkPill(l), waPill(l), amberPill(l), l.calls && l.calls.missed ? pill(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'warn') : null, pill(l.source === 'Consultancy' ? 'From ' + (l.partner || 'a consultancy') + (l.partnerId ? ' (signed partner)' : '') : l.source, l.partnerId ? 'teal' : ''), cameFrom(l) ? pill('Came from ' + cameShort(l), 'blue') : null, dupPillL(l)),
     checkBox(l, can),
+    bookFormBox(l),
     el('dl', { class: 'facts' }, l.phone ? [el('dt', { text: 'Phone' }), el('dd', null, phoneLine(l))] : null, row('Email', l.email), row('Going to', [l.city, l.country].filter(Boolean).join(', ')), row('University', l.uni), row('Intake', l.intake), row('Budget', l.budget), row('Room', l.room), row('Rep', l.repName || (l.held ? 'With co-founders and managers' : 'To be claimed by: ' + l.claimBy)), row('Next follow-up', l.nextAt ? fmtDT(l.nextAt) + (l.nextNote ? ' · ' + l.nextNote : '') : ''), row('Options shared', l.shared), row('Lost because', l.lost)),
     b ? el('div', { class: 'note', style: { marginTop: '10px' } }, el('b', { text: 'Booked: ' + b.property + (b.room ? ' (' + b.room + ')' : '') }), el('dl', { class: 'facts', style: { marginTop: '6px' } }, row('Supplier', b.operator), row('City', b.city), row('Move in', b.moveIn ? fmtD(b.moveIn) : ''), row('Move out', b.moveOut ? fmtD(b.moveOut) : ''), row('Tenancy', b.weeks + ' weeks'), row('Rent', CUR(l) + Number(b.rentEntered).toLocaleString('en-GB') + ' a ' + b.rentUnit + (b.rentUnit === 'month' ? ' (about ' + CUR(l) + b.rent + ' a week)' : '')), row('Contract value', CUR(l) + b.value.toLocaleString('en-GB')), row('Booking reference', b.ref), row('Deposit', b.depositPaid ? 'Paid' + (b.deposit ? ': ' + CUR(l) + b.deposit.toLocaleString('en-GB') : '') : 'Not paid yet'), row('Provider commission', b.noCommission ? 'None: booking fee ₹' + Number(b.fee).toLocaleString('en-IN') + (b.feeReceived ? ', received' + (b.feeReceivedOn ? ' on ' + fmtD(b.feeReceivedOn) : '') : ', not received yet') : 'Yes'), row('Booked on', fmtD(b.date)))) : null,
     can && S.call !== 'missedShared' && (S.call === 'missed' || (S.status || l.status) === 'Did Not Pickup' || (S.call == null && l.calls && l.calls.last === 'missed')) ? missedBox(l) : null,
@@ -1898,6 +1900,47 @@ function detail(l) {
     l.partnerId && (l.pupdates || []).length ? [el('h3', { class: 'sec', style: { marginTop: '16px' }, text: 'What ' + (l.partner || 'the consultancy') + ' has been told' }), el('ul', { class: 'tl' }, l.pupdates.slice().reverse().map((e) => el('li', null, el('div', { class: 'small muted', text: fmtDT(e.t) + ' · ' + e.by + (e.from === 'partner' ? ' (consultancy)' : '') }), el('div', { text: e.text }))))] : null,
     SH.onLead(l, () => shareFrom(l)),
     el('h3', { class: 'sec', style: { marginTop: '16px' }, text: 'History (team only)' }), el('ul', { class: 'tl' }, l.timeline.slice().reverse().map((e) => el('li', null, el('div', { class: 'small muted', text: fmtDT(e.t) + ' · ' + e.by }), el('div', { text: e.text })))));
+}
+
+
+/* 18 Dec (Dhruvi): booking completion form. Website booking requests get a private link the student fills in
+   (prefilled with what they gave us): personal details, emergency contact, guarantor, passport and offer letter. */
+const BF_SITE = 'https://www.sortmyliving.com/complete-booking/';
+function bfIsReq(l) { return !!(l.bookForm || (l.timeline || []).some((x) => x.by === 'Website' && /^Booking request on the website #/.test(x.text || ''))); }
+function bfSummary(l) {
+  const d = l.bookDetails || {}, me = d.me || {}, em = d.em || {}, gu = d.gu || {}, r = l.bookReq || {};
+  const line = (k, v) => v ? k + ': ' + v + '\n' : '';
+  return 'BOOKING DETAILS: ' + [me.firstName, me.lastName].join(' ') + (l.bookRef ? ' (SortMyLiving booking no. ' + l.bookRef + ')' : '') + '\n' + (r.property ? 'Property: ' + r.property + (r.room ? ' (' + r.room + ')' : '') + '\n' : '') + (r.term ? 'Lease: ' + r.term + (r.moveIn ? ', from ' + r.moveIn : '') + '\n' : '')
+    + '\nSTUDENT\n' + line('First name', me.firstName) + line('Last name', me.lastName) + line('Gender', me.gender) + line('Email', me.email) + line('Contact', me.phone) + line('Date of birth', me.dob) + line('University', me.university) + line('Postgrad/Undergrad', me.level) + line('Course end date', me.courseEnd) + line('Home address', me.address) + line('Pincode', me.pincode) + line('Medical condition/disability or allergy', me.medical || 'No') + line('Request', me.request)
+    + '\nEMERGENCY CONTACT\n' + line('First name', em.firstName) + line('Last name', em.lastName) + line('Email', em.email) + line('Phone', em.phone) + line('Home address', em.address) + line('Pincode/Postcode', em.pincode) + line('Relation', em.relation) + line('Date of birth', em.dob)
+    + '\nGUARANTOR\n' + (gu.firstName ? line('First name', gu.firstName) + line('Last name', gu.lastName) + line('Gender', gu.gender) + line('Email', gu.email) + line('Contact', gu.phone) + line('Date of birth', gu.dob) + line('Nationality', gu.nationality) : 'Not added\n');
+}
+function bookFormBox(l) {
+  if (!bfIsReq(l)) return null;
+  const copy = async (text, ok) => { try { await navigator.clipboard.writeText(text); toast(ok); } catch (e) { toast('Copy did not work in this browser. Select the text and copy it.', true); } };
+  const box = (...kids) => el('div', { class: 'card', style: { marginTop: '10px', padding: '12px' } }, el('h3', { class: 'sec', text: 'Booking completion form' }), ...kids);
+  if (!l.bookForm) return box(el('div', { class: 'small muted', style: { margin: '2px 0 8px' }, text: 'A private form for this student: their details, emergency contact, guarantor, passport and offer letter, prefilled with what they already gave us.' }),
+    btn('Make the form link', () => api('bfLink', { id: l.id }, 'Form link ready.')));
+  const link = BF_SITE + l.bookForm.t, d = l.bookDetails, first = String(l.student || '').split(/\s+/)[0];
+  const r0 = l.bookReq || {}, wa = String(l.phone || '').replace(/\D/g, ''), msg = 'Hi ' + first + ', thank you for your booking request' + (r0.property ? ' for ' + r0.property : '') + (l.bookRef ? ' (booking no. ' + l.bookRef + ')' : '') + '.\n\nTo complete your booking, please fill in your details and upload your passport and university offer letter here:\n' + link + '\n\nIt takes about 5 minutes. - Team SortMyLiving';
+  const files = (l.files || []).filter((f) => f.form);
+  const open = async (f) => { const w = window.open('', '_blank'); const r = await api('fileOpen', { id: l.id, file: f.id }); if (r && r.url) { if (w) w.location.href = r.url; else location.assign(r.url); } else if (w) w.close(); };
+  const sec = (title, o, keys) => [el('div', { class: 'small', style: { fontWeight: '600', marginTop: '8px' }, text: title }), el('dl', { class: 'facts' }, keys.filter((k) => o && o[k[0]]).map((k) => [el('dt', { text: k[1] }), el('dd', { text: o[k[0]] })]))];
+  return box(
+    el('div', { class: 'row', style: { alignItems: 'center', gap: '6px', flexWrap: 'wrap' } }, l.bookRef ? pill('Booking no. ' + l.bookRef, 'blue') : null, pill(d ? 'Received ' + fmtDT(d.at) : 'Not filled yet', d ? 'good' : 'warn'),
+      l.bookForm.mailed ? el('span', { class: 'small muted', text: 'Emailed ' + fmtDT(l.bookForm.mailed) }) : null),
+    el('div', { class: 'small muted', style: { margin: '8px 0 4px' }, text: 'WhatsApp message (ready to send or copy)' }),
+    el('div', { class: 'note', style: { whiteSpace: 'pre-wrap', fontSize: '13px' }, text: msg }),
+    el('div', { class: 'row', style: { marginTop: '8px', gap: '6px', flexWrap: 'wrap' } },
+      wa.length >= 8 ? el('a', { class: 'btn sm primary', href: 'https://wa.me/' + wa + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', text: 'Send on WhatsApp' }) : null,
+      btn('Copy message', () => copy(msg, 'WhatsApp message copied.'), 'sm'),
+      btn(l.bookForm.mailed ? 'Email the form again' : 'Send form by email', () => { if (!l.email) return toast('This student has no email address. Add it first, or send the link on WhatsApp.', true); if (window.confirm('Email the booking form link to ' + l.email + '?')) api('bfEmail', { id: l.id }, 'Form emailed to ' + l.email + '.'); }, 'sm'),
+      btn('Copy link', () => copy(link, 'Form link copied.'), 'sm')),
+    d ? [sec('Student', d.me, [['firstName', 'First name'], ['lastName', 'Last name'], ['gender', 'Gender'], ['email', 'Email'], ['phone', 'Contact'], ['dob', 'Date of birth'], ['university', 'University'], ['level', 'Postgrad/Undergrad'], ['courseEnd', 'Course end date'], ['address', 'Home address'], ['pincode', 'Pincode'], ['medical', 'Medical/disability/allergy'], ['request', 'Request']]),
+      sec('Emergency contact', d.em, [['firstName', 'First name'], ['lastName', 'Last name'], ['relation', 'Relation'], ['email', 'Email'], ['phone', 'Phone'], ['dob', 'Date of birth'], ['address', 'Home address'], ['pincode', 'Pincode/Postcode']]),
+      d.gu && d.gu.firstName ? sec('Guarantor', d.gu, [['firstName', 'First name'], ['lastName', 'Last name'], ['gender', 'Gender'], ['email', 'Email'], ['phone', 'Contact'], ['dob', 'Date of birth'], ['nationality', 'Nationality']]) : el('div', { class: 'small muted', style: { marginTop: '8px' }, text: 'Guarantor: not added' }),
+      files.length ? el('div', { class: 'row', style: { marginTop: '8px', gap: '6px', flexWrap: 'wrap' } }, files.map((f) => btn('Open ' + (f.form === 'passport' ? 'passport' : 'offer letter'), () => open(f), 'sm'))) : null,
+      el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Copy summary for the property', () => copy(bfSummary(l), 'Summary copied. Paste it into your email to the property and attach the passport and offer letter.')))] : null);
 }
 
 function filesBox(l) {
@@ -2417,6 +2460,7 @@ function ndStudent(l) {
     el('section', { class: 'nd-card nd-hero' }, el('div', { class: 'nd-row', style: { justifyContent: 'space-between', alignItems: 'flex-start' } }, el('div', { class: 'nd-row', style: { flexWrap: 'nowrap' } }, el('span', { class: 'nd-av big nd-cc', style: ndCol(sc), 'aria-hidden': 'true', text: String(l.student || '?').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() }), el('div', null, el('h1', { text: l.student }), el('div', { class: 'nd-row' }, ndStage(l.status), ndWhy(l), l.partnerId ? ndChip(l.partner || 'Consultancy', 'teal') : null, PUSH.why(l) ? el('span', { class: 'nd-chip nd-cc', style: ndCol(ND_RC[PUSH.why(l)]), text: 'Likely: ' + PUSH.reasonOf(PUSH.why(l)).t }) : null, l.calls && l.calls.missed ? ndChip(l.calls.missed + (l.calls.missed > 1 ? ' missed calls in a row' : ' missed call'), 'amber') : null, ndWaTag(l), ndDup(l)))),
       el('div', { class: 'nd-row' }, l.phone ? waBtn(l, 'WhatsApp') : null)),
       checkBox(l, can),
+      bookFormBox(l),
       l.phone || l.email ? el('div', { class: 'nd-contact' }, l.phone ? phoneLine(l) : null, l.email ? el('span', { class: 'nd-sm', text: l.email }) : null) : null,
       stepper,
       el('div', { class: 'nd-facts' }, [['Going to', [l.city, l.country].filter(Boolean).join(', '), 'pin', '#2457D6'], ['University', l.uni, 'cap', '#6D3FD1'], ['Intake', l.intake, 'cal', '#0E8A7A'], ['Budget', l.budget, 'wallet', '#1C7C45'], ['Room', l.room, 'home', '#A16207'], ['Source', l.source === 'Consultancy' ? (l.partner || 'Consultancy') + (l.counsellor ? ' · ' + l.counsellor : '') : l.source, 'link', '#0E8A7A'], ['Received', l.received ? fmt(l.received) : '', 'inbox', '#475569'], ['Rep', l.repName || (l.held ? 'With managers' : 'Not claimed'), 'user', '#2457D6'], ['Next follow-up', l.nextAt ? fmtDT(l.nextAt) : 'None', 'clock', !l.nextAt ? '#C2560C' : l.nextAt < NOW() ? '#B42323' : l.nextAt < dayStart(NOW()) + 864e5 ? '#C2560C' : '#1C7C45']].filter((x) => x[1]).map(([k, v, ic, c]) => el('div', { class: 'nd-fact', style: { '--c': c } }, el('span', { class: 'nd-fi' }, ndIco(ic)), el('span', null, el('span', { class: 'nd-sm', text: k }), el('b', { text: v, style: k === 'Next follow-up' ? { color: c } : null })))))),
