@@ -566,6 +566,7 @@ var B2C = (function () {
       log('feeShare', fs.id, fs.feeShare == null ? 'default' : fs.feeShare + '%'); return {};
     }
     /* the server stores the file itself; these calls only keep the list and decide who may touch it */
+    if (name === 'bfLinkOkAny') { var al = lead(a.id); if (!canSee(d, u, al)) fail('You can\'t open this student.'); return { lead: al.id, uid: u.id }; }
     if (name === 'bfSetOk') { var sl = lead(a.id); if (!canSee(d, u, sl) || !canWork(u, sl)) fail('Only the student\'s rep or a manager can set up their booking form.'); return { lead: sl.id, uid: u.id }; }
     if (name === 'bfLinkOk') { var bl = lead(a.id); if (!canSee(d, u, bl)) fail('You can\'t open this student.'); if (!bl.webId || !(bl.timeline || []).some(function (x) { return x.by === 'Website' && /^Booking request on the website #/.test(x.text || ''); })) fail('Only website booking requests get a booking form link.'); return { lead: bl.id, uid: u.id }; }
     if (name === 'fileCheck') { var fc = lead(a.id); if (!canWork(u, fc)) fail('Only the rep on this student, managers and co-founders can add contract files.'); if (!fc.booking) fail('Record the booking first, then upload the contract.'); if ((fc.files || []).length >= FILES_PER_STUDENT) fail('This student already has ' + FILES_PER_STUDENT + ' files. Remove one first.'); return { lead: fc.id, uid: u.id }; }
@@ -1946,6 +1947,22 @@ function bfPicker(l, onDone) {
   }
   return el('div', { style: { marginTop: '6px' } }, kids);
 }
+function bfState(l) {
+  if (!l.bookForm) return { key: 'none', label: 'No form yet', tone: '' };
+  if (l.bookDetails) return { key: 'filled', label: 'Filled ' + fmtDT(l.bookDetails.at), tone: 'good' };
+  const sent = l.bookForm.sent || l.bookForm.mailed;
+  if (!sent) return { key: 'unsent', label: 'Not sent yet', tone: 'warn' };
+  if (Date.now() - sent >= 12 * 36e5) return { key: 'due', label: 'Reminder due', tone: 'crit' };
+  return { key: 'sent', label: 'Sent ' + fmtDT(sent), tone: 'blue' };
+}
+function bfMsgs(l) {
+  const r0 = l.bookReq || {}, first = String(l.student || '').split(/\s+/)[0], link = BF_SITE + l.bookForm.t, no = l.bookRef ? ' (booking no. ' + l.bookRef + ')' : '';
+  return {
+    link,
+    first: 'Hi ' + first + ', ' + (r0.by ? 'here is the booking form for your room' + (r0.property ? ' at ' + r0.property : '') : 'thank you for your booking request' + (r0.property ? ' for ' + r0.property : '')) + no + '.\n\nTo complete your booking, please fill in your details and upload your passport and university offer letter here:\n' + link + '\n\nIt takes about 5 minutes. - Team SortMyLiving',
+    remind: 'Hi ' + first + ', just a gentle reminder to complete your booking form' + (r0.property ? ' for ' + r0.property : '') + no + ', so we can process your booking:\n' + link + '\n\nIt takes about 5 minutes. Any questions, just reply here. - Team SortMyLiving',
+  };
+}
 function bookFormBox(l, can) {
   if (!bfIsReq(l) && !(can)) return null;
   const copy = async (text, ok) => { try { await navigator.clipboard.writeText(text); toast(ok); } catch (e) { toast('Copy did not work in this browser. Select the text and copy it.', true); } };
@@ -1954,23 +1971,28 @@ function bookFormBox(l, can) {
   if (!l.bookForm) return box(el('div', { class: 'small muted', style: { margin: '2px 0 8px' }, text: 'A private form for this student (or their consultancy) to fill in: their details, emergency contact, guarantor, passport and offer letter. Pick the property, room and lease they are booking.' }),
     bfIsReq(l) ? btn('Make the form link from their website request', () => api('bfLink', { id: l.id }, 'Form link ready.'), 'sm') : null,
     can ? bfPicker(l) : null);
-  const link = BF_SITE + l.bookForm.t, d = l.bookDetails, first = String(l.student || '').split(/\s+/)[0];
-  const r0 = l.bookReq || {}, wa = String(l.phone || '').replace(/\D/g, ''), msg = 'Hi ' + first + ', ' + (r0.by ? 'here is the booking form for your room' + (r0.property ? ' at ' + r0.property : '') : 'thank you for your booking request' + (r0.property ? ' for ' + r0.property : '')) + (l.bookRef ? ' (booking no. ' + l.bookRef + ')' : '') + '.\n\nTo complete your booking, please fill in your details and upload your passport and university offer letter here:\n' + link + '\n\nIt takes about 5 minutes. - Team SortMyLiving';
+  const d = l.bookDetails, M = bfMsgs(l), link = M.link, stt = bfState(l);
+  const wa = String(l.phone || '').replace(/\D/g, '');
   const files = (l.files || []).filter((f) => f.form);
   const open = async (f) => { const w = window.open('', '_blank'); const r = await api('fileOpen', { id: l.id, file: f.id }); if (r && r.url) { if (w) w.location.href = r.url; else location.assign(r.url); } else if (w) w.close(); };
   const sec = (title, o, keys) => [el('div', { class: 'small', style: { fontWeight: '600', marginTop: '8px' }, text: title }), el('dl', { class: 'facts' }, keys.filter((k) => o && o[k[0]]).map((k) => [el('dt', { text: k[1] }), el('dd', { text: o[k[0]] })]))];
+  const sent = (via, reminder) => { api('bfSent', { id: l.id, via, reminder: !!reminder }); };
+  const sendRow = (msg, reminder) => el('div', { class: 'row', style: { marginTop: '8px', gap: '6px', flexWrap: 'wrap' } },
+      wa.length >= 8 ? el('a', { class: 'btn sm primary', href: 'https://wa.me/' + wa + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', text: reminder ? 'Send reminder on WhatsApp' : 'Send on WhatsApp', onclick: () => sent('wa', reminder) }) : null,
+      btn(reminder ? 'Copy reminder' : 'Copy message', () => { copy(msg, reminder ? 'Reminder copied.' : 'WhatsApp message copied.'); sent('copy', reminder); }, 'sm'),
+      btn(reminder ? 'Email the reminder' : (l.bookForm.mailed ? 'Email the form again' : 'Send form by email'), () => { if (!l.email) return toast('This student has no email address. Add it first, or send the link on WhatsApp.', true); if (window.confirm((reminder ? 'Email a reminder to ' : 'Email the booking form link to ') + l.email + '?')) api('bfEmail', { id: l.id, reminder: !!reminder }, (reminder ? 'Reminder emailed to ' : 'Form emailed to ') + l.email + '.'); }, 'sm'),
+      reminder ? null : btn('Copy link', () => { copy(link, 'Form link copied.'); sent('copy'); }, 'sm'));
   return box(
-    el('div', { class: 'row', style: { alignItems: 'center', gap: '6px', flexWrap: 'wrap' } }, l.bookRef ? pill('Booking no. ' + l.bookRef, 'blue') : null, pill(d ? 'Received ' + fmtDT(d.at) : 'Not filled yet', d ? 'good' : 'warn'),
-      l.bookForm.mailed ? el('span', { class: 'small muted', text: 'Emailed ' + fmtDT(l.bookForm.mailed) }) : null),
+    el('div', { class: 'row', style: { alignItems: 'center', gap: '6px', flexWrap: 'wrap' } }, l.bookRef ? pill('Booking no. ' + l.bookRef, 'blue') : null, pill(stt.label, stt.tone || 'warn'),
+      l.bookForm.reminders ? el('span', { class: 'small muted', text: l.bookForm.reminders + (l.bookForm.reminders === 1 ? ' reminder sent' : ' reminders sent') }) : null),
     l.bookReq && l.bookReq.property ? el('div', { class: 'small', style: { marginTop: '8px' }, text: [l.bookReq.property, l.bookReq.room, l.bookReq.term, l.bookReq.price].filter(Boolean).join(' · ') }) : null,
     can ? (edit ? bfPicker(l, () => render()) : btn('Change property, room or lease', () => { BFP[l.id] = { q: (l.bookReq && l.bookReq.property) || '', open: true }; render(); }, 'sm ghost')) : null,
-    el('div', { class: 'small muted', style: { margin: '8px 0 4px' }, text: 'WhatsApp message (ready to send or copy)' }),
-    el('div', { class: 'note', style: { whiteSpace: 'pre-wrap', fontSize: '13px' }, text: msg }),
-    el('div', { class: 'row', style: { marginTop: '8px', gap: '6px', flexWrap: 'wrap' } },
-      wa.length >= 8 ? el('a', { class: 'btn sm primary', href: 'https://wa.me/' + wa + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', text: 'Send on WhatsApp' }) : null,
-      btn('Copy message', () => copy(msg, 'WhatsApp message copied.'), 'sm'),
-      btn(l.bookForm.mailed ? 'Email the form again' : 'Send form by email', () => { if (!l.email) return toast('This student has no email address. Add it first, or send the link on WhatsApp.', true); if (window.confirm('Email the booking form link to ' + l.email + '?')) api('bfEmail', { id: l.id }, 'Form emailed to ' + l.email + '.'); }, 'sm'),
-      btn('Copy link', () => copy(link, 'Form link copied.'), 'sm')),
+    stt.key === 'due' ? el('div', { style: { marginTop: '10px', padding: '10px', borderRadius: '10px', background: '#FFF4E5', border: '1px solid #F5C77E' } },
+      el('div', { class: 'small', style: { fontWeight: '600' }, text: 'Not filled 12 hours after it was sent. Send a gentle reminder:' }),
+      el('div', { class: 'note', style: { whiteSpace: 'pre-wrap', fontSize: '13px', marginTop: '6px' }, text: M.remind }), sendRow(M.remind, true)) : null,
+    d ? null : [el('div', { class: 'small muted', style: { margin: '8px 0 4px' }, text: 'WhatsApp message (ready to send or copy)' }),
+      el('div', { class: 'note', style: { whiteSpace: 'pre-wrap', fontSize: '13px' }, text: M.first }), sendRow(M.first, false)],
+    d ? btn('Copy link', () => copy(link, 'Form link copied.'), 'sm') : null,
     d ? [sec('Student', d.me, [['firstName', 'First name'], ['lastName', 'Last name'], ['gender', 'Gender'], ['email', 'Email'], ['phone', 'Contact'], ['dob', 'Date of birth'], ['university', 'University'], ['level', 'Postgrad/Undergrad'], ['courseEnd', 'Course end date'], ['address', 'Home address'], ['pincode', 'Pincode'], ['medical', 'Medical/disability/allergy'], ['request', 'Request']]),
       sec('Emergency contact', d.em, [['firstName', 'First name'], ['lastName', 'Last name'], ['relation', 'Relation'], ['email', 'Email'], ['phone', 'Phone'], ['dob', 'Date of birth'], ['address', 'Home address'], ['pincode', 'Pincode/Postcode']]),
       d.gu && d.gu.firstName ? sec('Guarantor', d.gu, [['firstName', 'First name'], ['lastName', 'Last name'], ['gender', 'Gender'], ['email', 'Email'], ['phone', 'Contact'], ['dob', 'Date of birth'], ['nationality', 'Nationality']]) : el('div', { class: 'small muted', style: { marginTop: '8px' }, text: 'Guarantor: not added' }),
@@ -2046,6 +2068,28 @@ function webBooking(l) {
   return { id, t: e.t, what, out, msg };
 }
 const webBookings = () => B.leads.filter((l) => isMgr() || l.rep === B.me.id).map((l) => ({ l, w: webBooking(l) })).filter((x) => x.w).sort((a, b) => (b.w.t || 0) - (a.w.t || 0));
+/* 18 Dec (Dhruvi): every booking form in one list, so Khushi and the team see what's stuck */
+function bfRows() { const order = { due: 0, unsent: 1, sent: 2, filled: 3 }; return (B.leads || []).filter((l) => l.bookForm).map((l) => ({ l, st: bfState(l) })).sort((a, b) => (order[a.st.key] - order[b.st.key]) || (Number(b.l.bookRef || 0) - Number(a.l.bookRef || 0))); }
+function vForms() {
+  const rows = bfRows(), count = (k) => rows.filter((x) => x.st.key === k).length, f = S.bfFilter || 'all';
+  const open = (l) => { S.view = 'leads'; S.filter = 'All'; S.open = l.id; S.status = null; S.call = null; S.ftemp = null; render(); window.scrollTo(0, 0); };
+  const repName = (id) => { const u = (B.users || []).find((x) => x.id === id); return u ? u.name : 'Not claimed'; };
+  const shown = rows.filter((x) => f === 'all' || x.st.key === f);
+  const chip = (k, label) => el('button', { class: 'chip' + (f === k ? ' on' : ''), type: 'button', onclick: () => { S.bfFilter = k; render(); }, text: label + ' ' + (k === 'all' ? rows.length : count(k)) });
+  return [
+    el('div', { class: 'head' }, el('div', null, el('h1', { text: 'Booking forms' }), el('div', { class: 'sub', text: 'Every booking completion form: who still has to send it, who needs a reminder, and who has filled it in.' }))),
+    el('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', margin: '10px 0' } }, chip('all', 'All'), chip('due', 'Reminder due'), chip('unsent', 'Not sent'), chip('sent', 'Sent'), chip('filled', 'Filled')),
+    el('section', { class: 'card', style: { padding: 0, overflow: 'hidden' } }, shown.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't' },
+      el('thead', null, el('tr', null, ['Booking no.', 'Student', 'Property · room · lease', 'Rep', 'Status'].map((h) => el('th', { text: h })))),
+      el('tbody', null, shown.map(({ l, st }) => { const r = l.bookReq || {}; return el('tr', { style: { cursor: 'pointer' }, tabindex: 0, onclick: () => open(l), onkeydown: (e) => { if (e.key === 'Enter') open(l); } },
+        el('td', null, el('b', { text: l.bookRef || '-' })),
+        el('td', null, el('b', { text: l.student }), el('div', { class: 'small muted', text: [l.id, l.phone].filter(Boolean).join(' · ') })),
+        el('td', null, el('div', { text: r.property || '-' }), el('div', { class: 'small muted', text: [r.room, r.term, r.price].filter(Boolean).join(' · ') })),
+        el('td', { text: repName(l.rep) }),
+        el('td', null, pill(st.label, st.tone || 'warn'), l.bookForm.reminders ? el('div', { class: 'small muted', text: l.bookForm.reminders + (l.bookForm.reminders === 1 ? ' reminder' : ' reminders') }) : null)); })))) :
+      el('div', { class: 'empty', style: { padding: '18px' }, text: rows.length ? 'Nothing here right now.' : 'No booking forms yet. Make one from a student\'s page (Booking completion form box).' })),
+  ];
+}
 function vConfirms() {
   const rows = webBookings(), todo = rows.filter((x) => x.l.status === 'New').length, booked = rows.filter((x) => B2C.group(x.l) === 'booked').length;
   const open = (l) => { S.view = 'leads'; S.filter = 'All'; S.open = l.id; S.status = null; S.call = null; S.ftemp = null; render(); window.scrollTo(0, 0); };
@@ -2283,9 +2327,9 @@ function renderPage() {
     ndSwitch(),
     B.viewer && B.viewer.role === 'super' ? el('div', { class: 'note', style: { borderRadius: 0, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', background: S.as ? 'var(--warn-soft)' : null, color: S.as ? 'var(--warn)' : null } }, S.as ? el('b', { text: 'You are viewing as ' + B.me.name + '. Anything you do here is recorded under their name.' }) : el('b', { text: 'Super admin.' }), 'Open the desk as', select('actas', (B.people || []).map((u) => [u.id === B.viewer.id ? '' : u.id, u.id === B.viewer.id ? 'Myself' : u.name + (u.role === 'rep' ? ' (' + u.countries.join(', ') + ')' : '')]), S.as, (e) => { S.as = e.target.value; S.view = 'leads'; S.open = null; S.status = null; S.call = null; S.ftemp = null; S.filter = 'All'; S.rep = 'all'; S.country = 'all'; S.source = 'all'; S.uform = null; api('boot'); })) : null,
     EMBED ? null : el('header', { class: 'top' }, el('div', { class: 'brand' }, el('a', { href: 'https://sortmyliving.com', class: 'home-link', title: 'Go to sortmyliving.com', 'aria-label': 'Sort My Living website', target: '_blank', rel: 'noopener' }, el('img', { class: 'logo', src: LOGO_FULL, alt: 'Sort My Living' })), el('span', { class: 'ptag', text: 'B2C Desk' })),
-      el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), nav('inventory', 'Inventory'), nav('chats', 'WhatsApp chats', WC.need), B.me.role === 'super' && !S.as ? nav('reports', 'Sharing report') : null, B.me.role === 'super' && !S.as ? nav('wabot', 'WhatsApp assistant') : null, B.me.role === 'super' && !S.as ? nav('supply', 'Manage inventory') : null, nav('confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length), mgr ? nav('bookings', 'Bookings') : null, mgr ? nav('numbers', 'Numbers') : null, mgr ? nav('team', 'Team and countries') : null),
+      el('nav', { class: 'navs', 'aria-label': 'Sections' }, nav('leads', mgr ? 'All leads' : 'My students'), nav('open', mgr ? 'Unassigned' : 'To claim', openN), nav('inventory', 'Inventory'), nav('chats', 'WhatsApp chats', WC.need), B.me.role === 'super' && !S.as ? nav('reports', 'Sharing report') : null, B.me.role === 'super' && !S.as ? nav('wabot', 'WhatsApp assistant') : null, B.me.role === 'super' && !S.as ? nav('supply', 'Manage inventory') : null, nav('confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length), nav('forms', 'Booking forms', bfRows().filter((x) => x.st.key === 'due' || x.st.key === 'unsent').length), mgr ? nav('bookings', 'Bookings') : null, mgr ? nav('numbers', 'Numbers') : null, mgr ? nav('team', 'Team and countries') : null),
       el('div', { class: 'who small' }, S.hatPD ? [btn('Partner Desk ↗', toPD, 'sm'), ' '] : null, (B.viewer || B.me).name, ' ', btn('Sign out', () => { const t = TOKEN; signedOut(''); server('bSignOut', [t, DEV]).catch(() => {}); }, 'sm'))),
-    el('main', { class: 'main' }, S.view === 'add' ? leadForm() : S.view === 'supply' ? vSupply() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : S.view === 'confirm' ? vConfirms() : S.view === 'numbers' ? vNumbers() : vLeads()),
+    el('main', { class: 'main' }, S.view === 'add' ? leadForm() : S.view === 'supply' ? vSupply() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : S.view === 'forms' ? vForms() : S.view === 'confirm' ? vConfirms() : S.view === 'numbers' ? vNumbers() : vLeads()),
     S.toast ? el('div', { class: 'toast', role: 'status', text: S.toast, style: S.bad ? { background: '#B42318' } : null }) : null
   ]);
 }
@@ -2511,7 +2555,7 @@ function ndPage(app) {
   const mgr = isMgr(), openN = B.leads.filter((l) => !l.rep && B2C.isOpen(l)).length;
   if (!S.ndInit) { S.ndInit = true; if (S.view === 'leads' && !S.open && !EMBED) S.view = 'today'; }
   const open = S.open ? B.leads.find((l) => l.id === S.open) : null; if (!open) S.seenOpen = null;
-  const items = [['today', 'Today'], ['leads', mgr ? 'All students' : 'My students'], ['open', mgr ? 'Unassigned' : 'Students to claim', openN], ['chats', 'WhatsApp chats', WC.need], ['confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length], mgr ? ['bookings', 'Bookings'] : null, mgr ? ['numbers', 'Numbers'] : null, mgr ? ['team', 'Reps and countries'] : null, B.me.role === 'super' && !S.as ? ['reports', 'Homes shared report'] : null, B.me.role === 'super' && !S.as ? ['wabot', 'WhatsApp assistant'] : null, B.me.role === 'super' && !S.as ? ['supply', 'Manage inventory'] : null, ['replies', 'Partner replies', ndRepliesN()], ['inventory', 'Find and share homes']].filter(Boolean);
+  const items = [['today', 'Today'], ['leads', mgr ? 'All students' : 'My students'], ['open', mgr ? 'Unassigned' : 'Students to claim', openN], ['chats', 'WhatsApp chats', WC.need], ['confirm', 'Confirmations received', webBookings().filter((x) => x.l.status === 'New').length], ['forms', 'Booking forms', bfRows().filter((x) => x.st.key === 'due' || x.st.key === 'unsent').length], mgr ? ['bookings', 'Bookings'] : null, mgr ? ['numbers', 'Numbers'] : null, mgr ? ['team', 'Reps and countries'] : null, B.me.role === 'super' && !S.as ? ['reports', 'Homes shared report'] : null, B.me.role === 'super' && !S.as ? ['wabot', 'WhatsApp assistant'] : null, B.me.role === 'super' && !S.as ? ['supply', 'Manage inventory'] : null, ['replies', 'Partner replies', ndRepliesN()], ['inventory', 'Find and share homes']].filter(Boolean);
   const go = (id) => { if (id === 'chats') WC.setup = false; S.view = id; S.open = null; S.status = null; S.call = null; S.filter = 'All'; render(); window.scrollTo(0, 0); };
   const side = EMBED ? null : el('nav', { class: 'nd-side', 'aria-label': 'Desk' }, el('div', { class: 'nd-brand' }, el('img', { src: LOGO_FULL, alt: 'Sort My Living' }), el('span', { text: 'CRM' })),
     el('div', { class: 'nd-gl', text: 'STUDENTS' }), items.map(([id, t, n]) => el('button', { type: 'button', class: 'nd-it', 'aria-current': S.view === id ? 'page' : null, onclick: () => go(id) }, el('span', { text: t }), n ? el('span', { class: 'nd-badge' + (['today', 'open'].includes(id) ? ' hot' : ''), text: n }) : null)),
@@ -2519,7 +2563,7 @@ function ndPage(app) {
   const top = el('div', { class: 'nd-top' }, el('input', { class: 'in', type: 'search', placeholder: 'Find a student by name, phone, STU or partner number', 'aria-label': 'Find a student', value: S.view === 'leads' ? S.q : '', onkeydown: (e) => { if (e.key === 'Enter') { S.q = e.target.value; S.view = 'leads'; S.open = null; render(); } } }),
     el('div', { class: 'nd-row' }, S.as ? ndChip('Viewing as ' + B.me.name, 'amber') : null, btn('Back to the old desk', () => ndToggle(false), 'sm'), btn('+ Add student', () => { S.view = 'add'; render(); }, 'primary sm')));
   const body = open && ['leads', 'today', 'open'].includes(S.view) ? ndStudent(open) : S.view === 'today' ? ndToday() : S.view === 'leads' ? ndStudents(false) : S.view === 'open' ? ndStudents(true)
-    : S.view === 'add' ? leadForm() : S.view === 'supply' ? vSupply() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : S.view === 'confirm' ? vConfirms() : S.view === 'numbers' ? vNumbers() : S.view === 'replies' ? ndReplies() : ndToday();
+    : S.view === 'add' ? leadForm() : S.view === 'supply' ? vSupply() : S.view === 'inventory' ? vInventory() : S.view === 'reports' ? vReports() : S.view === 'wabot' ? vWaBot() : S.view === 'chats' ? vChats() : S.view === 'share' ? vShare() : S.view === 'wa' ? waBox() : S.view === 'team' ? vTeam() : S.view === 'bookings' ? vBookings() : S.view === 'forms' ? vForms() : S.view === 'confirm' ? vConfirms() : S.view === 'numbers' ? vNumbers() : S.view === 'replies' ? ndReplies() : ndToday();
   add(app, el('div', { class: 'nd-shell' + (EMBED ? ' embed' : '') }, side, el('main', { class: 'nd-main' }, top, body)));
   if (S.toast) add(app, el('div', { class: 'toast', role: 'status', text: S.toast, style: S.bad ? { background: '#B42318' } : null }));
 }
