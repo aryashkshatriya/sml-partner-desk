@@ -329,6 +329,18 @@ body.nd .btn.primary{background:#2457D6;border-color:#2457D6} body.nd .btn{borde
 
 /* 13 Dec: Replied on WhatsApp tag */
 .nd-chip.nd-watag{background:#E7F8EE;color:#11733A;border:1px solid #9FDDB8;font-weight:600}
+
+/* 23 Dec: filters and sorting on All students */
+.nd-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 14px}
+.nd-sel{min-height:38px;padding:6px 30px 6px 12px;border:1px solid var(--line,#E4E7EC);border-radius:10px;background:#fff;font:inherit;font-size:14px;max-width:220px}
+.nd-int{display:inline-flex;flex-wrap:wrap;gap:4px;background:#EEF1F5;border-radius:11px;padding:3px}
+.nd-ic{border:0;background:transparent;font:inherit;font-size:13.5px;font-weight:600;color:#475467;padding:6px 11px;border-radius:8px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.nd-ic span{font-size:12px;color:#667085;font-weight:600}
+.nd-ic[aria-pressed=true]{background:#fff;color:#101828;box-shadow:0 1px 2px #1018281a}
+.nd-ic.t-Hot[aria-pressed=true]{color:#B42318} .nd-ic.t-Warm[aria-pressed=true]{color:#B54708} .nd-ic.t-Cold[aria-pressed=true]{color:#175CD3}
+.nd-sort{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:13px;color:#667085}
+.nd-clear{border:0;background:none;color:#155EEF;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;padding:6px}
+@media (max-width:760px){.nd-sel{flex:1;max-width:none}.nd-sort{margin-left:0;width:100%}.nd-sort .nd-sel{flex:1}}
 /* New design (approved 11 Dec), applied to every page inside the CRM when a super admin has switched the new desk on. Scoped to :root.nd-theme so nobody else is affected. */
 :root.nd-theme{color-scheme:light;
   --paper:#F5F7FB;--surface:#FFFFFF;--sunk:#EEF1F6;--ink:#0F2340;--ink-2:#4A5A72;--line:#E3E8F0;--line-2:#D5DCE7;
@@ -2257,7 +2269,7 @@ function vLeads() {
   const preTemp = rows; if (S.temp !== 'all') rows = rows.filter((l) => (S.temp === 'none' ? !l.temp : l.temp === S.temp));
   const base = rows, F = { All: () => true, 'Due now': due, New: (l) => l.status === 'New', 'In progress': (l) => B2C.group(l) === 'progress' && l.status !== 'New', 'On hold': (l) => B2C.group(l) === 'hold', Booked: (l) => B2C.group(l) === 'booked', Lost: (l) => B2C.group(l) === 'lost' };
   rows = rows.filter(F[S.filter] || F.All);
-  const q = S.q.toLowerCase().trim(); if (q) rows = rows.filter((l) => [l.student, l.phone, l.city, l.country, l.uni, l.id, l.partner].join(' ').toLowerCase().includes(q));
+  const q = S.q.toLowerCase().trim(); if (q) rows = rows.filter((l) => { const d = l.bookDetails || {}, nm = (o) => o ? [o.firstName, o.lastName].join(' ') : ''; return [l.student, l.phone, l.email, l.city, l.country, l.uni, l.id, l.partner, l.bookRef, nm(d.me), nm(d.gu), nm(d.em), (d.me || {}).email].join(' ').toLowerCase().includes(q); });
   rows = sortRows(rows);
   const open = S.open ? all.find((l) => l.id === S.open) : null;
   if (!open) S.seenOpen = null; /* closing a student lets the next open of it be recorded again */
@@ -2341,7 +2353,7 @@ function renderPage() {
   if (S.hatPD === undefined && TOKEN) { S.hatPD = null; server('hatSwitch', ['b2c', TOKEN, DEV, 'pd', null]).then((r) => { S.hatPD = !!(r && r.ok && r.data.available); if (S.hatPD) render(); }).catch(() => {}); }
   const mgr = isMgr(), openN = B.leads.filter((l) => !l.rep && B2C.isOpen(l)).length;
   if ((S.view === 'team' || S.view === 'bookings' || S.view === 'numbers') && !mgr) S.view = 'leads';
-  toCRM({ at: ['add', 'share', 'wa'].includes(S.view) ? 'leads' : S.view, counts: { open: openN, replies: typeof ndRepliesN === 'function' ? ndRepliesN() : 0, chats: WC.need, confirm: webBookings().filter((x) => x.l.status === 'New').length } });
+  toCRM({ at: ['add', 'share', 'wa'].includes(S.view) ? 'leads' : S.view, counts: { open: openN, replies: typeof ndRepliesN === 'function' ? ndRepliesN() : 0, chats: WC.need, confirm: webBookings().filter((x) => x.l.status === 'New').length, forms: bfRows().filter((x) => x.st.key === 'due' || x.st.key === 'unsent').length } });
   if (ND()) return ndPage(app);
   document.body.classList.remove('nd');
   const nav = (id, label, n) => el('button', { class: 'nav' + (S.view === id ? ' on' : ''), type: 'button', 'aria-current': S.view === id ? 'page' : null, onclick: () => { if (id === 'chats') WC.setup = false; S.view = id; S.open = null; S.status = null; S.call = null; S.ftemp = null; S.filter = 'All'; render(); window.scrollTo(0, 0); } }, label, n ? [' ', el('span', { class: 'pill warn', text: n })] : null);
@@ -2468,9 +2480,25 @@ function ndStudents(open) {
   const mgr = isMgr(), all = B.leads;
   let rows = all.filter((l) => open ? !l.rep && B2C.isOpen(l) : (mgr ? true : l.rep === B.me.id));
   const F = { All: () => true, 'Due now': due, New: (l) => l.status === 'New', 'In progress': (l) => B2C.group(l) === 'progress' && l.status !== 'New', 'On hold': (l) => B2C.group(l) === 'hold', Booked: (l) => B2C.group(l) === 'booked', Lost: (l) => B2C.group(l) === 'lost' };
+  /* 23 Dec (Dhruvi): the old desk's filters and sorting on All students — rep, country, source, interest, sort */
+  if (!open) {
+    if (mgr && S.rep !== 'all') rows = rows.filter((l) => (S.rep === 'none' ? !l.rep : l.rep === S.rep));
+    if (S.country !== 'all') rows = rows.filter((l) => l.country === S.country); if (S.source !== 'all') rows = rows.filter((l) => l.source === S.source);
+  }
+  const preTemp = rows; if (!open && S.temp !== 'all') rows = rows.filter((l) => (S.temp === 'none' ? !l.temp : l.temp === S.temp));
   const base = rows; rows = rows.filter(F[S.filter] || F.All);
-  const q = S.q.toLowerCase().trim(); if (q) rows = rows.filter((l) => [l.student, l.phone, l.city, l.country, l.uni, l.id, l.pref, l.partner].join(' ').toLowerCase().includes(q));
-  rows = rows.slice().sort(byPriority);
+  const nm = (o) => o ? [o.firstName, o.lastName].join(' ') : '';
+  const q = S.q.toLowerCase().trim(); if (q) rows = rows.filter((l) => { const d = l.bookDetails || {}; return [l.student, l.phone, l.email, l.city, l.country, l.uni, l.id, l.pref, l.partner, l.bookRef, nm(d.me), nm(d.gu), nm(d.em), (d.me || {}).email].join(' ').toLowerCase().includes(q); });
+  rows = open ? rows.slice().sort(byPriority) : sortRows(rows);
+  const anyF = (mgr && S.rep !== 'all') || S.country !== 'all' || S.source !== 'all' || S.temp !== 'all' || S.sort !== 'priority';
+  const sel = (id, opts, v, on, label) => el('select', { class: 'in nd-sel', id, 'aria-label': label, onchange: (e) => { on(e.target.value); render(); } }, opts.map(([k, t]) => el('option', { value: k, text: t, selected: k === v })));
+  const filters = open ? null : el('div', { class: 'nd-filters' },
+    mgr ? sel('nd_f_rep', [['all', 'All reps'], ['none', 'Unassigned']].concat(B.team.filter((x) => x.role === 'rep' || x.role === 'manager' || x.role === 'cofounder').map((x) => [x.id, x.name])), S.rep, (v) => { S.rep = v; }, 'Rep') : null,
+    sel('nd_f_country', [['all', 'All countries']].concat(B.countries.map((c) => Array.isArray(c) ? c : [c, c])), S.country, (v) => { S.country = v; }, 'Country'),
+    sel('nd_f_source', [['all', 'All sources']].concat(B.sources.map((c) => Array.isArray(c) ? c : [c, c])), S.source, (v) => { S.source = v; }, 'Source'),
+    el('div', { class: 'nd-int', role: 'group', 'aria-label': 'Interest' }, [['all', 'Any interest'], ['Hot', TEMP_LABEL.Hot], ['Warm', TEMP_LABEL.Warm], ['Cold', TEMP_LABEL.Cold], ['none', 'Not rated']].map(([k, lab]) => el('button', { type: 'button', class: 'nd-ic t-' + k, 'aria-pressed': S.temp === k ? 'true' : 'false', onclick: () => { S.temp = k; render(); } }, lab, k === 'all' ? null : el('span', { text: preTemp.filter((l) => (k === 'none' ? !l.temp : l.temp === k)).length })))),
+    el('label', { class: 'nd-sort' }, el('span', { text: 'Sort' }), sel('nd_f_sort', SORTS, S.sort, (v) => { S.sort = v; }, 'Sort')),
+    anyF ? el('button', { type: 'button', class: 'nd-clear', onclick: () => { S.rep = 'all'; S.country = 'all'; S.source = 'all'; S.temp = 'all'; S.sort = 'priority'; render(); }, text: 'Clear filters' }) : null);
   const seg = el('div', { class: 'nd-seg', role: 'group', 'aria-label': 'Filter' }, Object.keys(F).map((k) => el('button', { type: 'button', 'aria-pressed': S.filter === k ? 'true' : 'false', onclick: () => { S.filter = k; render(); } }, k, ' ', el('span', { text: base.filter(F[k]).length }))));
   if (open) return [
     ndHead(mgr ? 'Unassigned students' : 'Students to claim', mgr ? 'New students nobody has picked up yet. Give each one to the rep who covers the country.' : 'The first rep to claim a student gets it. You have ' + B.myOpen + ' of ' + B.cap + ' active students.'),
@@ -2480,8 +2508,9 @@ function ndStudents(open) {
     mgr && B.team ? ndSec('How busy everyone is', B.team.filter((x) => x.active !== false && x.role !== 'super').map((x) => el('div', { class: 'nd-load' }, ndAv(x.name, 'blue'), el('b', { text: x.name }), el('div', { class: 'bar' }, el('i', { style: { width: Math.min(100, Math.round((x.open || 0) * 100 / (B.cap || 40))) + '%' } })), el('span', { class: 'nd-sm', text: (x.open || 0) + ' active' })))) : null
   ];
   return [
-    ndHead(mgr ? 'All students' : 'My students', mgr ? 'Every student from the website and from consultancies, most urgent first.' : 'Students routed to you because you cover ' + (B.me.countries.join(', ') || 'no countries yet') + '.'),
-    el('div', { class: 'nd-tools' }, el('input', { class: 'in', id: 'ndq', type: 'search', placeholder: 'Search name, phone, city, university, STU or partner number', 'aria-label': 'Search students', value: S.q, oninput: (e) => { S.q = e.target.value; render(); const x = document.getElementById('ndq'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }), seg),
+    ndHead(mgr ? 'All students' : 'My students', mgr ? 'Every student from the website and from consultancies.' : 'Students routed to you because you cover ' + (B.me.countries.join(', ') || 'no countries yet') + '.'),
+    el('div', { class: 'nd-tools' }, el('input', { class: 'in', id: 'ndq', type: 'search', placeholder: 'Search name (also from the booking form), phone, email, city, university, STU or booking no.', 'aria-label': 'Search students', value: S.q, oninput: (e) => { S.q = e.target.value; render(); const x = document.getElementById('ndq'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }), seg),
+    filters,
     el('section', { class: 'nd-card', style: { padding: 0, overflow: 'hidden' } }, rows.length ? el('div', { class: 'table-wrap' }, el('table', { class: 'nd-t' },
       el('thead', null, el('tr', null, ['Student', 'Stage', 'Calls', 'Going to', 'From', mgr ? 'Rep' : null, 'Next follow-up'].filter(Boolean).map((h) => el('th', { text: h })))),
       el('tbody', null, rows.map((l) => el('tr', { tabindex: 0, onclick: () => ndOpen(l), onkeydown: (e) => { if (e.key === 'Enter') ndOpen(l); } },

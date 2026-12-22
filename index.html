@@ -269,6 +269,8 @@ function menu() {
       { id: 'b2c:open', icon: 'inbox', label: mgr ? 'Waiting for a rep' : 'Students to claim', tip: mgr ? 'Students no rep has taken yet' : 'New students in your countries you can take', n: (S.counts.b2c || {}).open },
       ndOn() ? { id: 'b2c:replies', icon: 'inbox', label: 'Partner replies', tip: 'What consultancies answered when we asked their counsellors for help', n: (S.counts.b2c || {}).replies } : null,
       { id: 'b2c:chats', icon: 'phone', label: 'WhatsApp chats', tip: 'Chats with students on the WhatsApp number: the number shows chats that need you', n: (S.counts.b2c || {}).chats },
+      { id: 'b2c:forms', icon: 'doc', label: 'Booking forms', tip: 'Every booking completion form: not sent, sent, reminder due or filled, with the passport and offer letter', n: (S.counts.b2c || {}).forms },
+      { id: 'b2c:inventory', icon: 'home', label: 'Find and share homes', tip: 'Search homes on the website and share them with a student' },
       { id: 'b2c:confirm', icon: 'check', label: 'Confirmations received', tip: 'Students who confirmed a booking on the website: the number shows ones still New', n: (S.counts.b2c || {}).confirm },
       mgr ? { id: 'b2c:bookings', icon: 'key', label: 'Bookings', tip: 'Confirmed bookings, rent and commission' } : null,
       mgr ? { id: 'b2c:numbers', icon: 'chart', label: 'Numbers', tip: 'Students, website leads, confirmations and bookings, and which ad or channel they came from' } : null,
