@@ -1943,10 +1943,12 @@ function detail(l) {
    (prefilled with what they gave us): personal details, emergency contact, guarantor, passport and offer letter. */
 const BF_SITE = 'https://www.sortmyliving.com/complete-booking/';
 function bfIsReq(l) { return !!(l.bookForm || (l.timeline || []).some((x) => x.by === 'Website' && /^Booking request on the website #/.test(x.text || ''))); }
+/* 23 Dec (Dhruvi): the lease start and end on the booking. Website requests keep move-in on the lead and move-out in the request text */
+function bfDates(l) { const r = l.bookReq || {}, from = r.moveIn || r.from || l.movein || '', to = r.moveOut || r.to || (webBooking(l) || {}).out || ''; return { from, to }; }
 function bfSummary(l) {
   const d = l.bookDetails || {}, me = d.me || {}, em = d.em || {}, gu = d.gu || {}, r = l.bookReq || {};
   const line = (k, v) => v ? k + ': ' + v + '\n' : '';
-  return 'BOOKING DETAILS: ' + [me.firstName, me.lastName].join(' ') + (l.bookRef ? ' (SortMyLiving booking no. ' + l.bookRef + ')' : '') + '\n' + (r.property ? 'Property: ' + r.property + (r.room ? ' (' + r.room + ')' : '') + '\n' : '') + (r.term ? 'Lease: ' + r.term + (r.moveIn ? ', from ' + r.moveIn : '') + '\n' : '')
+  return 'BOOKING DETAILS: ' + [me.firstName, me.lastName].join(' ') + (l.bookRef ? ' (SortMyLiving booking no. ' + l.bookRef + ')' : '') + '\n' + (r.property ? 'Property: ' + r.property + (r.room ? ' (' + r.room + ')' : '') + '\n' : '') + ((r.term || bfDates(l).from) ? 'Lease: ' + [r.term, bfDates(l).from ? 'from ' + fmtD(bfDates(l).from) : '', bfDates(l).to ? 'to ' + fmtD(bfDates(l).to) : ''].filter(Boolean).join(', ').replace(', to ', ' to ') + '\n' : '')
     + '\nSTUDENT\n' + line('First name', me.firstName) + line('Last name', me.lastName) + line('Gender', me.gender) + line('Email', me.email) + line('Contact', me.phone) + line('Date of birth', me.dob) + line('University', me.university) + line('Postgrad/Undergrad', me.level) + line('Course end date', me.courseEnd) + line('Home address', me.address) + line('Pincode', me.pincode) + line('Medical condition/disability or allergy', me.medical || 'No') + line('Request', me.request)
     + '\nEMERGENCY CONTACT\n' + line('First name', em.firstName) + line('Last name', em.lastName) + line('Email', em.email) + line('Phone', em.phone) + line('Home address', em.address) + line('Pincode/Postcode', em.pincode) + line('Relation', em.relation) + line('Date of birth', em.dob)
     + '\nGUARANTOR\n' + (gu.firstName ? line('First name', gu.firstName) + line('Last name', gu.lastName) + line('Gender', gu.gender) + line('Email', gu.email) + line('Contact', gu.phone) + line('Date of birth', gu.dob) + line('Nationality', gu.nationality) : 'Not added\n');
@@ -2020,6 +2022,7 @@ function bookFormBox(l, can) {
     el('div', { class: 'row', style: { alignItems: 'center', gap: '6px', flexWrap: 'wrap' } }, l.bookRef ? pill('Booking no. ' + l.bookRef, 'blue') : null, pill(stt.label, stt.tone || 'warn'),
       l.bookForm.reminders ? el('span', { class: 'small muted', text: l.bookForm.reminders + (l.bookForm.reminders === 1 ? ' reminder sent' : ' reminders sent') }) : null),
     l.bookReq && l.bookReq.property ? el('div', { class: 'small', style: { marginTop: '8px' }, text: [l.bookReq.property, l.bookReq.room, l.bookReq.term, l.bookReq.price].filter(Boolean).join(' · ') }) : null,
+    (() => { const dd = bfDates(l); return dd.from || dd.to ? el('div', { class: 'small', style: { marginTop: '4px', fontWeight: '600' }, text: (dd.from ? 'Start ' + fmtD(dd.from) : 'Start not given') + '  →  ' + (dd.to ? 'End ' + fmtD(dd.to) : 'End not given') }) : null; })(),
     can ? (edit ? bfPicker(l, () => render()) : btn('Change property, room or lease', () => { BFP[l.id] = { q: (l.bookReq && l.bookReq.property) || '', open: true }; render(); }, 'sm ghost')) : null,
     stt.key === 'due' ? el('div', { style: { marginTop: '10px', padding: '10px', borderRadius: '10px', background: '#FFF4E5', border: '1px solid #F5C77E' } },
       el('div', { class: 'small', style: { fontWeight: '600' }, text: 'Not filled 12 hours after it was sent. Send a gentle reminder:' }),
