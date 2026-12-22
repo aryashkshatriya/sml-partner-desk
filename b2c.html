@@ -1458,6 +1458,7 @@ function wmCard(m) {
   if (WM.access == null && !WM.accBusy) { WM.accBusy = true; wcCall('mainAccess', {}, null, true).then((r) => { WM.accBusy = false; if (r) { WM.access = r; render(); } }); }
   const acc = WM.access, h = m.history;
   return el('section', { class: 'card', style: { marginTop: '12px' } }, el('h3', { class: 'sec', text: 'Main number (WhatsApp Business app)' }),
+    m.linked && m.broken ? [el('p', { class: 'c-crit', style: { fontWeight: 700 }, text: 'Disconnected: Meta no longer accepts the link to ' + m.display + ' (since ' + fmtDT(m.broken) + '). Chats on this number are not reaching the CRM. Click Connect below and scan the QR on the phone to link it again.' })] :
     m.linked ? [el('p', { class: 'c-good', style: { fontWeight: 700 }, text: '✓ Linked: ' + m.display + ' since ' + fmtDT(m.t) + '. One-to-one chats come into the CRM for context, with suggested replies. Nothing is ever sent by itself on this number, and groups stay only on the phone.' }),
       el('p', { class: 'small muted', style: { marginTop: '6px' }, text: h ? 'Old chats copied in: ' + h.n + ' messages from ' + h.chats + ' chats (last update ' + fmtDT(h.t) + ').' : m.sync ? 'Old chats requested ' + fmtDT(m.syncAt) + ': ' + Object.values(m.sync).join(', ') + '. They arrive over the next few minutes.' : '' }),
       Date.now() - m.t < 24 * 36e5 ? el('div', { class: 'row', style: { marginTop: '8px' } }, btn('Ask for the old chats again', async () => { const r = await wcCall('mainSync', {}, 'Asked again.'); if (r) wcLoad(); }, 'sm'), el('span', { class: 'tiny muted', text: 'Meta allows this only within 24 hours of linking.' })) : null] :
@@ -1492,7 +1493,28 @@ function vMainChats(top, tabsNum) {
       c.leadId ? btn('Open student ' + c.leadId, () => { WM.open = null; S.view = 'leads'; S.open = c.leadId; S.filter = 'All'; render(); window.scrollTo(0, 0); }, 'sm') : el('p', { class: 'tiny muted', text: 'Not a student in the CRM.' }),
       el('p', { class: 'tiny muted', style: { marginTop: '14px' }, text: 'Private: only the people on the main number\'s access list see this chat. The bot never sends anything here; it only suggests replies for you.' }));
   }
-  return [top, tabsNum, tabs, el('div', { class: 'wci' + (c ? ' has-open' : '') + (WC.mobileSide ? ' side-open' : '') }, list, chat || el('div', { class: 'wci-chat wci-pick' }, el('div', { class: 'empty', text: rows.length ? 'Pick a chat to see it.' : '' })), side || el('div', { class: 'wci-side wci-pick' }))];
+  return [top, tabsNum, WC.num !== 'main' ? helloCard(d) : null, tabs, el('div', { class: 'wci' + (c ? ' has-open' : '') + (WC.mobileSide ? ' side-open' : '') }, list, chat || el('div', { class: 'wci-chat wci-pick' }, el('div', { class: 'empty', text: rows.length ? 'Pick a chat to see it.' : '' })), side || el('div', { class: 'wci-side wci-pick' }))];
+}
+/* 22 Dec: consultancy hellos wait here until a person checks the details and sends (or skips) */
+function helloCard(d) {
+  const list = (d && d.ready) || []; if (!list.length) return null;
+  WC.hed = WC.hed || {};
+  const val = (x, f) => (WC.hed[x.id] && WC.hed[x.id][f] != null ? WC.hed[x.id][f] : x[f]);
+  const set = (x, f, v) => { WC.hed[x.id] = WC.hed[x.id] || {}; WC.hed[x.id][f] = v; };
+  const preview = (x) => 'Hi ' + val(x, 'first') + ' 👋 This is ' + x.rep + ' here from *Sort My Living*, ' + x.partner + "'s accommodation partner.\n\n" + (val(x, 'who') || x.partner) + ' asked us to help you find a place to stay near *' + val(x, 'place') + '*. Shall we send you a few options?';
+  return el('div', { class: 'card', style: { margin: '0 0 14px', padding: '12px 14px' } },
+    el('h3', { class: 'sec', text: 'Ready to send (' + list.length + ')' }),
+    el('p', { class: 'small muted', text: 'WhatsApp hellos for new consultancy students. Check the name, counsellor and university, then Send. After the hello, the student\'s taps (budget, room, homes) are answered automatically.' + (d.helloHours ? '' : ' Hellos go out 9 am to 9 pm India time.') }),
+    list.map((x) => el('div', { class: 'row', style: { gap: '12px', alignItems: 'flex-start', flexWrap: 'wrap', borderTop: '1px solid var(--line)', padding: '10px 0' } },
+      el('div', { style: { flex: '1 1 260px' } }, el('b', { text: x.student + ' · ' + x.id }), el('div', { class: 'tiny muted', text: (x.phone || '') + ' · ' + x.partner + ' · ' + ago(x.t) }),
+        el('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', marginTop: '6px' } },
+          input({ class: 'in', value: val(x, 'first'), 'aria-label': 'First name', style: { maxWidth: '130px' }, oninput: (e) => { set(x, 'first', e.target.value); } }),
+          input({ class: 'in', value: val(x, 'who'), placeholder: 'Counsellor', 'aria-label': 'Counsellor', style: { maxWidth: '150px' }, oninput: (e) => { set(x, 'who', e.target.value); } }),
+          input({ class: 'in', value: val(x, 'place'), 'aria-label': 'University or city', style: { maxWidth: '220px' }, oninput: (e) => { set(x, 'place', e.target.value); } }))),
+      el('div', { class: 'small', style: { flex: '1 1 300px', whiteSpace: 'pre-wrap', background: 'var(--sunk, #f3f4f6)', borderRadius: '8px', padding: '8px 10px' }, text: preview(x) }),
+      el('div', { class: 'row', style: { gap: '6px' } },
+        btn('Send', async () => { const r = await wcCall('helloSend', { id: x.id, first: val(x, 'first'), who: val(x, 'who'), place: val(x, 'place') }); if (r) { toast('Hello sent to ' + x.student + '.'); delete WC.hed[x.id]; wcLoad(); } }, 'primary sm'),
+        btn('Skip', async () => { const r = await wcCall('helloSkip', { id: x.id }); if (r) { toast('Skipped.'); wcLoad(); } }, 'sm')))));
 }
 function vChats() {
   if (WC.setup && B.me.role === 'super' && !S.as) return vBotSetup();
