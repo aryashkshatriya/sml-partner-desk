@@ -8,7 +8,8 @@
 <title>Sort My Living Tasks</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lato:wght@400;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
-<style>.fsel{width:auto;min-height:34px;padding:4px 8px;font-size:13px;border:1px solid var(--line);border-radius:9px;background:#fff}
+<style>.tsearch.mailq .btn{position:absolute;right:6px} .tsearch.mailq input{padding-right:110px} .mrow{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;background:#fff;border:0;border-top:1px solid var(--line);padding:12px 14px;cursor:pointer;font:inherit} .mrow:first-child{border-top:0} .mrow .body{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0} .mrow:hover{background:#FAFBFC} .mth{margin:6px 0 12px} .trail{display:flex;flex-direction:column;gap:10px;margin-bottom:16px} .mail{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px} .mail.us{background:#F5F9FF;border-color:#D6E4FF} .mail .mh{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap} .mtext{white-space:pre-wrap;margin-top:8px;font-size:14px;line-height:1.5;max-height:420px;overflow:auto} .compose{display:flex;flex-direction:column;gap:10px} .compose textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px} .compose .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px} .compose input{width:100%} .compose .fld{display:flex;flex-direction:column;gap:4px} .compose .fl{font-size:12px;color:var(--faint)} .note.amber{background:#FFF8E6;border-color:#FAD38A}
+.fsel{width:auto;min-height:34px;padding:4px 8px;font-size:13px;border:1px solid var(--line);border-radius:9px;background:#fff}
 .tsearch{position:relative;display:flex;align-items:center;margin:0 0 18px;max-width:640px} .tsearch>.i{position:absolute;left:12px;width:18px;height:18px;color:var(--faint);pointer-events:none} .tsearch input{width:100%;min-height:42px;padding:8px 40px 8px 38px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff} .tsearch input:focus{outline:2px solid #B2CCFF;border-color:#84ADFF} .tsearch .x{position:absolute;right:6px;background:none;border:0;padding:6px;cursor:pointer;color:var(--faint)} .tsearch .x .i{width:16px;height:16px}
 
 :root{--line:#E6E9EE;--sunk:#F4F6F8;--brand:#0066CC;--brand-soft:#EAF2FC;--text:#1D2939;--ink:#344054;--muted:#667085;--faint:#98A2B3;--bg:#F7F8FA;--red:#D92D20;--red-soft:#FEF3F2;--amber:#B54708;--amber-soft:#FFFAEB;--green:#067647;--green-soft:#ECFDF3;--gold:#F5A524;font-family:Lato,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -168,8 +169,8 @@ const EMBED = (() => { try { return window.parent !== window && /[?&]embed=1\b/.
 /* opened on its own on the live site (an old bookmark or link): go to the same place inside the CRM, so there is one look and one sign-in. ?solo=1 keeps the old page. */
 (function toCRM() { try { if (window.parent === window && location.hostname === 'crm.strategichousingcorp.com' && /\/tasks\.html$/.test(location.pathname) && !/[?&]solo=1\b/.test(location.search)) location.replace('/?go=' + encodeURIComponent('tk:' + (new URLSearchParams(location.search).get('view') || 'my'))); } catch (e) { /* stay here */ } })();
 const toCRM = (m) => { if (EMBED) try { window.parent.postMessage(Object.assign({ sml: 1, desk: 'tk' }, m), location.origin); } catch (e) { /* ignore */ } };
-const VIEWS = ['my', 'all', 'board', 'projects', 'ideas', 'review', 'teams'];
-const S = { B: null, view: 'my', team: '', who: '', open: null, modal: null, proj: null, busy: false, err: '', gate: null, ideaForm: false, showDone: false, q: '', af: { st: 'open', who: '', team: '' } };
+const VIEWS = ['my', 'all', 'mail', 'board', 'projects', 'ideas', 'review', 'teams'];
+const S = { B: null, view: 'my', team: '', who: '', open: null, modal: null, proj: null, busy: false, err: '', gate: null, ideaForm: false, showDone: false, q: '', af: { st: 'open', who: '', team: '' }, M: { boxes: null, box: '', q: '', res: null, more: 0, th: null, mode: 'reply', busy: '' } };
 { const v0 = (location.search.match(/[?&]view=([a-z]+)/) || [])[1]; if (VIEWS.includes(v0)) S.view = v0; }
 
 async function call(name, args, fn) {
@@ -196,7 +197,7 @@ async function ai(kind, args, btn) {
   } catch (e) { toast('The server could not be reached. Check your connection and try again.', true); return null; }
   finally { if (btn && btn.isConnected) { btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = was; } }
 }
-function report() { const m = mine(); toCRM({ at: S.view, counts: { my: m.over.length + m.today.length || null, req: m.asks.length || null } }); }
+function report() { const m = mine(); toCRM({ at: S.view, counts: { my: m.over.length + m.today.length || null, req: m.asks.length || null, mail: !!((S.B.mail && S.B.mail.allowed) || (S.B.boxes || []).length) } }); }
 
 /* ---------- little helpers ---------- */
 function el(tag, attrs, ...kids) {
@@ -304,6 +305,58 @@ function vAll() {
       f.who || f.team || f.st !== 'open' ? el('button', { class: 'linkbtn', type: 'button', onclick: () => { S.af = { st: 'open', who: '', team: '' }; render(); }, text: 'Clear filters' }) : null),
     open.length || !done.length ? section(f.st === 'done' ? 'Done' : 'Open', open, words.length ? 'Nothing matches. Try fewer words or another filter.' : 'Nothing here.') : null,
     done.length ? section('Done', done.slice(0, 100), '') : null, done.length > 100 ? el('p', { class: 'muted small', text: 'Showing the 100 most recently done. Search to find older ones.' }) : null];
+}
+
+/* ---------- Emails (22 Dec): search a mailbox live in Zoho, read the whole trail, have AI write a reply or follow-up, save it as a
+   draft in Zoho. Nothing is stored in the CRM and nothing is sent from here: you send from Zoho. ---------- */
+async function mcall(name, args) { const r = await fetch(C.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'tMail', args: [LS.get('sml_b2c_token'), LS.get('sml_b2c_device'), LS.get(C.keys.pd), LS.get('sml_pd_device'), name, args || {}] }) }); const j = await r.json(); if (j.__error) throw new Error(j.__error); return j.result; }
+async function mrun(name, args, busy, apply) { const M = S.M; M.busy = busy || name; { const g = (id) => { const n = document.getElementById(id); return n ? n.value : null; }; if (name !== 'write' && g('mdraft') != null) M.draft = g('mdraft'); if (g('mto') != null) M.fields = { to: g('mto'), cc: g('mcc'), subj: g('msubj') }; } render(); try { const r = await mcall(name, args); if (!r.ok) { if (r.gate === 'login') { S.gate = 'login'; toCRM({ gate: 'login' }); } else toast(r.error, true); if (r.needDrafts) M.needDrafts = true; return null; } const d = r.data || {}; if (apply) apply(d); return d; } catch (e) { toast('The server could not be reached. Try again.', true); return null; } finally { M.busy = ''; render(); } }
+const mdate = (t) => { if (!t) return ''; const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }); };
+function vMail() {
+  const M = S.M;
+  if (!M.boxes) { if (M.busy !== 'boxes') mrun('boxes', {}, 'boxes', (d) => { M.boxes = d.boxes; M.me = d.me; if (!M.box && d.boxes[0]) M.box = d.boxes[0].box; }); return [head('Emails', 'Search your email and read whole trails.'), el('p', { class: 'muted', text: 'Loading your mailboxes…' })]; }
+  if (!M.boxes.length) return [head('Emails', 'Search your email and read whole trails.'), el('div', { class: 'zero' }, el('b', { text: 'Email is not switched on for your role.' }), el('p', { class: 'muted', text: 'The admin decides who can use email help, in Teams and settings.' }))];
+  const bx = M.boxes.find((b) => b.box === M.box) || M.boxes[0];
+  const search = (start) => mrun('search', { box: bx.box, q: M.q, start: start || 1 }, 'search', (d) => { M.res = start > 1 && M.res ? M.res.concat(d.threads) : d.threads; M.more = d.more; M.th = null; });
+  return [head('Emails', 'Search ' + (M.boxes.length > 1 ? 'a mailbox' : 'your email') + ' live in Zoho and read whole trails. Nothing is copied into the CRM, and nothing is sent from here.'),
+    M.boxes.length > 1 ? el('div', { class: 'chips', style: { marginBottom: '12px' } }, M.boxes.map((b) => el('button', { class: 'chip' + (b.box === bx.box ? ' on' : ''), type: 'button', onclick: () => { M.box = b.box; M.res = null; M.th = null; render(); } }, b.own ? 'My email' : b.box))) : null,
+    !bx.connected ? el('div', { class: 'note' }, bx.own ? 'Connect your Zoho first: My Day › Your email › Connect.' : 'This inbox is not connected to Zoho yet.') :
+    el('form', { class: 'tsearch mailq', onsubmit: (e) => { e.preventDefault(); M.q = e.target.q.value.trim(); if (M.q) search(1); } }, ic('search'),
+      el('input', { name: 'q', type: 'text', enterkeyhint: 'search', autocomplete: 'off', value: M.q, placeholder: 'Student, property, booking ref, email address or a phrase…', 'aria-label': 'Search email' }),
+      el('button', { class: 'btn sm primary', type: 'submit', disabled: M.busy === 'search', text: M.busy === 'search' ? 'Searching…' : 'Search' })),
+    M.th ? mailTrail(bx) : M.res ? el('div', null, el('p', { class: 'muted small', text: M.res.length ? M.res.length + (M.res.length === 1 ? ' trail' : ' trails') + ' for “' + M.q + '”, newest first' : 'Nothing found for “' + M.q + '”. Try fewer words or a name.' }),
+      el('div', { class: 'list' }, M.res.map((x) => el('button', { class: 'row mrow', type: 'button', onclick: () => mrun('thread', { box: bx.box, threadId: x.threadId, messageId: x.messageId, folderId: x.folderId, subject: x.subject }, 'thread', (d) => { M.th = Object.assign(d, { pick: x }); M.mode = 'reply'; M.draft = ''; M.fields = null; M.needDrafts = false; window.scrollTo(0, 0); }) },
+        el('div', { class: 'body' }, el('span', { class: 'tt', text: x.subject }), el('span', { class: 'small muted', text: (x.fromName || x.from) + (x.n > 1 ? ' · ' + x.n + ' emails' : '') + (x.att ? ' · 📎' : '') }), el('span', { class: 'small', text: x.summary })), el('span', { class: 'small muted', text: mdate(x.t) })))),
+      M.more ? el('button', { class: 'btn sm', type: 'button', onclick: () => search(M.more), text: 'Show more' }) : null) : el('p', { class: 'muted small', text: 'Type and press Search. Each search looks in Zoho there and then.' }),
+    M.busy === 'thread' ? el('p', { class: 'muted', text: 'Opening the trail…' }) : null];
+}
+function mailTrail(bx) {
+  const M = S.M, th = M.th, items = th.items, last = items[items.length - 1], ours = (e) => e && (e === bx.box);
+  const lastOther = [...items].reverse().find((x) => !ours(x.from)) || last;
+  const to0 = M.mode === 'reply' ? (ours(last.from) ? last.to : last.from) : (ours(lastOther.from) ? lastOther.to : lastOther.from);
+  const subj0 = /^re:/i.test(th.subject) ? th.subject : 'Re: ' + th.subject;
+  const writeAI = (how, note) => mrun('write', { box: bx.box, threadId: th.pick.threadId, messageId: th.pick.messageId, folderId: th.pick.folderId, mode: M.mode, how, note, draft: document.getElementById('mdraft').value }, 'write', (d) => { if (d.reply) M.draft = d.reply; });
+  return el('div', null,
+    el('div', { class: 'btns', style: { marginBottom: '10px' } }, el('button', { class: 'btn sm', type: 'button', onclick: () => { M.th = null; render(); }, text: '← Back to results' }), el('a', { class: 'btn sm', href: last.url, target: '_blank', rel: 'noopener', text: 'Open in Zoho' }),
+      el('button', { class: 'btn sm', type: 'button', onclick: () => api('add', { title: 'Email: ' + th.subject.slice(0, 120), notes: 'From the email trail with ' + (lastOther.fromName || lastOther.from) + '. Open in Zoho: ' + last.url }, 'Task added to My Day'), text: 'Make a task from this' })),
+    el('h2', { class: 'mth', text: th.subject }),
+    el('div', { class: 'trail' }, items.map((x) => el('article', { class: 'mail' + (ours(x.from) ? ' us' : '') },
+      el('div', { class: 'mh' }, el('b', { text: x.fromName || x.from || 'Unknown' }), el('span', { class: 'small muted', text: ' ' + (x.from || '') }), el('span', { class: 'small muted', style: { marginLeft: 'auto' }, text: x.t ? new Date(x.t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '' })),
+      x.to ? el('div', { class: 'small muted', text: 'To ' + x.to + (x.cc ? ' · Cc ' + x.cc : '') }) : null,
+      el('div', { class: 'mtext', text: x.text }),
+      x.atts && x.atts.length ? el('div', { class: 'small' }, '📎 ', x.atts.join(', '), ' · ', el('a', { href: x.url, target: '_blank', rel: 'noopener', text: 'open in Zoho' })) : null))),
+    el('section', { class: 'card compose' },
+      el('div', { class: 'chips' }, [['reply', 'Reply to the last email'], ['follow', 'Follow-up on the trail']].map(([k, l]) => el('button', { class: 'chip' + (M.mode === k ? ' on' : ''), type: 'button', onclick: () => { const dd = document.getElementById('mdraft'); if (dd) M.draft = dd.value; M.mode = k; M.fields = null; render(); } }, l))),
+      el('div', { class: 'grid2' }, el('label', { class: 'fld' }, el('span', { class: 'fl', text: 'To' }), el('input', { id: 'mto', value: M.fields ? M.fields.to : to0 })), el('label', { class: 'fld' }, el('span', { class: 'fl', text: 'Cc' }), el('input', { id: 'mcc', value: M.fields ? M.fields.cc : '' }))),
+      el('label', { class: 'fld' }, el('span', { class: 'fl', text: 'Subject' }), el('input', { id: 'msubj', value: M.fields ? M.fields.subj : subj0 })),
+      el('textarea', { id: 'mdraft', rows: '9', maxlength: '8000', value: M.draft || '', placeholder: M.mode === 'reply' ? 'Write your reply, or let AI write it.' : 'Write a follow-up, or tell AI what to say below.' }),
+      el('div', { class: 'chips rew' }, el('button', { class: 'chip sm', type: 'button', disabled: M.busy === 'write', onclick: () => writeAI('fresh'), text: M.busy === 'write' ? 'Thinking…' : (M.draft ? 'Write again' : 'Write with AI') }), [['shorter', 'Shorter'], ['formal', 'More formal'], ['friendly', 'Friendlier'], ['hinglish', 'In Hinglish']].map(([k, l]) => el('button', { class: 'chip sm', type: 'button', disabled: M.busy === 'write' || !M.draft, onclick: () => writeAI(k), text: l }))),
+      el('form', { class: 'inline', onsubmit: (e) => { e.preventDefault(); const v = e.target.n.value.trim(); if (v) writeAI('', v); } }, el('input', { name: 'n', placeholder: 'Tell AI what to say, e.g. "remind them about the deposit, due Friday"' }), el('button', { class: 'btn sm', type: 'submit', text: 'Ask AI' })),
+      M.needDrafts && bx.own ? el('div', { class: 'note amber' }, 'Zoho needs to allow the CRM to save drafts (one time). ', el('button', { class: 'btn sm', type: 'button', onclick: async () => { const r = await call('zohoStart', { drafts: true }); if (r && r.ok && r.url) (window.top || window).location.href = r.url; else toast((r && r.error) || 'Could not start Zoho.', true); }, text: 'Allow drafts' })) : null,
+      el('div', { class: 'btns' },
+        el('button', { class: 'btn primary', type: 'button', disabled: M.busy === 'draft', onclick: () => mrun('draft', { box: bx.box, messageId: last.messageId, folderId: last.folderId, to: document.getElementById('mto').value, cc: document.getElementById('mcc').value, subject: document.getElementById('msubj').value, text: document.getElementById('mdraft').value }, 'draft').then((d) => { if (d) toast(d.inThread ? 'Saved in your Zoho Drafts, in this trail. Check it and send it from Zoho.' : 'Saved in your Zoho Drafts. Check it and send it from Zoho.'); }), text: M.busy === 'draft' ? 'Saving…' : 'Save as draft in Zoho' }),
+        el('button', { class: 'btn', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(document.getElementById('mdraft').value); toast('Copied.'); } catch (e) { toast('Select the text and copy it.', true); } }, text: 'Copy' }),
+        el('span', { class: 'muted small', text: 'Nothing is sent from the CRM. You send it from Zoho.' }))));
 }
 
 /* ---------- My Day ---------- */
@@ -865,7 +918,7 @@ function modal() {
 }
 
 /* ---------- page frame ---------- */
-const TABS = [['my', 'My Day'], ['all', 'All tasks'], ['board', 'Team board'], ['projects', 'Projects'], ['ideas', 'Ideas'], ['review', 'Weekly review'], ['teams', 'Teams']];
+const TABS = [['my', 'My Day'], ['all', 'All tasks'], ['mail', 'Emails'], ['board', 'Team board'], ['projects', 'Projects'], ['ideas', 'Ideas'], ['review', 'Weekly review'], ['teams', 'Teams']];
 function head(title, sub, right) { return el('header', { class: 'vh' }, el('div', null, el('h1', { text: title }), sub ? el('p', { class: 'muted', text: sub }) : null), el('div', { class: 'vr' }, S.B && S.B.viewAs ? el('span', { class: 'pill priv', text: 'Viewing as ' + S.B.me.name + ' · view only' }) : right || null, !(S.B && S.B.viewAs) && S.view !== 'teams' && !(S.view === 'projects' && S.proj) ? el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'task', project: '' }; render(); setTimeout(() => { const i = document.getElementById('nt'); if (i) i.focus(); }, 0); } }, ic('plus'), 'New task') : null)); }
 function render() {
   const root = document.getElementById('app'); root.textContent = '';
@@ -873,7 +926,7 @@ function render() {
     root.append(el('div', { class: 'gate' }, el('div', { class: 'card' }, el('h1', { text: S.gate === 'login' ? 'Sign in first' : 'Loading your tasks…' }), S.gate === 'login' ? el('p', { class: 'muted' }, 'Tasks opens with your CRM sign-in. ', el('a', { href: C.crm, text: 'Go to the CRM' }), ' and sign in, then come back.') : null)));
     return;
   }
-  const views = { my: vMy, all: vAll, board: vBoard, projects: vProjects, ideas: vIdeas, review: vReview, teams: vTeams };
+  const views = { my: vMy, all: vAll, mail: vMail, board: vBoard, projects: vProjects, ideas: vIdeas, review: vReview, teams: vTeams };
   root.append(...[
     !EMBED ? el('nav', { class: 'tabs', 'aria-label': 'Tasks' }, el('a', { class: 'tbrand', href: C.crm }, 'Sort My Living ', el('b', { text: 'Tasks' })), TABS.map(([v, l]) => el('button', { type: 'button', class: S.view === v ? 'on' : '', 'aria-current': S.view === v ? 'page' : null, onclick: () => { S.view = v; S.proj = null; render(); window.scrollTo(0, 0); } }, l))) : null,
     el('main', { class: 'wrap' }, SEARCH_VIEWS.includes(S.view) ? searchBar() : null, SEARCH_VIEWS.includes(S.view) && S.view !== 'all' && S.q.trim() ? vSearch() : views[S.view]())].filter(Boolean));
