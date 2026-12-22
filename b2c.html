@@ -579,6 +579,7 @@ var B2C = (function () {
     }
     /* the server stores the file itself; these calls only keep the list and decide who may touch it */
     if (name === 'bfLinkOkAny') { var al = lead(a.id); if (!canSee(d, u, al)) fail('You can\'t open this student.'); return { lead: al.id, uid: u.id }; }
+    if (name === 'bfShareOk') { var shl = lead(a.id); if (!canSee(d, u, shl) || !canWork(u, shl)) fail('Only the student\'s rep, managers and co-founders can share their documents.'); return { lead: shl.id, uid: u.id }; }
     if (name === 'bfSetOk') { var sl = lead(a.id); if (!canSee(d, u, sl) || !canWork(u, sl)) fail('Only the student\'s rep or a manager can set up their booking form.'); return { lead: sl.id, uid: u.id }; }
     if (name === 'bfLinkOk') { var bl = lead(a.id); if (!canSee(d, u, bl)) fail('You can\'t open this student.'); if (!bl.webId || !(bl.timeline || []).some(function (x) { return x.by === 'Website' && /^Booking request on the website #/.test(x.text || ''); })) fail('Only website booking requests get a booking form link.'); return { lead: bl.id, uid: u.id }; }
     if (name === 'fileCheck') { var fc = lead(a.id); if (!canWork(u, fc)) fail('Only the rep on this student, managers and co-founders can add contract files.'); if (!fc.booking) fail('Record the booking first, then upload the contract.'); if ((fc.files || []).length >= FILES_PER_STUDENT) fail('This student already has ' + FILES_PER_STUDENT + ' files. Remove one first.'); return { lead: fc.id, uid: u.id }; }
@@ -1953,6 +1954,40 @@ function bfSummary(l) {
     + '\nEMERGENCY CONTACT\n' + line('First name', em.firstName) + line('Last name', em.lastName) + line('Email', em.email) + line('Phone', em.phone) + line('Home address', em.address) + line('Pincode/Postcode', em.pincode) + line('Relation', em.relation) + line('Date of birth', em.dob)
     + '\nGUARANTOR\n' + (gu.firstName ? line('First name', gu.firstName) + line('Last name', gu.lastName) + line('Gender', gu.gender) + line('Email', gu.email) + line('Contact', gu.phone) + line('Date of birth', gu.dob) + line('Nationality', gu.nationality) : 'Not added\n');
 }
+/* 23 Dec (Dhruvi): a clean booking form to share with Amber (or the property): opens a printable page; "Save as PDF" in the print box */
+function bfDoc(l, share) {
+  const d = l.bookDetails || {}, me = d.me || {}, em = d.em || {}, gu = d.gu || {}, r = l.bookReq || {}, dd = bfDates(l);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rows = (pairs) => pairs.filter((p) => p[1]).map((p) => '<tr><th>' + esc(p[0]) + '</th><td>' + esc(p[1]) + '</td></tr>').join('');
+  const sec = (t, pairs) => '<section><h2>' + t + '</h2><table>' + (rows(pairs) || '<tr><td class="none">Not given</td></tr>') + '</table></section>';
+  const docs = (l.files || []).filter((f) => f.form).map((f) => f.form === 'passport' ? 'Passport' : 'University offer letter');
+  const name = [me.firstName, me.lastName].filter(Boolean).join(' ') || l.student;
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Booking form ' + esc(name) + (l.bookRef ? ' ' + esc(l.bookRef) : '') + '</title><style>'
+    + '@page{size:A4;margin:16mm}*{box-sizing:border-box}body{font:11pt/1.45 Inter,Arial,sans-serif;color:#101828;margin:0}'
+    + 'header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #155EEF;padding-bottom:10px;margin-bottom:14px}'
+    + 'header img{height:34px}h1{font-size:18pt;margin:0 0 2px}.sub{color:#475467;font-size:10pt}.ref{text-align:right;font-size:10pt;color:#475467}.ref b{display:block;font-size:13pt;color:#101828}'
+    + '.bk{background:#EEF4FF;border:1px solid #D1E0FF;border-radius:8px;padding:10px 14px;margin-bottom:14px}.bk table th{width:30%}'
+    + 'section{break-inside:avoid;margin-bottom:12px}h2{font-size:11pt;text-transform:uppercase;letter-spacing:.04em;color:#155EEF;margin:0 0 4px}'
+    + 'table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:5px 8px;border-bottom:1px solid #EAECF0;font-size:10.5pt}th{width:36%;color:#475467;font-weight:500}.none{color:#98A2B3}'
+    + 'a{color:#155EEF;word-break:break-all}footer{margin-top:16px;font-size:9pt;color:#667085;border-top:1px solid #EAECF0;padding-top:8px}@media screen{body{max-width:800px;margin:24px auto;padding:0 20px}}'
+    + '</style></head><body><header><div>' + (typeof LOGO_FULL === 'string' && LOGO_FULL ? '<img src="' + LOGO_FULL + '" alt="SortMyLiving"><br>' : '') + '<h1>Booking form</h1><div class="sub">' + esc(name) + '</div></div>'
+    + '<div class="ref">' + (l.bookRef ? 'SortMyLiving booking no.<b>' + esc(l.bookRef) + '</b>' : '') + (d.at ? 'Form filled ' + esc(new Date(d.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })) : '') + '</div></header>'
+    + '<div class="bk"><table>' + rows([['Property', r.property], ['Room', r.room], ['Lease', r.term], ['Start date', dd.from ? fmtD(dd.from) : ''], ['End date', dd.to ? fmtD(dd.to) : ''], ['Rent', r.price]]) + '</table></div>'
+    + sec('Student', [['First name', me.firstName], ['Last name', me.lastName], ['Gender', me.gender], ['Date of birth', me.dob], ['Email', me.email], ['Phone', me.phone], ['University', me.university], ['Level', me.level], ['Course end date', me.courseEnd], ['Home address', me.address], ['Pincode/Postcode', me.pincode], ['Medical condition, disability or allergy', me.medical || 'No'], ['Request', me.request]])
+    + sec('Emergency contact', [['First name', em.firstName], ['Last name', em.lastName], ['Relation', em.relation], ['Email', em.email], ['Phone', em.phone], ['Date of birth', em.dob], ['Home address', em.address], ['Pincode/Postcode', em.pincode]])
+    + sec('Guarantor', gu.firstName ? [['First name', gu.firstName], ['Last name', gu.lastName], ['Gender', gu.gender], ['Date of birth', gu.dob], ['Nationality', gu.nationality], ['Email', gu.email], ['Phone', gu.phone]] : [])
+    + (share && share.link ? '<section><h2>Documents</h2><table>' + (share.files || []).map((f) => '<tr><th>' + (f.form === 'passport' ? 'Passport' : 'University offer letter') + '</th><td><a href="' + esc(share.link + '/' + f.id) + '">Open</a></td></tr>').join('') + '<tr><th>Private link</th><td><a href="' + esc(share.link) + '">' + esc(share.link) + '</a><br><span class="none">Works until ' + esc(new Date(share.exp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })) + '</span></td></tr></table></section>'
+      : sec('Documents', [['Attached separately', docs.join(', ') || 'None uploaded yet']]))
+    + '<footer>Shared by SortMyLiving Private Limited for this booking only. Contains personal data: please use it only to process this booking.</footer>'
+    + '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>';
+}
+async function bfExport(l) {
+  const w = window.open('', '_blank'); if (!w) return toast('Your browser blocked the new tab. Allow pop-ups for this site and try again.', true);
+  try { w.document.title = 'Preparing the booking form…'; w.document.body.textContent = 'Preparing the booking form…'; } catch (_e) { /* fine */ }
+  const has = (l.files || []).some((f) => f.form); const sh = has ? await api('bfShare', { id: l.id }) : null;
+  w.document.open(); w.document.write(bfDoc(l, sh)); w.document.close();
+}
+async function bfShareCopy(l) { const sh = await api('bfShare', { id: l.id }); if (!sh) return; try { await navigator.clipboard.writeText(sh.link); toast('Document link copied. It works until ' + fmtD(new Date(sh.exp).toISOString().slice(0, 10)) + ', and every open shows on the timeline.'); } catch (e) { window.prompt('Copy this link:', sh.link); } }
 /* 18 Dec (Dhruvi): for bookings the team makes directly or gets from consultancies, the rep picks the property, room and lease here */
 const BFP = {};
 function bfPicker(l, onDone) {
@@ -2034,7 +2069,7 @@ function bookFormBox(l, can) {
       sec('Emergency contact', d.em, [['firstName', 'First name'], ['lastName', 'Last name'], ['relation', 'Relation'], ['email', 'Email'], ['phone', 'Phone'], ['dob', 'Date of birth'], ['address', 'Home address'], ['pincode', 'Pincode/Postcode']]),
       d.gu && d.gu.firstName ? sec('Guarantor', d.gu, [['firstName', 'First name'], ['lastName', 'Last name'], ['gender', 'Gender'], ['email', 'Email'], ['phone', 'Contact'], ['dob', 'Date of birth'], ['nationality', 'Nationality']]) : el('div', { class: 'small muted', style: { marginTop: '8px' }, text: 'Guarantor: not added' }),
       files.length ? el('div', { class: 'row', style: { marginTop: '8px', gap: '6px', flexWrap: 'wrap' } }, files.map((f) => btn('Open ' + (f.form === 'passport' ? 'passport' : 'offer letter'), () => open(f), 'sm'))) : null,
-      el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Copy summary for the property', () => copy(bfSummary(l), 'Summary copied. Paste it into your email to the property and attach the passport and offer letter.')))] : null);
+      el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Copy summary for the property', () => copy(bfSummary(l), 'Summary copied. Paste it into your email to the property and attach the passport and offer letter.')), btn('Download form for Amber (PDF)', () => bfExport(l), 'sm primary'), (l.files || []).some((f) => f.form) ? btn('Copy documents link', () => bfShareCopy(l), 'sm') : null)] : null);
 }
 
 function filesBox(l) {
