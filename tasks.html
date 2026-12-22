@@ -8,7 +8,9 @@
 <title>Sort My Living Tasks</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lato:wght@400;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
-<style>
+<style>.fsel{width:auto;min-height:34px;padding:4px 8px;font-size:13px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.tsearch{position:relative;display:flex;align-items:center;margin:0 0 18px;max-width:640px} .tsearch>.i{position:absolute;left:12px;width:18px;height:18px;color:var(--faint);pointer-events:none} .tsearch input{width:100%;min-height:42px;padding:8px 40px 8px 38px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff} .tsearch input:focus{outline:2px solid #B2CCFF;border-color:#84ADFF} .tsearch .x{position:absolute;right:6px;background:none;border:0;padding:6px;cursor:pointer;color:var(--faint)} .tsearch .x .i{width:16px;height:16px}
+
 :root{--line:#E6E9EE;--sunk:#F4F6F8;--brand:#0066CC;--brand-soft:#EAF2FC;--text:#1D2939;--ink:#344054;--muted:#667085;--faint:#98A2B3;--bg:#F7F8FA;--red:#D92D20;--red-soft:#FEF3F2;--amber:#B54708;--amber-soft:#FFFAEB;--green:#067647;--green-soft:#ECFDF3;--gold:#F5A524;font-family:Lato,system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} html,body{margin:0;background:var(--bg);color:var(--text);font-size:15px;line-height:1.45} body.locked{overflow:hidden}
 h1,h2,h3,h4{font-family:Poppins,Lato,sans-serif;font-weight:600;margin:0} h1{font-size:24px;letter-spacing:-.01em} h2{font-size:19px} h3{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:10px} h4{font-size:13px}
@@ -166,8 +168,8 @@ const EMBED = (() => { try { return window.parent !== window && /[?&]embed=1\b/.
 /* opened on its own on the live site (an old bookmark or link): go to the same place inside the CRM, so there is one look and one sign-in. ?solo=1 keeps the old page. */
 (function toCRM() { try { if (window.parent === window && location.hostname === 'crm.strategichousingcorp.com' && /\/tasks\.html$/.test(location.pathname) && !/[?&]solo=1\b/.test(location.search)) location.replace('/?go=' + encodeURIComponent('tk:' + (new URLSearchParams(location.search).get('view') || 'my'))); } catch (e) { /* stay here */ } })();
 const toCRM = (m) => { if (EMBED) try { window.parent.postMessage(Object.assign({ sml: 1, desk: 'tk' }, m), location.origin); } catch (e) { /* ignore */ } };
-const VIEWS = ['my', 'board', 'projects', 'ideas', 'review', 'teams'];
-const S = { B: null, view: 'my', team: '', who: '', open: null, modal: null, proj: null, busy: false, err: '', gate: null, ideaForm: false, showDone: false };
+const VIEWS = ['my', 'all', 'board', 'projects', 'ideas', 'review', 'teams'];
+const S = { B: null, view: 'my', team: '', who: '', open: null, modal: null, proj: null, busy: false, err: '', gate: null, ideaForm: false, showDone: false, q: '', af: { st: 'open', who: '', team: '' } };
 { const v0 = (location.search.match(/[?&]view=([a-z]+)/) || [])[1]; if (VIEWS.includes(v0)) S.view = v0; }
 
 async function call(name, args, fn) {
@@ -203,7 +205,7 @@ function el(tag, attrs, ...kids) {
   kids.flat(9).forEach((c) => { if (c == null || c === false) return; n.append(c.nodeType ? c : document.createTextNode(String(c))); });
   return n;
 }
-const ICON = { mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6', lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z', repeat: 'M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3', star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z', plus: 'M12 5v14M5 12h14', x: 'M18 6L6 18M6 6l12 12', check: 'M5 12l5 5L20 7', link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7', clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2', up: 'M12 19V5M5 12l7-7 7 7', flag: 'M4 22V4M4 4h13l-2 4 2 4H4', chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z', trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3' };
+const ICON = { search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3', mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6', lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z', repeat: 'M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3', star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z', plus: 'M12 5v14M5 12h14', x: 'M18 6L6 18M6 6l12 12', check: 'M5 12l5 5L20 7', link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7', clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2', up: 'M12 19V5M5 12l7-7 7 7', flag: 'M4 22V4M4 4h13l-2 4 2 4H4', chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z', trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3' };
 const ic = (n, cls) => { const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'); g.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('class', 'i ' + (cls || '')); const p = document.createElementNS(ns, 'path'); p.setAttribute('d', ICON[n]); g.append(p); return g; };
 const who = (e) => { if (!e) return ''; if (e === 'system') return 'Automatic'; const p = (S.B.people || []).find((x) => x.email === e); return p ? p.name : e; };
 const first = (e) => who(e).split(' ')[0];
@@ -265,6 +267,43 @@ function row(x, opts) {
 function section(title, list, empty, opts) {
   if (!list.length && !empty) return null; opts = opts || {};
   return el('section', { class: 'sec' }, el('h3', null, title, list.length ? el('span', { class: 'cnt', text: String(list.length) }) : null), list.length ? el('div', { class: 'list' }, list.map((x) => row(x, opts))) : el('p', { class: 'empty', text: empty }));
+}
+
+/* ---------- search (22 Dec): every task you can see, by its words, people, team, project or link; open first, then done ---------- */
+const SEARCH_VIEWS = ['my', 'all', 'board', 'projects'];
+const fold = (v) => String(v == null ? '' : v).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+function taskText(x) {
+  return fold([x.title, x.notes, x.text, x.waitOn, who(x.owner), who(x.by), x.pending && who(x.pending.to), teamName(x.team), projName(x.project), x.link && x.link.label, x.id,
+    (x.checks || []).map((c) => c.t || c.text || '').join(' '), (x.comments || []).map((c) => (c.text || '') + ' ' + who(c.by)).join(' ')].join(' '));
+}
+function searchBar() {
+  return el('div', { class: 'tsearch' }, ic('search'),
+    el('input', { type: 'text', enterkeyhint: 'search', autocomplete: 'off', placeholder: 'Search tasks: words, a person, team, project or student…', 'aria-label': 'Search tasks', value: S.q, oninput: (e) => { S.q = e.target.value; clearTimeout(S.qt); S.qt = setTimeout(() => { render(); const i = document.querySelector('.tsearch input'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); },
+      onkeydown: (e) => { if (e.key === 'Escape' && S.q) { e.stopPropagation(); S.q = ''; render(); } } }),
+    S.q ? el('button', { class: 'x', type: 'button', 'aria-label': 'Clear search', onclick: () => { S.q = ''; render(); } }, ic('x')) : null);
+}
+function vSearch() {
+  const words = fold(S.q).split(/\s+/).filter(Boolean), hits = S.B.tasks.filter((x) => { const t = taskText(x); return words.every((w) => t.includes(w)); });
+  const open = hits.filter((x) => x.status !== 'done').sort(byDue), done = hits.filter((x) => x.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  return [el('div', { class: 'vh' }, el('div', null, el('h1', { text: hits.length ? hits.length + (hits.length === 1 ? ' task matches' : ' tasks match') : 'No tasks match' }), el('p', { class: 'muted', text: '“' + S.q.trim() + '” in titles, notes, checklists, comments, people, teams and projects.' }))),
+    section('Open', open, hits.length ? '' : 'Try fewer words, or a name.'), done.length ? section('Done', done.slice(0, 50), '') : null, done.length > 50 ? el('p', { class: 'muted small', text: 'Showing the 50 most recently done.' }) : null];
+}
+
+/* ---------- All tasks (22 Dec): every task you can see, filtered by status, person and team, and searched by the box above ---------- */
+function vAll() {
+  const B = S.B, f = S.af, t = B.today, words = fold(S.q).split(/\s+/).filter(Boolean);
+  const base = B.tasks.filter((x) => (!f.who || x.owner === f.who || x.by === f.who || (x.pending && x.pending.to === f.who)) && (!f.team || x.team === f.team) && (!words.length || words.every((w) => taskText(x).includes(w))));
+  const tests = { open: (x) => x.status !== 'done', overdue: (x) => x.status !== 'done' && x.due && x.due < t, nobody: (x) => x.status !== 'done' && !x.owner, waiting: (x) => x.status === 'waiting', done: (x) => x.status === 'done', all: () => true };
+  const labels = [['open', 'Open'], ['overdue', 'Overdue'], ['nobody', 'Nobody on it'], ['waiting', 'Waiting'], ['done', 'Done'], ['all', 'All']];
+  const list = base.filter(tests[f.st] || tests.open), open = list.filter((x) => x.status !== 'done').sort(byDue), done = list.filter((x) => x.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  const people = uniqP(B.tasks.map((x) => x.owner).filter(Boolean)).sort((a, b) => who(a).localeCompare(who(b))), teams = B.teams.filter((x) => B.tasks.some((y) => y.team === x.id));
+  return [head('All tasks', words.length ? list.length + (list.length === 1 ? ' task matches “' : ' tasks match “') + S.q.trim() + '”.' : 'Every task you can see, across all teams.'),
+    el('div', { class: 'filters' }, labels.map(([k, l]) => el('button', { class: 'chip sm' + (f.st === k ? ' on' : ''), type: 'button', onclick: () => { f.st = k; render(); } }, l, el('span', { class: 'cnt', text: String(base.filter(tests[k]).length) }))),
+      el('select', { class: 'fsel', 'aria-label': 'Person', onchange: (e) => { f.who = e.target.value; render(); } }, el('option', { value: '', text: 'Everyone' }), people.map((e) => el('option', { value: e, selected: f.who === e ? 'selected' : null, text: who(e) }))),
+      teams.length ? el('select', { class: 'fsel', 'aria-label': 'Team', onchange: (e) => { f.team = e.target.value; render(); } }, el('option', { value: '', text: 'All teams' }), teams.map((x) => el('option', { value: x.id, selected: f.team === x.id ? 'selected' : null, text: x.name }))) : null,
+      f.who || f.team || f.st !== 'open' ? el('button', { class: 'linkbtn', type: 'button', onclick: () => { S.af = { st: 'open', who: '', team: '' }; render(); }, text: 'Clear filters' }) : null),
+    open.length || !done.length ? section(f.st === 'done' ? 'Done' : 'Open', open, words.length ? 'Nothing matches. Try fewer words or another filter.' : 'Nothing here.') : null,
+    done.length ? section('Done', done.slice(0, 100), '') : null, done.length > 100 ? el('p', { class: 'muted small', text: 'Showing the 100 most recently done. Search to find older ones.' }) : null];
 }
 
 /* ---------- My Day ---------- */
@@ -826,7 +865,7 @@ function modal() {
 }
 
 /* ---------- page frame ---------- */
-const TABS = [['my', 'My Day'], ['board', 'Team board'], ['projects', 'Projects'], ['ideas', 'Ideas'], ['review', 'Weekly review'], ['teams', 'Teams']];
+const TABS = [['my', 'My Day'], ['all', 'All tasks'], ['board', 'Team board'], ['projects', 'Projects'], ['ideas', 'Ideas'], ['review', 'Weekly review'], ['teams', 'Teams']];
 function head(title, sub, right) { return el('header', { class: 'vh' }, el('div', null, el('h1', { text: title }), sub ? el('p', { class: 'muted', text: sub }) : null), el('div', { class: 'vr' }, S.B && S.B.viewAs ? el('span', { class: 'pill priv', text: 'Viewing as ' + S.B.me.name + ' · view only' }) : right || null, !(S.B && S.B.viewAs) && S.view !== 'teams' && !(S.view === 'projects' && S.proj) ? el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'task', project: '' }; render(); setTimeout(() => { const i = document.getElementById('nt'); if (i) i.focus(); }, 0); } }, ic('plus'), 'New task') : null)); }
 function render() {
   const root = document.getElementById('app'); root.textContent = '';
@@ -834,10 +873,10 @@ function render() {
     root.append(el('div', { class: 'gate' }, el('div', { class: 'card' }, el('h1', { text: S.gate === 'login' ? 'Sign in first' : 'Loading your tasks…' }), S.gate === 'login' ? el('p', { class: 'muted' }, 'Tasks opens with your CRM sign-in. ', el('a', { href: C.crm, text: 'Go to the CRM' }), ' and sign in, then come back.') : null)));
     return;
   }
-  const views = { my: vMy, board: vBoard, projects: vProjects, ideas: vIdeas, review: vReview, teams: vTeams };
+  const views = { my: vMy, all: vAll, board: vBoard, projects: vProjects, ideas: vIdeas, review: vReview, teams: vTeams };
   root.append(...[
     !EMBED ? el('nav', { class: 'tabs', 'aria-label': 'Tasks' }, el('a', { class: 'tbrand', href: C.crm }, 'Sort My Living ', el('b', { text: 'Tasks' })), TABS.map(([v, l]) => el('button', { type: 'button', class: S.view === v ? 'on' : '', 'aria-current': S.view === v ? 'page' : null, onclick: () => { S.view = v; S.proj = null; render(); window.scrollTo(0, 0); } }, l))) : null,
-    el('main', { class: 'wrap' }, views[S.view]())].filter(Boolean));
+    el('main', { class: 'wrap' }, SEARCH_VIEWS.includes(S.view) ? searchBar() : null, SEARCH_VIEWS.includes(S.view) && S.view !== 'all' && S.q.trim() ? vSearch() : views[S.view]())].filter(Boolean));
   const x = S.open && S.B.tasks.find((t) => t.id === S.open); if (S.open && !x) S.open = null;
   if (x) root.append(drawer(x));
   if (S.modal) { const md = modal(); if (md) root.append(md); }

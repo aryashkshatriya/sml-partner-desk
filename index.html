@@ -252,6 +252,7 @@ function menu() {
     const admin = (b && b.role === 'super') || (p && p.role === 'admin'), tk = S.counts.tk || {};
     groups.push({ label: 'Work', sub: 'Tasks, projects and ideas for the whole team', items: [
       { id: 'tk:my', icon: 'sun', label: 'My Day', tip: 'Your tasks for today, requests to answer, and your top 3', n: (tk.my || 0) + (tk.req || 0) || null },
+      { id: 'tk:all', icon: 'list', label: 'All tasks', tip: 'Every task you can see, with search and filters' },
       { id: 'tk:board', icon: 'board', label: 'Team board', tip: 'Your team\'s tasks by status, and the team inbox' },
       { id: 'tk:projects', icon: 'target', label: 'Projects', tip: 'Bigger pieces of work with a lead, an end date and tasks' },
       { id: 'tk:ideas', icon: 'bulb', label: 'Ideas', tip: 'Post and vote on ideas; co-founders decide what to try' },
