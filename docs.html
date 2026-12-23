@@ -23,7 +23,7 @@ async function call(fileId) {
   const j = await r.json(); if (j.__error) throw new Error(j.__error); return j.result;
 }
 function fail(msg) { app.className = ''; app.innerHTML = '<h1>Booking documents</h1><div class="err">' + h(msg) + '</div>'; }
-async function open(id, btn) {
+async function openDoc(id, btn) {
   const w = window.open('', '_blank'); btn.disabled = true; btn.textContent = 'Opening…';
   try { const r = await call(id); if (!r.ok) { if (w) w.close(); alert(r.error); } else if (w) w.location.href = r.data.url; else location.assign(r.data.url); }
   catch (e) { if (w) w.close(); alert('Could not reach SortMyLiving. Please try again.'); }
@@ -38,7 +38,7 @@ async function open(id, btn) {
     + '<div class="bk"><b>' + h(d.property || 'Booking') + '</b><span class="muted">SortMyLiving booking no. ' + h(d.ref) + '</span></div>'
     + d.files.map((f) => '<div class="doc"><span>' + h(f.label) + '</span><button type="button" data-id="' + h(f.id) + '">Open</button></div>').join('')
     + '<div class="foot">Shared by SortMyLiving Private Limited for this booking only. This link works until ' + h(new Date(d.until + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })) + '. Each document opens for a few minutes and every open is recorded. Please use these documents only to process this booking.</div>';
-  app.querySelectorAll('button[data-id]').forEach((b) => { b.onclick = () => open(b.dataset.id, b); });
+  app.querySelectorAll('button[data-id]').forEach((b) => { b.onclick = () => openDoc(b.dataset.id, b); });
   const want = (location.hash || '').slice(1).split('/')[1]; if (want) { const b = app.querySelector('button[data-id="' + want.replace(/[^A-Za-z0-9]/g, '') + '"]'); if (b) b.focus(); }
 })();
 </script></body></html>
