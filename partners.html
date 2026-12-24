@@ -426,6 +426,8 @@ button.v2-row{background:none;border:0;border-top:1px solid #EDF1F6;width:100%;t
 .v2-leg.grid{flex:none}.v2-card>.v2-leg{flex:none}
 .v2-leg{flex:none}.v2-donut .v2-leg{flex:1 1 180px}
 @media (max-width:860px){:root.np .ps-side{width:auto;border-right:0}}
+/* 24 Dec (Dhruvi: "looks off"): on laptop-height screens the whole menu fits; the contact card (also on Overview) steps aside. */
+@media (min-width:861px) and (max-height:900px){:root.np .ps-item{min-height:34px;margin:0;font-size:13.5px} :root.np .ps-item svg{width:24px;height:24px;padding:5px} :root.np .ps-label{margin-top:8px;margin-bottom:0} :root.np .ps-side .v2-con.side{display:none}}
 </style>
 </head>
 <body>
@@ -450,7 +452,7 @@ var PORTAL = (function () {
   var EU_A = ['Netherlands', 'France', 'Switzerland', 'Belgium', 'Sweden', 'Norway', 'Denmark', 'Finland'], EU_B = ['Germany', 'Spain', 'Italy', 'Portugal', 'Poland'];
   function regionOf(country, city) { var c = ' ' + String(city || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim() + ' '; if (country === 'UK') return c.indexOf(' london ') >= 0 ? 0 : 1; if (country === 'Ireland') return 0; if (country === 'USA') return c.indexOf(' new york ') >= 0 || c.indexOf(' nyc ') >= 0 || c.indexOf(' manhattan ') >= 0 || c.indexOf(' brooklyn ') >= 0 || c.indexOf(' boston ') >= 0 ? 0 : 3; if (country === 'Australia' || country === 'New Zealand') return 2; if (country === 'Canada') return 4; if (EU_A.indexOf(country) >= 0) return 5; if (EU_B.indexOf(country) >= 0) return 6; return 7; }
   function commission(plan, country, city, weeks, rent) { var r = regionOf(country, city); if (!CH[plan] || r < 0 || !(weeks >= 14) || !(rent > 0)) return null; var band = weeks <= 26 ? 0 : weeks <= 43 ? 1 : 2, col = rent < 200 ? 0 : rent < 300 ? 1 : rent < 400 ? 2 : 3; return { amount: CH[plan][REGIONS[r][1]][band * 4 + col], region: REGIONS[r][0], band: BANDS[band][0], rentBand: RENT[col] }; }
-  function chartRows(plan) { return REGIONS.map(function (r) { return { name: r[0], values: CH[plan][r[1]] }; }); }
+  function chartRows(plan) { if (!CH[plan]) return []; return REGIONS.map(function (r) { return { name: r[0], values: CH[plan][r[1]] }; }); }
 
   function fail(m) { throw new Error(m); }
   function str(v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 160); }
@@ -474,7 +476,7 @@ var PORTAL = (function () {
 
   /* what a partner may see of one enquiry: no student phone or email, no internal next step, remarks or shortlist */
   function forPartner(st, e) { var c = comm(st, e); return { id: e.id, received: e.received, counsellor: e.counsellor, student: e.student, country: e.country, city: e.city, uni: e.uni, intake: e.intake, movein: e.movein, status: e.status, lost: e.lost, handler: e.handler, updates: e.updates, revisit: e.revisit || '', query: e.query ? { open: !!e.query.open, t: e.query.t } : null, booking: e.booking ? { property: e.booking.property, date: e.booking.date, weeks: e.booking.weeks, rent: e.booking.rent, rentUnit: e.booking.rentUnit || 'week', rentEntered: e.booking.rentEntered || e.booking.rent, value: e.booking.value || e.booking.weeks * e.booking.rent, paid: !!e.booking.paid, paidAt: e.booking.paidAt || null, docs: (e.booking.docs || []).map(function (d) { return { id: d.id, name: d.name, at: d.at }; }) } : null, commission: c }; }
-  function cleanPartner(p) { return { id: p.id, code: p.code || '', name: p.name, city: p.city, login: p.login, plan: p.plan, contractNo: p.contractNo, signedOn: p.signedOn, poc: p.poc, smlPoc: p.smlPoc, feeShare: p.feeShare == null ? null : p.feeShare, counsellors: p.counsellors || [], active: p.active !== false, pw: !!p.pw, lastSeen: p.lastSeen || null, contract: p.contract ? { name: p.contract.name, link: p.contract.link, at: p.contract.at, by: p.contract.by } : null }; }
+  function cleanPartner(p) { return { id: p.id, code: p.code || '', name: p.name, city: p.city, login: p.login, plan: p.plan, contractNo: p.contractNo, signedOn: p.signedOn, poc: p.poc, smlPoc: p.smlPoc, revShare: p.revShare || null, feeShare: p.feeShare == null ? null : p.feeShare, counsellors: p.counsellors || [], active: p.active !== false, pw: !!p.pw, lastSeen: p.lastSeen || null, contract: p.contract ? { name: p.contract.name, link: p.contract.link, at: p.contract.at, by: p.contract.by } : null }; }
 
   /* ---- calls made by a signed-in partner ---- */
   function partnerCall(st, p, name, a, h) {
@@ -510,7 +512,8 @@ var PORTAL = (function () {
     if (name === 'p_savePartner') {
       if (!mgr) fail('Only an admin or team lead can add or change partners.');
       var nm = str(a.name, 100), login = str(a.login, 120).toLowerCase(); if (!nm) fail('Add the consultancy name.'); if (!emailOk(login)) fail('Add the one email address this partner will sign in with.');
-      if (!CH[a.plan]) fail('Choose the commission plan from their agreement.');
+      var rsh = a.revShare === '' || a.revShare == null ? null : Number(a.revShare); if (rsh !== null && !(rsh > 0 && rsh <= 100)) fail('The revenue share has to be between 1 and 100 per cent.');
+      if (rsh !== null) a.plan = 'RS'; else if (!CH[a.plan]) fail('Choose the commission plan from their agreement.');
       if (st.partners.some(function (x) { return x.login === login && x.id !== a.id; })) fail('Another partner already signs in with that email.');
       var p = a.id ? partner(a.id) : null, isNew = !p;
       if (!p) { st.seq.partner++; p = { id: 'P' + ('00' + st.seq.partner).slice(-3), sess: [], createdAt: h.now(), createdBy: u.id }; st.partners.push(p); }
@@ -521,6 +524,7 @@ var PORTAL = (function () {
         if (fsh !== null && !(fsh >= 0 && fsh <= 100)) fail('The booking-fee share has to be between 0 and 100 per cent.');
         if (fsh !== cur) { if (u.role !== 'admin') fail('Only an admin changes a partner\'s booking-fee share.'); if (fsh === null) delete p.feeShare; else p.feeShare = Math.round(fsh * 10) / 10; h.log(u.id, 'p_feeShare', null, p.name + ': booking-fee share ' + (fsh === null ? 'back to 40%' : p.feeShare + '%')); }
       }
+      if ('revShare' in a) { var cur2 = p.revShare == null ? null : Number(p.revShare); if (rsh !== cur2) { if (u.role !== 'admin') fail('Only an admin changes a partner\'s revenue share.'); if (rsh === null) delete p.revShare; else p.revShare = Math.round(rsh * 10) / 10; h.log(u.id, 'p_partner', null, p.name + ': revenue share ' + (rsh === null ? 'off' : p.revShare + '% of receipts')); } }
       p.counsellors = String(a.counsellors || '').split(',').map(function (x) { return str(x, 40); }).filter(Boolean).slice(0, 30); p.active = a.active !== false; if (!p.active) p.sess = [];
       h.log(u.id, 'p_partner', null, (isNew ? 'Added partner ' : 'Changed partner ') + p.name);
       return { data: { id: p.id }, mails: [] };
@@ -1552,7 +1556,7 @@ function render() {
       el('button', { class: 'ps-fold', type: 'button', 'aria-label': S.pmini ? 'Expand menu' : 'Collapse menu', title: S.pmini ? 'Show the menu names' : 'Fold the menu to icons', onclick: () => { S.pmini = !S.pmini; stash('sml_pp_mini', S.pmini ? '1' : null); render(); } }, picon('fold')),
       el('button', { class: 'ps-menu', type: 'button', 'aria-label': 'Menu', 'aria-expanded': S.pmenu ? 'true' : 'false', onclick: () => { S.pmenu = !S.pmenu; render(); } }, '☰')),
     el('div', { class: 'ps-panel' },
-      np ? el('div', { class: 'np-org' }, el('span', { class: 'np-code', text: (p.code || ini) }), el('div', null, el('b', { text: p.name }), el('span', { class: 'tiny muted', text: 'Plan ' + p.plan + ' · ' + S.B.enquiries.length + (S.B.enquiries.length === 1 ? ' student' : ' students') }))) : null,
+      np ? el('div', { class: 'np-org' }, el('span', { class: 'np-code', text: (p.code || ini) }), el('div', null, el('b', { text: p.name }), el('span', { class: 'tiny muted', text: (p.revShare ? p.revShare + '% share' : 'Plan ' + p.plan) + ' · ' + S.B.enquiries.length + (S.B.enquiries.length === 1 ? ' student' : ' students') }))) : null,
       np ? el('div', { class: 'np-refer' }, btn('+ Refer a Student', () => go('refer'), 'primary')) : null,
       el('nav', { class: 'ps-nav', 'aria-label': 'Portal sections' }, np ? npGroups.map(([g, its]) => [el('div', { class: 'ps-label', text: g }), its.map(item)]) : [el('div', { class: 'ps-label', text: 'Your portal' }), items.map(item)],
         el('div', { class: 'ps-label', text: 'Help' }), el('a', { class: 'ps-item', href: 'mailto:partnerships@sortmyliving.com', title: 'Write to the Sort My Living partnerships team' }, picon('mail'), el('span', { class: 't', text: np ? 'Contact Us' : 'Contact us' }))),
@@ -1774,7 +1778,7 @@ function npNotify() {
 function npKeyTerms() {
   const p = S.B.partner;
   return el('section', { class: 'card' }, el('h2', { text: 'Key Terms in Plain English' }), el('ul', { class: 'np-terms' }, [
-    'You earn commission on Plan ' + p.plan + ' for every student you refer who books through Sort My Living.',
+    (p.revShare ? 'You earn ' + p.revShare + '% of what we receive' : 'You earn commission on Plan ' + p.plan) + ' for every student you refer who books through Sort My Living.',
     'The amount is fixed on the day the booking is recorded, from your rate chart, and excludes GST.',
     'Where the accommodation provider pays no commission, you get your ' + (p.feeShare != null ? p.feeShare : 40) + '% share of the booking fee instead, once we receive it.',
     'Commission is paid as set out in the Payment Terms of your agreement.',
@@ -1875,7 +1879,7 @@ function v2Overview() {
       v2card('Where your students are now', v2link('Analysis', v2go('analysis')), rows.length ? el('div', { class: 'v2-donut' }, v2donut(rows, all.length), el('ul', { class: 'v2-leg' }, rows.map((r) => el('li', null, el('i', { style: { background: r[2] } }), el('span', { text: r[0] }), el('b', { class: 'num', text: r[1] }))))) : el('p', { class: 'v2-empty', text: 'No students in this period yet.' }))),
     el('div', { class: 'v2-two' },
       v2card('Latest updates', v2link('All students', v2go('enquiries')), recent.length ? recent.map((x) => el('button', { class: 'v2-row v2-upd', type: 'button', onclick: v2open(x.e.id) }, v2av(x.e.student), el('div', { class: 'v2-rm' }, el('div', { class: 'v2-rt' }, el('b', { text: x.e.student }), v2stat(x.e.status)), el('div', { class: 'v2-txt', text: x.u.text }), el('div', { class: 'v2-meta', text: v2ago(x.u.t) + ' · ' + [x.e.city, x.e.country].filter(Boolean).join(', ') })))) : el('p', { class: 'v2-empty', text: 'Updates on your students appear here. Refer your first student to get started.' })),
-      npIsAdmin() ? v2card('Your commission', v2link('Statement', v2go('commission')), el('div', { class: 'v2-money' }, el('div', null, el('span', { text: 'Payable' }), el('b', { class: 'num', text: inr(due) })), el('div', null, el('span', { text: 'Paid so far' }), el('b', { class: 'num', text: inr(paid) }))),
+      npIsAdmin() && p.revShare ? v2rsCard() : npIsAdmin() ? v2card('Your commission', v2link('Statement', v2go('commission')), el('div', { class: 'v2-money' }, el('div', null, el('span', { text: 'Payable' }), el('b', { class: 'num', text: inr(due) })), el('div', null, el('span', { text: 'Paid so far' }), el('b', { class: 'num', text: inr(paid) }))),
         el('div', { class: 'v2-pipe' }, el('div', { class: 'v2-hbt' }, el('span', { text: 'In your pipeline' }), el('b', { class: 'num', text: 'about ' + inr(pv) })), el('div', { class: 'v2-trk' }, el('i', { style: { width: Math.min(100, Math.round(pv * 100 / Math.max(1, pv + due + paid))) + '%', background: '#6B4FD8' } }))),
         el('p', { class: 'v2-foot', text: 'From your ' + sl.length + (sl.length === 1 ? ' student' : ' students') + ' with homes shared or shortlisted, on Plan ' + p.plan + '. Excludes GST.' })) : v2card('Where your students are going', null, v2places(all)))
   ];
@@ -1904,7 +1908,7 @@ function v2Students() {
       el('tbody', null, shown.map((e) => el('tr', { tabindex: 0, onclick: v2open(e.id), onkeydown: (ev) => { if (ev.key === 'Enter') v2open(e.id)(); } },
         el('td', null, el('div', { class: 'v2-who2' }, v2av(e.student, !!npAsk(e)), el('div', null, el('div', { class: 'v2-nm' }, el('b', { text: e.student }), npAsk(e) ? v2pill('Action needed', '#FFF4E5', '#8A4B08') : null, (e.dup || []).length ? v2pill('Duplicate', '#FFF4E5', '#8A4B08') : null, e.query && e.query.open ? v2pill('Message waiting', '#EEF3FD', '#1F4FB8') : null), el('div', { class: 'v2-ref', text: e.ref || e.id })))),
         el('td', null, [e.city, e.country].filter(Boolean).join(', ') || '—', e.uni ? el('div', { class: 'v2-meta', text: e.uni }) : null), el('td', { text: e.counsellor || '—' }), el('td', null, v2stat(e.status)),
-        npIsAdmin() ? el('td', { class: 'num', text: e.commission ? inr(e.commission.amount) : e.est && e.status !== 'Lost' ? inr(e.est) : '–' }) : null, el('td', { class: 'v2-meta', text: v2ago(last(e).t) })))))) : el('p', { class: 'v2-empty', text: all.length ? 'Nothing matches these filters.' : 'No students yet. Refer your first student to get started.' }),
+        npIsAdmin() ? el('td', { class: 'num', text: e.commission ? (e.commission.kind === 'share' ? v2mm(e.commission.est) : inr(e.commission.amount)) : e.est && e.status !== 'Lost' ? inr(e.est) : '–' }) : null, el('td', { class: 'v2-meta', text: v2ago(last(e).t) })))))) : el('p', { class: 'v2-empty', text: all.length ? 'Nothing matches these filters.' : 'No students yet. Refer your first student to get started.' }),
       list.length > per ? el('div', { class: 'v2-pager' }, el('span', { text: 'Showing ' + (V2.page * per + 1) + '–' + Math.min(list.length, V2.page * per + per) + ' of ' + list.length }), el('div', null, v2btn('Previous', () => { V2.page = Math.max(0, V2.page - 1); render(); }), v2btn('Next', () => { V2.page = Math.min(pages - 1, V2.page + 1); render(); }))) : null)
   ];
 }
@@ -1928,7 +1932,7 @@ function v2Student() {
         v2card('Updates from our team', null, el('ol', { class: 'v2-tl' }, e.updates.slice().reverse().map((u) => el('li', { class: u.from === 'partner' ? 'me' : '' }, el('div', { text: u.text }), el('div', { class: 'v2-meta', text: v2ago(u.t) + ' · ' + u.by })))),
           e.query && e.query.open ? el('div', { class: 'v2-note' }, 'Your message is with our team. The reply will appear above.') : el('div', { class: 'v2-ask' }, el('label', { for: 'ask_t', text: 'Message our team about this student' }), el('textarea', { id: 'ask_t', rows: 2, placeholder: 'A question, a correction or new information' }), v2btn('Send message', send))),
         b ? v2card('Booking', null, el('div', { class: 'v2-dl' }, row('Property', b.property), row('Booked on', fmt(b.date)), row('Move-in', b.moveIn ? fmt(new Date(b.moveIn).getTime()) : ''), row('Tenancy', b.weeks + ' weeks'), row('Rent', rentText(b)), row('Contract value', csym(b) + Number(b.value).toLocaleString('en-GB')),
-          npIsAdmin() ? row('Your commission', (c ? inr(c.amount) + (c.kind === 'fee' ? ' (your ' + c.share + '% of the booking fee)' : '') : 'To be agreed') + (b.paid ? ' · paid' + (b.paidAt ? ' on ' + fmt(b.paidAt) : '') : feeWait(e) ? ' · payable once we receive the booking fee' : ' · payable')) : null),
+          npIsAdmin() ? row('Your commission', (c && c.kind === 'share' ? v2mm(c.est) + ' (your ' + c.share + '% of what we receive)' : c ? inr(c.amount) + (c.kind === 'fee' ? ' (your ' + c.share + '% of the booking fee)' : '') : 'To be agreed') + (b.paid ? ' · paid' + (b.paidAt ? ' on ' + fmt(b.paidAt) : '') : feeWait(e) ? ' · payable once we receive the booking fee' : ' · payable')) : null),
           (b.docs || []).length ? [el('h3', { class: 'v2-h3', text: 'Booking documents' }), b.docs.map((d) => el('div', { class: 'v2-doc' }, el('span', { text: d.name }), v2btn('Download', () => getDoc(e, d))))] : null) : null),
       el('div', { class: 'v2-col narrow' },
         v2card('Details', null, el('div', { class: 'v2-dl' }, row('Student no', e.ref || e.id), row('Our reference', e.id), row('Counsellor', e.counsellor), row('Handled by', e.handler), row('Shared on', fmt(e.received)), row('Going to', [e.city, e.country].filter(Boolean).join(', ')), row('Intake', e.intake), row('Move-in', e.movein ? fmt(new Date(e.movein).getTime()) : ''))),
@@ -2046,7 +2050,43 @@ function v2Refer() {
   ];
 }
 /* ================= Commission ================= */
+/* 24 Dec (Dhruvi, Edwise): a revenue-share partner gets its % of every amount we receive, shown in the currency we receive it */
+const V2SYM = { GBP: '£', INR: '₹', USD: '$', EUR: '€', AUD: 'A$', CAD: 'C$', AED: 'AED ' };
+const v2m = (c, v) => (V2SYM[c] || c + ' ') + Number(v).toLocaleString(c === 'INR' ? 'en-IN' : 'en-GB', { maximumFractionDigits: 2 });
+const V2ORD = ['GBP', 'EUR', 'USD', 'AUD', 'CAD', 'AED', 'INR'];
+const v2mm = (m) => Object.keys(m || {}).filter((c) => m[c]).sort((a, b) => V2ORD.indexOf(a) - V2ORD.indexOf(b)).map((c) => v2m(c, m[c])).join(' + ') || 'Nothing yet';
+const v2add = (into, m) => { Object.keys(m || {}).forEach((c) => { into[c] = Math.round(((into[c] || 0) + m[c]) * 100) / 100; }); return into; };
+function v2rsCard() {
+  const p = S.B.partner, due = {}, paid = {}; S.B.enquiries.filter((e) => e.booking && e.commission && e.commission.kind === 'share').forEach((e) => { if (e.booking.paid) v2add(paid, e.commission.est); else v2add(due, e.commission.due); });
+  return v2card('Your commission', v2link('Statement', v2go('commission')), el('div', { class: 'v2-money' }, el('div', null, el('span', { text: 'Payable' }), el('b', { class: 'num', text: v2mm(due) })), el('div', null, el('span', { text: 'Paid so far' }), el('b', { class: 'num', text: v2mm(paid) }))),
+    el('p', { class: 'v2-foot', text: p.revShare + '% of what we receive for each booking, in the currency we receive it. Excludes GST.' }));
+}
+function v2CommissionRS() {
+  const p = S.B.partner, all = S.B.enquiries, booked = all.filter((e) => e.booking), f = S.cfilter || 'All';
+  const rs = booked.filter((e) => e.commission && e.commission.kind === 'share');
+  const due = {}, waiting = {}, paid = {};
+  rs.forEach((e) => { const c = e.commission; if (e.booking.paid) v2add(paid, c.est); else { v2add(due, c.due); const w = {}; v2add(w, c.est); Object.keys(c.due || {}).forEach((k) => { w[k] = Math.round((w[k] - c.due[k]) * 100) / 100; }); v2add(waiting, w); } });
+  const rows = booked.filter((e) => f === 'All' || (f === 'Paid' ? e.booking.paid : !e.booking.paid));
+  const statement = () => csv('sort-my-living-statement.csv', ['Reference', 'Student', 'Property', 'Booked on', 'What we received', 'Currency', 'Your ' + p.revShare + '%', 'Received by us', 'Paid to you'],
+    rs.flatMap((e) => (e.commission.parts || []).map((x) => [e.ref || e.id, e.student, e.booking.property, fmt(e.booking.date), x.what, x.cur, x.theirs, x.received ? (x.receivedOn || 'Yes') : 'Not yet', e.booking.paid ? (e.booking.paidAt ? fmt(e.booking.paidAt) : 'Yes') : 'No'])));
+  return [
+    v2head('Commission', p.revShare + '% of every amount Sort My Living receives for your students’ bookings, shown in the currency we receive it' + (p.contractNo ? ' (agreement ' + p.contractNo + ')' : '') + '. Paid in the January and June payouts. Amounts exclude GST.', rs.length ? v2btn('Download statement', statement) : null),
+    el('div', { class: 'v2-tiles four' },
+      v2tile({ icon: 'money', bg: '#EEF3FD', col: '#2457D6', label: 'Payable in the next payout', value: v2mm(due), sub: 'Your share of what we have received' }),
+      v2tile({ icon: 'star', bg: '#EFEBFD', col: '#6B4FD8', label: 'On its way', value: v2mm(waiting), sub: 'Your share once the provider pays us' }),
+      v2tile({ icon: 'check', bg: '#E8F6EE', col: '#22A05A', label: 'Paid so far', value: v2mm(paid), sub: booked.filter((e) => e.booking.paid).length + ' bookings paid' }),
+      v2tile({ icon: 'doc', bg: '#FFF1E3', col: '#C2560C', label: 'Confirmed bookings', value: String(booked.length), sub: 'Each student counts for 1 year from when you share them' })),
+    v2card('Statement', booked.length ? el('div', { class: 'v2-tabs' }, ['All', 'Payable', 'Paid'].map((x) => el('button', { type: 'button', class: f === x ? 'on' : '', onclick: () => { S.cfilter = x; render(); }, text: x }))) : null,
+      rows.length ? el('div', { class: 'v2-tw' }, el('table', { class: 'v2-t' }, el('thead', null, el('tr', null, ['Student', 'Booked on', 'Property', 'Your ' + p.revShare + '%', 'Status'].map((h) => el('th', { text: h })))),
+        el('tbody', null, rows.map((e) => { const c = e.commission; return el('tr', { tabindex: 0, onclick: v2open(e.id) },
+          el('td', null, el('b', { text: e.student }), el('div', { class: 'v2-meta', text: e.ref || e.id })), el('td', { text: fmt(e.booking.date) }), el('td', { text: e.booking.property }),
+          el('td', null, c && c.parts && c.parts.length ? c.parts.map((x) => el('div', null, el('b', { text: v2m(x.cur, x.theirs) }), el('span', { class: 'v2-meta', text: ' ' + x.what.toLowerCase() })) ) : el('span', { class: 'v2-meta', text: 'Shown once we know what the provider pays' })),
+          el('td', null, e.booking.paid ? v2pill('Paid', '#E8F6EE', '#17663A') : c && Object.keys(c.due || {}).length ? v2pill('In the next payout', '#EEF3FD', '#1F4FB8') : v2pill('Waiting for the provider', '#FFF4E5', '#8A4B08'))); }))))
+        : el('div', { class: 'v2-emptybox' }, v2ic('doc', '#7A879B', 28), el('b', { text: booked.length ? 'Nothing under this filter' : 'No bookings yet' }), el('p', { text: 'Your confirmed bookings show here, with your share in the currency we are paid in.' })))
+  ];
+}
 function v2Commission() {
+  if (S.B.partner.revShare) return v2CommissionRS();
   const p = S.B.partner, all = S.B.enquiries, booked = all.filter((e) => e.booking), f = S.cfilter || 'All', rows = booked.filter((e) => f === 'All' || (f === 'Paid') === !!e.booking.paid);
   const due = booked.filter((e) => !e.booking.paid).reduce((a, e) => a + amt(e), 0), paid = booked.filter((e) => e.booking.paid), paidSum = paid.reduce((a, e) => a + amt(e), 0);
   const pipe = all.filter((e) => !e.booking && e.status !== 'Lost' && npRank(e) >= 2 && e.est), pv = pipe.reduce((s, e) => s + (Number(e.est) || 0), 0), risk = all.filter((e) => npAsk(e));
@@ -2084,10 +2124,10 @@ function v2Agreement() {
   const p = S.B.partner, chart = S.B.chart || [], vals = chart.flatMap((r) => r.values || []);
   const t = (k, v) => el('div', { class: 'v2-kt' }, el('span', { text: k }), el('b', { text: v }));
   return [v2head('Agreement', 'Your Referral Partnership Agreement with Sort My Living.', el('a', { class: 'v2-btn primary', href: 'mailto:partnerships@sortmyliving.com?subject=' + encodeURIComponent('Copy of our signed agreement' + (p.contractNo ? ' ' + p.contractNo : '')), text: 'Request a copy' })),
-    el('section', { class: 'v2-card' }, el('div', { class: 'v2-row tight' }, el('span', { class: 'v2-ib', style: { background: '#EEF3FD' } }, v2ic('doc', '#2457D6', 22)), el('div', { class: 'v2-rm' }, el('b', { class: 'v2-big2', text: 'Referral Partnership Agreement · Plan ' + p.plan }), el('div', { class: 'v2-meta', text: [p.signedOn ? 'Signed on ' + fmt(new Date(p.signedOn).getTime()) : '', p.contractNo ? 'Contract ' + p.contractNo : ''].filter(Boolean).join(' · ') || 'Ask your contact for the signed copy' })), p.signedOn ? v2pill('Signed', '#E8F6EE', '#1C6B3E') : null)),
+    el('section', { class: 'v2-card' }, el('div', { class: 'v2-row tight' }, el('span', { class: 'v2-ib', style: { background: '#EEF3FD' } }, v2ic('doc', '#2457D6', 22)), el('div', { class: 'v2-rm' }, el('b', { class: 'v2-big2', text: 'Referral Partnership Agreement · ' + (p.revShare ? p.revShare + '% revenue share' : 'Plan ' + p.plan) }), el('div', { class: 'v2-meta', text: [p.signedOn ? 'Signed on ' + fmt(new Date(p.signedOn).getTime()) : '', p.contractNo ? 'Contract ' + p.contractNo : ''].filter(Boolean).join(' · ') || 'Ask your contact for the signed copy' })), p.signedOn ? v2pill('Signed', '#E8F6EE', '#1C6B3E') : null)),
     el('section', { class: 'v2-card' }, el('h2', null, 'Key terms ', el('span', { class: 'v2-ai', text: 'Plain-English summary' })), el('div', { class: 'v2-kts' },
-      t('Your plan', 'Plan ' + p.plan), vals.length ? t('Commission', 'From ' + inr(Math.min(...vals)) + ' to ' + inr(Math.max(...vals)) + ' a booking, by city, stay and rent') : null, t('When we pay', 'As set out in the Payment Terms, after the booking is confirmed'),
-      t('Booking-fee bookings', 'Fee shared ' + (p.feeShare != null ? p.feeShare : 40) + '% to you, the rest to Sort My Living'), t('Students pay', 'Nothing for searching and options. Partners never charge students.'), t('Contact', (p.smlPoc ? p.smlPoc + ', ' : '') + 'Sort My Living')),
+      p.revShare ? t('Your share', p.revShare + '% of every amount we receive for your students’ bookings, in that currency') : t('Your plan', 'Plan ' + p.plan), !p.revShare && vals.length ? t('Commission', 'From ' + inr(Math.min(...vals)) + ' to ' + inr(Math.max(...vals)) + ' a booking, by city, stay and rent') : null, t('When we pay', p.revShare ? 'Second week of January and of June, for what we received in the 6 months before' : 'As set out in the Payment Terms, after the booking is confirmed'),
+      p.revShare ? null : t('Booking-fee bookings', 'Fee shared ' + (p.feeShare != null ? p.feeShare : 40) + '% to you, the rest to Sort My Living'), t('Students pay', 'Nothing for searching and options. Partners never charge students.'), t('Contact', (p.smlPoc ? p.smlPoc + ', ' : '') + 'Sort My Living')),
       el('p', { class: 'v2-foot', text: 'The signed agreement is what applies. This summary is only a guide.' })),
     el('section', { class: 'v2-card' }, el('h2', { text: 'Your details' }), el('div', { class: 'v2-dl' }, [['Portal login (admin)', p.login], ['Agreement number', p.contractNo || 'Ask your contact'], ['Commission plan', 'Plan ' + p.plan], ['Your Sort My Living contact', p.smlPoc || 'Partnerships desk'], ['Partnerships desk', 'partnerships@sortmyliving.com']].map(([k, v]) => el('div', { class: 'v2-dr' }, el('span', { text: k }), el('b', { text: v })))))];
 }
