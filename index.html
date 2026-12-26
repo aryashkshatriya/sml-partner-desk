@@ -668,6 +668,12 @@ async function askPlace() {
   const pos = await getPos();
   try { await call('crmPlace', [LS.get(K.b2c), DEVB, LS.get(K.pd), DEVP, pos]); } catch (e) { /* the sign-in still goes ahead */ }
 }
+/* 27 Dec: signed in, but one side (students or consultancies) refused this device: say so, instead of tabs quietly missing */
+function warnBar(list) {
+  const old = document.getElementById('warnbar'); if (old) old.remove();
+  document.body.append(el('div', { id: 'warnbar', role: 'alert', style: { position: 'fixed', left: '50%', bottom: '20px', transform: 'translateX(-50%)', zIndex: 9999, background: '#FFF4E5', border: '1px solid #F0B460', color: '#5B3A00', borderRadius: '10px', padding: '12px 16px', width: 'min(560px, calc(100vw - 32px))', boxShadow: '0 8px 24px rgba(0,0,0,.18)', boxSizing: 'border-box' } },
+    el('b', { text: 'Some menu tabs are missing' }), el('p', { style: { margin: '4px 0 8px' }, text: list.join(' ') }), el('button', { type: 'button', class: 'btn', text: 'OK', onclick: () => document.getElementById('warnbar').remove() })));
+}
 async function verify(ev) {
   ev.preventDefault(); if (S.sending) return; S.err = ''; const code = document.getElementById('c').value.replace(/\D/g, '');
   if (code.length !== 6) { S.err = 'Enter the 6-digit code from the email.'; return render(); }
@@ -678,7 +684,7 @@ async function verify(ev) {
     const d = r.data.desks;
     if (d.b2c) LS.set(K.b2c, d.b2c.token); if (d.pd) LS.set(K.pd, d.pd.token); if (d.partner) LS.set(K.pp, d.partner.token);
     S.msg = (r.data.refused || []).length ? 'Some of your access was refused: ' + r.data.refused.join(' ') : '';
-    await askPlace(); await check();
+    await askPlace(); await check(); if ((r.data.refused || []).length && S.who) warnBar(r.data.refused);
   } catch (x) { S.err = 'The server could not be reached. Check your connection and try again.'; render(); }
   finally { S.sending = false; done(); }
 }
