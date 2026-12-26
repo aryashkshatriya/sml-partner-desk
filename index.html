@@ -297,6 +297,7 @@ function menu() {
   if (b && b.accounts && !viewing()) groups.push({ label: 'Accounts', sub: 'Commission, invoices and payments', items: [
     { id: 'ac:overview', icon: 'chart', label: 'Accounts overview', tip: 'Money owed to us, money we owe, and what to check' },
     { id: 'ac:comm', icon: 'key', label: 'Commission', tip: 'What each supplier owes on every confirmed booking' },
+    { id: 'ac:vend', icon: 'folder', label: 'Vendors', tip: 'Who we bill: add a vendor, with its address and details for the invoice' },
     { id: 'ac:inv', icon: 'doc', label: 'Invoices', tip: 'Invoices numbered per company: drafts, sent, paid' },
     { id: 'ac:po', icon: 'folder', label: 'Purchase orders', tip: 'POs from suppliers, with their files' },
     { id: 'ac:pay', icon: 'check', label: 'Payments', tip: 'Consultancy payouts and other payments to approve and mark paid', n: (S.counts.ac || {}).approve },
