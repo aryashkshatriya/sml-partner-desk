@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Sort My Living Accounts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lato:wght@400;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+<style>.mx-sug{padding:14px 18px 4px;background:#fff;border-top:1px solid var(--line)} .mx-sug-h{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap} .mx-sug-h .i{width:16px;height:16px;color:#7A5AF8} .mx-sug-h b{font-size:14px}
+.mx-sug-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px} .mx-sc{display:flex;flex-direction:column;gap:5px;text-align:left;border:1px solid #D9D6FE;background:#FAFAFF;border-radius:12px;padding:11px 13px;cursor:pointer;font:inherit;color:inherit;min-height:96px} .mx-sc:hover{border-color:#9B8AFB;background:#F4F3FF;box-shadow:0 1px 3px #1018281a} .mx-sc b{font-size:13.5px;color:#5925DC} .mx-sc span{font-size:13px;color:var(--muted);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mx-sc.sk{cursor:default;background:#fff;border-color:var(--line)} .mx-sc.sk i{display:block;height:10px;border-radius:6px;background:linear-gradient(90deg,#EEF1F5,#F7F8FA,#EEF1F5);background-size:200% 100%;animation:mxsk 1.2s infinite} .mx-sc.sk i:nth-child(1){width:50%} .mx-sc.sk i:nth-child(2){width:90%} .mx-sc.sk i:nth-child(3){width:70%}
+.mx-sug+.mx-actions{border-top:0}
+@media (max-width:980px){.mx-sug-row{grid-template-columns:1fr} .mx-sc{min-height:0}}
+.mx-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 14px} .mx-title{display:flex;align-items:center;gap:12px} .mx-title h1{margin:0} .mx-live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#067647;background:#ECFDF3;border:1px solid #ABEFC6;border-radius:999px;padding:3px 10px;font-weight:600} .mx-live i{width:7px;height:7px;border-radius:50%;background:#17B26A;box-shadow:0 0 0 3px #17B26A33}
+.mx-seg{display:inline-flex;flex:none;background:#E9EDF2;border-radius:11px;padding:3px;gap:2px} .mx-seg button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--muted);padding:7px 14px;border-radius:8px;cursor:pointer;white-space:nowrap} .mx-seg button{background:transparent!important;border:0!important;box-shadow:none!important} .mx-seg button .i{width:15px;height:15px} .mx-seg button.on{background:#fff!important;color:#155EEF;box-shadow:0 1px 2px #1018281a,0 1px 3px #1018280f!important} .mx-seg.sm button{padding:6px 14px;font-size:13px}
+.mx-bar{display:flex;align-items:center;gap:10px;margin:0 0 12px} .mx-q{position:relative;flex:1;display:flex;align-items:center} .mx-q>.i{position:absolute;left:12px;width:17px;height:17px;color:var(--faint);pointer-events:none} .mx-q input{width:100%;min-height:40px;padding:8px 36px;border:1px solid var(--line);border-radius:11px;background:#fff;font:inherit;font-size:14px} .mx-q input:focus{outline:2px solid #B2CCFF;border-color:#84ADFF} .mx-q .x{position:absolute;right:6px;background:none;border:0;padding:6px;cursor:pointer;color:var(--faint)} .mx-q .x .i{width:15px;height:15px}
+.ibtn{display:inline-grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);background:#fff;border-radius:10px;cursor:pointer;color:var(--muted);font:inherit;font-size:16px;flex:none} .ibtn:hover{background:#F5F7FA;color:var(--ink)} .ibtn .i{width:17px;height:17px} .ibtn:disabled{opacity:.6;cursor:default} .i.spin{animation:mxspin 1s linear infinite} @keyframes mxspin{to{transform:rotate(360deg)}}
+.mx{display:grid;grid-template-columns:minmax(320px,400px) 1fr;gap:14px;align-items:start} .mx .card{padding:0;overflow:hidden}
+.mx-list{max-height:calc(100vh - 190px);overflow-y:auto;position:sticky;top:12px} .mx-lh{position:sticky;top:0;z-index:1;background:#FAFBFC;border-bottom:1px solid var(--line);padding:9px 14px;font-size:12px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
+.mx-row{display:flex;gap:11px;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #F0F2F5;padding:11px 14px;cursor:pointer;font:inherit;color:inherit;position:relative} .mx-row:hover{background:#F8FAFC} .mx-row.on{background:#EEF4FF} .mx-row.on::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:#155EEF}
+.mx-av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700;letter-spacing:.02em} .mx-av.s{width:32px;height:32px;font-size:12px}
+.mx-mid{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1} .mx-l1{display:flex;align-items:baseline;gap:8px;min-width:0} .mx-who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px} .mx-n{flex:none;font-size:11px;font-weight:700;color:var(--muted);background:#EEF1F5;border-radius:999px;padding:0 6px} .mx-date{margin-left:auto;flex:none;font-size:12px;color:var(--faint);white-space:nowrap}
+.mx-subj{display:flex;align-items:center;gap:5px;font-size:13.5px;font-weight:600;color:var(--ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis} .mx-subj .i{width:13px;height:13px;flex:none;color:var(--faint)} .mx-snip{font-size:13px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4}
+.mx-row.sk{cursor:default} .mx-row.sk .mx-av{background:#EEF1F5} .mx-row.sk i{display:block;height:10px;border-radius:6px;background:linear-gradient(90deg,#EEF1F5,#F7F8FA,#EEF1F5);background-size:200% 100%;animation:mxsk 1.2s infinite} .mx-row.sk i:nth-child(1){width:45%} .mx-row.sk i:nth-child(2){width:80%;margin-top:6px} .mx-row.sk i:nth-child(3){width:65%;margin-top:6px} @keyframes mxsk{to{background-position:-200% 0}}
+.mx-none{padding:40px 20px;text-align:center} .mx-more{display:block;width:100%;border:0;background:#FAFBFC;padding:12px;font:inherit;font-weight:600;color:#155EEF;cursor:pointer} .mx-more:hover{background:#F2F4F7}
+.mx-pane{min-height:calc(100vh - 190px)} .mx-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:80px 40px;color:var(--muted);min-height:calc(100vh - 200px)} .mx-ph .i.big{width:44px;height:44px;color:#B2CCFF;margin-bottom:6px} .mx-ph p{max-width:360px}
+.mx-th{display:flex;align-items:flex-start;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:2} .mx-th h2{margin:0;font-size:18px;line-height:1.3} .mx-th .back{display:none} .mx-th .btns{flex:none}
+.mx-trail{padding:14px 18px;display:flex;flex-direction:column;gap:10px;background:#F8FAFC}
+.mx-mail{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden} .mx-mail.us{border-color:#D1E0FF} .mx-mail.us .mx-mh{background:#F5F8FF} .mx-mh{display:flex;gap:10px;width:100%;text-align:left;border:0;background:#fff;padding:11px 14px;cursor:pointer;font:inherit;color:inherit} .mx-mail:not(.open) .mx-mh:hover{background:#FAFBFC}
+.mx-body{white-space:pre-wrap;padding:4px 16px 14px 56px;font-size:14px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere} .mx-atts{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 10px 56px} .att{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:13px;color:var(--ink);text-decoration:none;background:#FAFBFC} .att .i{width:14px;height:14px;color:var(--faint)} .att:hover{border-color:#84ADFF}
+.mx-zoho{display:block;padding:0 16px 12px 56px;color:var(--faint);text-decoration:none} .mx-zoho:hover{color:#155EEF}
+.mx-fold{align-self:center;border:1px dashed #D0D5DD;background:#fff;border-radius:999px;padding:5px 14px;font:inherit;font-size:13px;color:var(--muted);cursor:pointer} .mx-fold:hover{border-color:#84ADFF;color:#155EEF}
+.mx-actions{display:flex;gap:8px;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line);background:#fff;position:sticky;bottom:0} .btn.ai{background:#F4F3FF;border-color:#D9D6FE;color:#5925DC} .btn.ai .i{width:15px;height:15px}
+.mx-compose{border-top:1px solid var(--line);background:#fff;padding:12px 18px 16px;display:flex;flex-direction:column;gap:8px} .mx-ch{display:flex;align-items:center;justify-content:space-between}
+.mx-f{display:flex;align-items:center;gap:10px;border-bottom:1px solid #F0F2F5} .mx-f label{width:56px;flex:none;font-size:13px;color:var(--faint)} .mx-f input{flex:1;border:0;padding:7px 0;font:inherit;font-size:14px;background:none} .mx-f input:focus{outline:none} .mx-f:focus-within{border-color:#84ADFF}
+.mx-compose textarea{width:100%;font:inherit;font-size:14.5px;line-height:1.55;padding:10px 12px;border:1px solid var(--line);border-radius:10px;resize:vertical;min-height:150px} .mx-compose textarea:focus{outline:2px solid #B2CCFF;border-color:#84ADFF}
+.mx-ai{display:flex;align-items:center;gap:6px;flex-wrap:wrap} .mx-ai .lbl{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#5925DC;margin-right:2px} .mx-ai .lbl .i{width:14px;height:14px}
+.mx-ask{display:flex;gap:8px} .mx-ask input{flex:1;min-height:36px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font:inherit;font-size:13.5px} .mx-send{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+@media (max-width:980px){.mx-top .mx-seg{width:100%} .mx-top .mx-seg button{flex:1;justify-content:center} .mx{grid-template-columns:1fr} .mx-list{position:static;max-height:none} .mx-list.has-open{display:none} .mx-pane:not(.open){display:none} .mx-th{flex-wrap:wrap;padding:12px 14px} .mx-th>div:nth-child(2){flex:1;min-width:0} .mx-th h2{font-size:16px} .mx-th .btns{width:100%} .mx-th .ibtn.back{display:inline-grid!important;width:36px;height:36px;border:1px solid var(--line)!important;background:#fff!important;font-size:18px;color:var(--ink)!important;padding:0} .mx-pane,.mx-ph{min-height:0} .mx-body,.mx-atts,.mx-zoho{padding-left:16px}}
+.tsearch.mailq .btn{position:absolute;right:6px} .tsearch.mailq input{padding-right:110px} .mrow{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;background:#fff;border:0;border-top:1px solid var(--line);padding:12px 14px;cursor:pointer;font:inherit} .mrow:first-child{border-top:0} .mrow .body{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0} .mrow:hover{background:#FAFBFC} .mth{margin:6px 0 12px} .trail{display:flex;flex-direction:column;gap:10px;margin-bottom:16px} .mail{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px} .mail.us{background:#F5F9FF;border-color:#D6E4FF} .mail .mh{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap} .mtext{white-space:pre-wrap;margin-top:8px;font-size:14px;line-height:1.5;max-height:420px;overflow:auto} .compose{display:flex;flex-direction:column;gap:10px} .compose textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px} .compose .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px} .compose input{width:100%} .compose .fld{display:flex;flex-direction:column;gap:4px} .compose .fl{font-size:12px;color:var(--faint)} .note.amber{background:#FFF8E6;border-color:#FAD38A}
+.fsel{width:auto;min-height:34px;padding:4px 8px;font-size:13px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.tsearch{position:relative;display:flex;align-items:center;margin:0 0 18px;max-width:640px} .tsearch>.i{position:absolute;left:12px;width:18px;height:18px;color:var(--faint);pointer-events:none} .tsearch input{width:100%;min-height:42px;padding:8px 40px 8px 38px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff} .tsearch input:focus{outline:2px solid #B2CCFF;border-color:#84ADFF} .tsearch .x{position:absolute;right:6px;background:none;border:0;padding:6px;cursor:pointer;color:var(--faint)} .tsearch .x .i{width:16px;height:16px}
+
+:root{--line:#E6E9EE;--sunk:#F4F6F8;--brand:#0066CC;--brand-soft:#EAF2FC;--text:#1D2939;--ink:#344054;--muted:#667085;--faint:#98A2B3;--bg:#F7F8FA;--red:#D92D20;--red-soft:#FEF3F2;--amber:#B54708;--amber-soft:#FFFAEB;--green:#067647;--green-soft:#ECFDF3;--gold:#F5A524;font-family:Lato,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box} html,body{margin:0;background:var(--bg);color:var(--text);font-size:15px;line-height:1.45} body.locked{overflow:hidden}
+h1,h2,h3,h4{font-family:Poppins,Lato,sans-serif;font-weight:600;margin:0} h1{font-size:24px;letter-spacing:-.01em} h2{font-size:19px} h3{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:10px} h4{font-size:13px}
+p{margin:4px 0} .muted{color:var(--muted)} .small{font-size:13px} .red{color:var(--red)} .amber{color:var(--amber)} .green{color:var(--green)} .b{font-weight:700} .pre{white-space:pre-wrap;margin:2px 0}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none} .i.gold{color:var(--gold);fill:var(--gold)}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 28px 80px}
+.tabs{display:flex;gap:4px;align-items:center;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;overflow-x:auto}
+.tabs .tbrand{font-family:Poppins,Lato,sans-serif;color:var(--text);text-decoration:none;margin-right:14px;white-space:nowrap} .tabs .tbrand b{color:var(--brand)}
+.tabs button{border:0;background:none;padding:8px 12px;border-radius:8px;font:600 14px Lato,sans-serif;color:var(--muted);cursor:pointer;white-space:nowrap} .tabs button.on{background:var(--brand-soft);color:var(--brand)}
+.vh{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px;flex-wrap:wrap} .vh p{max-width:640px;margin-top:4px} .vr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border:1px solid #CBD3DD;border-radius:9px;background:#fff;color:var(--text);font:600 14px Lato,sans-serif;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--sunk)} .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff} .btn.primary:hover{background:#0057AD} .btn.ghost{border-color:transparent;background:transparent} .btn.ghost:hover{background:var(--sunk)}
+.btn.sm{min-height:30px;padding:0 10px;font-size:13px} .btn.danger{color:var(--red)} .btn:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.kpi{background:#fff;border:1px solid var(--line);border-top:4px solid var(--line);border-radius:0;padding:14px 16px;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px} .kpi b{display:block;font:600 32px/1.1 Poppins,Lato,sans-serif;color:var(--text)} .kpi span{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.kpi.t-red{border-top-color:#E5243B} .kpi.t-amber{border-top-color:#FBBF24} .kpi.t-blue{border-top-color:var(--brand)} .kpi.t-teal{border-top-color:#28A1B8} .kpi.t-green{border-top-color:#007741} .kpi.red b{color:var(--red)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start} .cols.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .side{display:flex;flex-direction:column;gap:16px;position:sticky;top:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px} .wrap>.card,.cols .card{margin-bottom:22px} .side .card{margin-bottom:0} .card textarea{width:100%;margin:8px 0}
+.sec{margin-bottom:22px} .cnt{background:var(--sunk);color:var(--muted);border-radius:10px;padding:0 8px;font:700 12px Lato,sans-serif}
+.list{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line)} .row:first-child{border-top:0} .row:hover{background:#FAFBFC}
+.row .body{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit}
+.row .tt{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis} .row.done .tt{color:var(--faint);text-decoration:line-through}
+.tick{width:24px;height:24px;border-radius:50%;border:2px solid #CBD3DD;background:#fff;display:grid;place-items:center;cursor:pointer;color:transparent;flex:none;padding:0}
+.tick:hover:not(:disabled){border-color:var(--green);color:var(--green)} .tick.on{background:var(--green);border-color:var(--green);color:#fff} .tick .i{width:14px;height:14px;stroke-width:3}
+.star{background:none;border:0;cursor:pointer;color:#D0D5DD;padding:4px;border-radius:6px;display:grid;place-items:center} .star:hover{color:var(--gold)} .star.on{color:var(--gold)} .star.on .i{fill:var(--gold)} .star .i{width:18px;height:18px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--sunk);color:var(--ink);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis} .pill .i{width:12px;height:12px}
+.pill.p1{background:#FEE4E2;color:#B42318;font-weight:700} .pill.late{background:var(--red-soft);color:var(--red);font-weight:700} .pill.now{background:var(--amber-soft);color:var(--amber);font-weight:700}
+.pill.doing{background:var(--brand-soft);color:var(--brand)} .pill.wait{background:var(--amber-soft);color:var(--amber)} .pill.ask{background:#F4EBFF;color:#6941C6} .pill.inbox{background:#EEF4FF;color:#3538CD}
+.pill.proj{background:#F0F9FF;color:#026AA2} .pill.link{background:#F2F4F7} .pill.auto{background:#F9F5FF;color:#7F56D9} .pill.green{background:var(--green-soft);color:var(--green)} .pill.blue{background:var(--brand-soft);color:var(--brand)} .pill.amber{background:var(--amber-soft);color:var(--amber)} .pill.grey{background:var(--sunk);color:var(--muted)}
+.av{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;background:linear-gradient(135deg,#0066CC,#0EA5E9);color:#fff;font:600 11px Poppins,Lato,sans-serif;flex:none} .av.s{width:18px;height:18px;font-size:8.5px;margin-right:2px}
+.empty{color:var(--faint);font-size:14px;padding:6px 2px} .empty.sm{font-size:13px;text-align:center}
+.zero{background:#fff;border:1px dashed #D0D5DD;border-radius:12px;padding:28px;text-align:center}
+.asks .ask-card{display:flex;justify-content:space-between;gap:12px;align-items:center;background:#fff;border:1px solid #D9D6FE;border-left:4px solid #7A5AF8;border-radius:10px;padding:12px 14px;margin-bottom:8px;flex-wrap:wrap}
+.topsec .list{border-color:#FEDF89}
+.wins .win{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)} .wins .win:first-of-type{border-top:0} .we{font-size:18px} .win b{display:block;font-size:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap} .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:600 13px Lato,sans-serif;color:var(--ink);cursor:pointer}
+.chip.on{background:var(--text);border-color:var(--text);color:#fff} .chip.sm{padding:4px 10px;font-size:12.5px} .chip .lead{font-size:10px;opacity:.7;text-transform:uppercase;letter-spacing:.05em}
+.filters{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:-4px 0 16px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(220px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
+.col{background:#EEF1F5;border-radius:12px;padding:10px;min-height:200px} .col h4{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px;color:var(--ink)} .col .hint{margin:0 4px 8px}
+.col.c-inbox{background:#EEF4FF} .col.c-waiting{background:#FFF8EB} .col.c-done{background:#EEF8F2}
+.tcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.04)} .tcard:hover{border-color:#B2CCFF} .tcard.hot{border-left:3px solid #F04438} .tcard b{display:block;font-size:14px} .tcard .btns{margin-top:8px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-bottom:22px} .pgrid.one{grid-template-columns:1fr}
+.pcard{text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;font:inherit;color:inherit;display:flex;flex-direction:column;gap:6px} .pcard:hover{border-color:#B2CCFF} .pcard.static{cursor:default} .pcard.risk{border-left:4px solid var(--red)}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px} .ph b{font-size:15px}
+.bar{height:8px;background:var(--sunk);border-radius:99px;overflow:hidden} .bar i{display:block;height:100%;background:linear-gradient(90deg,#0066CC,#0EA5E9);border-radius:99px;transition:width .4s} .bar.big{height:10px;margin:6px 0}
+.pf{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.faces{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.back{background:none;border:0;color:var(--brand);font:600 14px Lato,sans-serif;cursor:pointer;padding:0;margin-bottom:12px} .about{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap}
+.linkbtn{background:none;border:0;color:var(--brand);font:600 13px Lato,sans-serif;cursor:pointer;padding:4px 0}
+.icard{display:flex;gap:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px} .ib{flex:1;min-width:0}
+.vote{align-self:flex-start;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:52px;min-height:58px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;color:var(--muted);flex:none} .vote b{font:600 16px Poppins,Lato,sans-serif;color:var(--text)}
+.vote.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)} .vote.on b{color:var(--brand)} .vote.sm{display:inline-flex;flex-direction:row;width:auto;min-height:0;padding:2px 8px;margin-right:8px;font-size:12px}
+.exp{display:flex;flex-direction:column;gap:2px;background:var(--sunk);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px} .res{margin:6px 0;font-size:13.5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.if{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap} .decide{margin-left:auto;display:flex;gap:6px}
+.mini-idea{display:flex;align-items:center;padding:6px 0}
+.ideaform{margin-bottom:18px} .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tablewrap{overflow-x:auto} table.load{width:100%;border-collapse:collapse;font-size:14px} .load th{text-align:left;font-size:12px;color:var(--muted);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line)} .load td{padding:8px;border-bottom:1px solid var(--line)} .load .nm{display:inline-flex;align-items:center;gap:6px}
+.upd{display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--line)} .upd:first-of-type{border-top:0} .upd p{margin:2px 0 0}
+.tog{display:flex;gap:10px;align-items:flex-start;padding:7px 0;margin:0;font-size:14px;font-weight:400;cursor:pointer} .tog input{width:18px;height:18px;margin-top:1px;flex:none}
+label{display:block;font-weight:700;font-size:13.5px;margin:12px 0 5px}
+input,select,textarea{width:100%;min-height:40px;border:1px solid #CBD3DD;border-radius:9px;padding:8px 10px;font:15px Lato,sans-serif;background:#fff;color:var(--text)} textarea{resize:vertical} input[type=checkbox]{width:auto;min-height:0}
+.scrim{position:fixed;inset:0;background:rgba(16,24,40,.35);z-index:20;display:flex;justify-content:flex-end} .scrim.top{z-index:30;justify-content:center;align-items:flex-start;padding:6vh 16px;overflow-y:auto}
+.drawer>*{flex-shrink:0} .drawer{width:min(560px,100%);height:100%;overflow-y:auto;background:#fff;padding:18px 22px 40px;box-shadow:-12px 0 32px rgba(16,24,40,.12);display:flex;flex-direction:column;gap:12px}
+.box{width:min(560px,100%);background:#fff;border-radius:14px;padding:18px 22px 22px;box-shadow:0 24px 48px rgba(16,24,40,.2)}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:10px} .x{background:none;border:0;cursor:pointer;color:var(--muted);padding:6px;border-radius:8px;display:grid;place-items:center} .x:hover{background:var(--sunk)} .x.sm{padding:2px}
+.title-in{font:600 19px Poppins,Lato,sans-serif;border-color:transparent;padding:4px 6px;margin:0 -6px} .title-in:hover{border-color:var(--line)}
+.note{background:var(--brand-soft);border-radius:9px;padding:10px 12px;font-size:14px} .note.amber{background:var(--amber-soft);color:var(--amber)} .note .btns{margin-top:8px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden} .seg button{border:0;border-left:1px solid var(--line);background:#fff;padding:9px 4px;font:600 13px Lato,sans-serif;color:var(--muted);cursor:pointer} .seg button:first-child{border-left:0}
+.seg button.on.s-todo{background:var(--sunk);color:var(--text)} .seg button.on.s-doing{background:var(--brand-soft);color:var(--brand)} .seg button.on.s-waiting{background:var(--amber-soft);color:var(--amber)} .seg button.on.s-done{background:var(--green-soft);color:var(--green)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px} .fld{display:flex;flex-direction:column;gap:4px;min-width:0} .fl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.with{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:40px}
+.pass{background:var(--sunk);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.inline{display:flex;gap:6px;align-items:center} .inline input,.inline select{flex:1;min-width:0}
+.chk{display:flex;justify-content:space-between;align-items:center} .chk label{display:flex;gap:8px;align-items:center;font-weight:400;margin:4px 0;font-size:14px} .struck{text-decoration:line-through;color:var(--faint)}
+.cmt{display:flex;gap:8px;padding:6px 0}
+.hist summary{cursor:pointer;color:var(--muted);font-size:13px} .del{align-self:flex-start;margin-top:6px}
+.frm .btns{margin-top:16px}
+.ptable{border:1px solid var(--line);border-radius:10px;max-height:320px;overflow-y:auto;margin-top:12px} .pth,.ptr{display:grid;grid-template-columns:1fr 70px 60px;align-items:center;padding:6px 10px;gap:6px} .pth{font-size:12px;font-weight:700;color:var(--muted);background:var(--sunk);position:sticky;top:0} .ptr{border-top:1px solid var(--line);font-size:14px} .ptr input{justify-self:center;width:18px;height:18px}
+.gate{max-width:440px;margin:12vh auto;padding:0 16px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--text);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:all .2s;z-index:50;max-width:90vw} .toast.show{opacity:1;transform:translateX(-50%)} .toast.bad{background:#B42318}
+.i.ai{color:#7F56D9} .btn.ai{background:linear-gradient(135deg,#F4EBFF,#EEF4FF);border-color:#D6BBFB;color:#53389E} .btn.ai:hover{background:#EBE0FF} .btn.ai .i{color:#7F56D9} .btn.busy{opacity:.75;cursor:progress}
+.quick textarea{border:0;min-height:38px;padding:8px 4px;resize:none;line-height:1.4} .quick textarea:focus-visible{outline:none} .mlist{display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto;margin-top:10px} .mrow{border:1px solid var(--line);border-radius:10px;padding:8px 10px} .mrow.bad{border-color:#FDA29B;background:var(--red-soft)} .mtop{display:flex;gap:6px;align-items:center} .mtop input{font-weight:700;min-height:36px} .mfields{display:grid;grid-template-columns:1.6fr 1fr 64px 92px;gap:6px;margin-top:6px} .mfields select,.mfields input{min-height:34px;padding:4px 8px;font-size:14px} .mrow p{margin:4px 2px 0}
+.quick{display:flex;gap:8px;align-items:flex-start;background:#fff;border:1px solid #D6BBFB;border-radius:12px;padding:6px 6px 6px 14px;margin:-4px 0 18px;box-shadow:0 1px 2px rgba(127,86,217,.08)} .quick input{border:0;min-height:38px;padding:4px} .quick input:focus-visible{outline:none} .quick:focus-within{outline:2px solid #9E77ED;outline-offset:1px}
+.ai-note{background:#F9F5FF;color:#53389E;display:block} .ai-note .i{width:14px;height:14px;vertical-align:-2px}
+.aibar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.challenge{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:linear-gradient(135deg,#F4EBFF 0%,#EEF4FF 100%);border:1px solid #E9D7FE;border-radius:14px;padding:18px 20px;margin-bottom:18px} .challenge.empty{background:#fff;border-style:dashed}
+.challenge h2{font-size:20px;margin:4px 0} .eyebrow{font:700 11px Lato,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#7F56D9} .chq{flex:1;min-width:260px}
+.ice{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap} .ice b{background:#F4EBFF;color:#53389E;border-radius:6px;padding:1px 7px;font-size:12.5px}
+.phr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.aitag{display:inline-flex;align-items:center;gap:2px;margin-left:8px;color:#7F56D9;font-weight:700;font-size:11px} .aitag .i{width:11px;height:11px}
+.more summary{cursor:pointer;color:var(--brand);font-size:13px;font-weight:700;margin:4px 0} .more ol{margin:4px 0 4px 18px;padding:0;font-size:14px}
+.learn{padding:12px 14px;border-top:1px solid var(--line)} .learn:first-child{border-top:0} .learn p{margin:4px 0}
+.aicard{border-color:#E9D7FE;background:linear-gradient(180deg,#FCFAFF,#fff)} .aicard .sum{font-size:15.5px;line-height:1.55;margin:4px 0 14px} .col3 h4{margin-bottom:4px} .col3 ul{margin:0;padding-left:18px;font-size:14px} .col3 li{margin:3px 0} .col3.green h4{color:var(--green)} .col3.red h4{color:var(--red)} .col3.blue h4{color:var(--brand)}
+.box .q{font:600 16px Poppins,Lato,sans-serif;margin:4px 0 8px}
+.blist{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;margin-top:10px} .bidea{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;font-weight:400;cursor:pointer} .bidea:hover{border-color:#D6BBFB} .bidea input{margin-top:3px;width:18px;height:18px;flex:none} .bidea p{margin:3px 0}
+.planbox{background:var(--sunk);border-radius:10px;padding:10px 12px;margin-top:14px} .planrow{display:grid;grid-template-columns:1fr 92px 62px 28px;gap:6px;align-items:center;margin-top:6px} .planrow input,.planrow select{min-height:34px;padding:4px 8px;font-size:14px} .dayin{display:flex;align-items:center;gap:4px;margin:0;font-size:12px;color:var(--muted)}
+.aiset .num,.capline .num{width:86px;min-height:34px;padding:4px 8px} .aiset td input[type=checkbox]{width:18px;height:18px} .capline{margin:8px 0 14px;gap:10px} .capline .num{flex:none} .m0{margin:0}
+.pill.priv{background:#F0F9FF;color:#026AA2} .mailcard .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px} .tray .ask-card{border-left-color:#0EA5E9;border-color:#B9E6FE}
+.mailbox{border:1px solid #B9E6FE;background:#F7FCFF;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px} .mailbox summary{cursor:pointer;color:var(--brand);font-size:13px;font-weight:700} .replybox{display:flex;flex-direction:column;gap:6px;margin-top:6px} .rew{margin-top:2px} .chip.ai{border-color:#D6BBFB;color:#53389E}
+.how{padding-left:18px;margin:6px 0} .how li{margin:4px 0} .num.wide{width:auto} .notes .nrow{display:grid;grid-template-columns:200px 1fr;gap:8px;align-items:center;margin:4px 0} .notes input{min-height:34px;padding:4px 8px;font-size:14px}
+@media (max-width:1000px){.cols,.cols.even{grid-template-columns:1fr} .side{position:static} .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.wrap{padding:16px 14px 80px} h1{font-size:21px} .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .kpi{padding:10px 12px} .kpi b{font-size:20px} .kpi span{font-size:12px} .two,.grid2,.three,.notes .nrow{grid-template-columns:1fr} .planrow{grid-template-columns:1fr 80px 56px 26px} .quick{flex-wrap:wrap;padding:8px} .quick textarea{flex:1} .mfields{grid-template-columns:1fr 1fr} .quick .btn{width:100%;justify-content:center} .board{grid-template-columns:repeat(5,82vw);scroll-snap-type:x mandatory} .col{scroll-snap-align:start} .vh .vr{width:100%} .drawer{padding:14px 16px 40px} .icard{gap:10px} .decide{margin-left:0}}
+@media (prefers-reduced-motion:reduce){.bar i,.toast{transition:none}}
+
+button.kpi{font:inherit;text-align:left;cursor:pointer;color:inherit} button.kpi:hover{border-color:#B2CCFF} .kpi b{font-size:24px}
+.card.flat{padding:0;overflow:hidden} table.acc td{vertical-align:top} table.acc tr.click{cursor:pointer} table.acc tr.click:hover td{background:#FAFBFC} table.acc input[type=checkbox]{width:18px;height:18px}
+.fsel{width:auto;min-height:34px;padding:4px 8px;font-size:13px} .fsearch{width:260px;min-height:34px;padding:4px 10px;font-size:14px;margin-left:auto}
+.rrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:9px 0;border-top:1px solid var(--line)} .rrow:first-of-type{border-top:0}
+.lines{display:flex;flex-direction:column;gap:6px;margin:12px 0} .lrow{display:grid;grid-template-columns:1fr 140px;gap:10px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:6px 10px} .lrow input{min-height:34px;padding:4px 8px} .lrow.free{grid-template-columns:1fr 140px;border:0;padding:0}
+.picklist{max-height:220px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:4px 12px;margin:4px 0 8px} .pill.muted{color:var(--faint)} .pill.red{background:var(--red-soft);color:var(--red);font-weight:700} .pill.amber{background:var(--amber-soft);color:var(--amber)} .embed .wrap{padding-top:22px}
+.box{width:min(640px,100%)} .drawer h3{margin-top:8px} .tabs .cnt{margin-left:6px}
+ol.steps{display:flex;gap:4px;list-style:none;margin:14px 0;padding:0} ol.steps li{flex:1;text-align:center;font-size:11.5px;color:var(--faint)} ol.steps i{display:grid;place-items:center;width:26px;height:26px;margin:0 auto 5px;border-radius:50%;border:1px solid var(--line);font-style:normal;font-weight:700;background:#fff} ol.steps li.on{color:var(--text);font-weight:600} ol.steps li.on i{background:#1C6B3E;border-color:#1C6B3E;color:#fff}
+.checks{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);margin:6px 0 10px} .checks .ok{color:#1C6B3E;font-weight:600} pre.mail{white-space:pre-wrap;font:13px/1.5 inherit;font-family:inherit;background:var(--sunk);border-radius:8px;padding:10px 12px}
+.drawer{width:min(620px,100%)} .drawer form>.fld,.box form>.fld{margin-top:10px} .drawer details.more{margin-bottom:10px} .inline{align-items:flex-end} .toast{left:24px;transform:translateY(20px)} .toast.show{transform:none}
+@media (max-width:640px){.fsearch{width:100%;margin-left:0} .lrow{grid-template-columns:1fr 110px}}
+/* New design (approved 11 Dec), applied to every page inside the CRM when a super admin has switched the new desk on. Scoped to :root.nd-theme so nobody else is affected. */
+:root.nd-theme{color-scheme:light;
+  --paper:#F5F7FB;--surface:#FFFFFF;--sunk:#EEF1F6;--ink:#0F2340;--ink-2:#4A5A72;--line:#E3E8F0;--line-2:#D5DCE7;
+  --brand:#2457D6;--brand-ink:#FFFFFF;--brand-soft:#EEF3FD;--brand-deep:#1F4FB8;--teal:#0E9C88;--teal-soft:#E6F6F3;--teal-ink:#FFFFFF;
+  --good:#1C6B3E;--good-soft:#E8F6EE;--warn:#8A4B08;--warn-soft:#FFF4E5;--crit:#A12B2B;--crit-soft:#FDECEC;
+  --font-display:Inter,system-ui,sans-serif;--font-body:Inter,system-ui,sans-serif;--r:10px;--r-lg:16px;--shadow:0 1px 2px rgba(15,35,64,.05);
+  /* tasks page names */
+  --text:#0F2340;--muted:#4A5A72;--faint:#7A879B;--bg:#F5F7FB;--red:#A12B2B;--red-soft:#FDECEC;--amber:#8A4B08;--amber-soft:#FFF4E5;--green:#1C6B3E;--green-soft:#E8F6EE}
+:root.nd-theme body{font-family:Inter,system-ui,sans-serif;background:#F5F7FB;color:#0F2340;-webkit-font-smoothing:antialiased}
+:root.nd-theme h1,:root.nd-theme h2,:root.nd-theme h3,:root.nd-theme h4{font-family:Inter,system-ui,sans-serif;letter-spacing:-.01em;color:#0F2340}
+:root.nd-theme h1{font-size:26px;font-weight:700}
+:root.nd-theme button,:root.nd-theme input,:root.nd-theme select,:root.nd-theme textarea{font-family:Inter,system-ui,sans-serif}
+:root.nd-theme .card{background:#FFFFFF;border:1px solid #E3E8F0;border-radius:16px;box-shadow:0 1px 2px rgba(15,35,64,.05)}
+:root.nd-theme .tile{border-radius:14px;border-color:#E3E8F0;box-shadow:0 1px 2px rgba(15,35,64,.05)} :root.nd-theme .kpi,:root.nd-theme .stat{border-radius:0;border-color:#E3E8F0;box-shadow:none}
+:root.nd-theme .btn{border-radius:10px;font-family:Inter,system-ui,sans-serif;font-weight:600;border-color:#D5DCE7}
+:root.nd-theme .btn.primary,:root.nd-theme .btn.p{background:#2457D6;border-color:#2457D6;color:#FFFFFF}
+:root.nd-theme .btn.primary:hover,:root.nd-theme .btn.p:hover{background:#1F4FB8}
+:root.nd-theme .chip,:root.nd-theme .pill,:root.nd-theme .tag{border-radius:20px;font-family:Inter,system-ui,sans-serif}
+:root.nd-theme table th{font-size:12px;font-weight:600;color:#5B6B82;letter-spacing:.02em}
+:root.nd-theme table td{border-color:#EDF1F6}
+:root.nd-theme tbody tr:hover td{background:#F8FAFD}
+:root.nd-theme input:not([type=checkbox]):not([type=radio]),:root.nd-theme select,:root.nd-theme textarea{border-radius:10px;border-color:#D5DCE7}
+:root.nd-theme input:focus,:root.nd-theme select:focus,:root.nd-theme textarea:focus{outline:3px solid #9DB8F0;outline-offset:1px;border-color:#2457D6}
+:root.nd-theme .tabs{background:#FFFFFF;border-bottom-color:#E3E8F0} :root.nd-theme .tabs button{font-family:Inter,system-ui,sans-serif} :root.nd-theme .tabs button.on{background:#EEF3FD;color:#1F4FB8}
+:root.nd-theme .banner,:root.nd-theme .note{border-radius:12px}
+:root.nd-theme a{color:#2457D6} :root.nd-theme a:hover{color:#163C9E}
+</style>
+<script>/* new design: a super admin who switched the new desk on sees every page inside the CRM in the new look */
+(function () { function on(v) { document.documentElement.classList.toggle('nd-theme', !!v); }
+  try { if (/[?&]embed=1/.test(location.search) && localStorage.getItem('sml_newdesk') === '1') on(1); } catch (e) { /* private mode */ }
+  window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.sml === 1 && e.data.ndTheme != null) on(e.data.ndTheme); }); })();
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>window.SML_ACC = {"api":"https://yowiepmkuejknpulslmi.supabase.co/functions/v1/api"};</script>
+<script>
+/* Sort My Living CRM: Accounts (18 Dec). The accountant's desk: commission to collect per booking, invoices, POs, payments to approve
+   and pay, and what does not add up. Opens inside the CRM with the CRM's sign-in. Nothing here sends an email or moves money. */
+const C = window.SML_ACC;
+const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } } };
+const EMBED = (() => { try { return window.parent !== window && /[?&]embed=1\b/.test(location.search); } catch (e) { return false; } })();
+const VIEWS = ['overview', 'comm', 'inv', 'po', 'pay', 'recon', 'cons', 'settings'];
+const TAG = { contract: 'Signed contract', recording: 'Commission recording', reply: 'Supplier\'s reply', gst: 'GST certificate', pan: 'PAN card', id: 'ID proof', bank: 'Bank details', other: 'Other document', po: 'PO' };
+const S = { B: null, view: 'overview', gate: 'load', busy: false, drawer: null, modal: null, f: { comm: 'all', sup: '', q: '', pay: 'requested', inv: 'open' }, sel: new Set() };
+{ const v0 = (location.search.match(/[?&]view=([a-z]+)/) || [])[1]; if (VIEWS.includes(v0)) S.view = v0; }
+
+async function call(name, args) {
+  const r = await fetch(C.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'acApi', args: [LS.get('sml_b2c_token'), LS.get('sml_b2c_device'), name, args || {}] }) });
+  const j = await r.json(); if (j.__error) throw new Error(j.__error); return j.result;
+}
+async function load() { try { const r = await call('boot'); if (!r.ok) { S.gate = r.gate || 'error'; S.err = r.error; if (EMBED && S.gate === 'login') try { window.parent.postMessage({ sml: 1, desk: 'ac', gate: 'login' }, location.origin); } catch (e) { /* ignore */ } render(); return; } S.B = r.data; S.gate = null; render(); } catch (e) { S.gate = 'error'; S.err = 'The server could not be reached.'; render(); } }
+/* a change, then a fresh look at everything */
+async function act(name, args, okMsg) {
+  if (S.busy) return null; S.busy = true;
+  try { const r = await call(name, args); if (!r.ok) { toast(r.error, true); return null; } await load(); if (okMsg) toast(okMsg); return r.data || {}; }
+  catch (e) { toast('The server could not be reached. Check your connection and try again.', true); return null; }
+  finally { S.busy = false; }
+}
+
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => { if (v == null || v === false) return; if (k === 'text') n.textContent = v; else if (k === 'style' && typeof v === 'object') Object.assign(n.style, v); else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'value') n.value = v; else if (k === 'checked') n.checked = !!v; else n.setAttribute(k, v === true ? '' : v); });
+  kids.flat(9).forEach((c) => { if (c == null || c === false) return; n.append(c.nodeType ? c : document.createTextNode(String(c))); });
+  return n;
+}
+const ICON = { coin: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM15 8.5c-.6-1-1.7-1.5-3-1.5-1.8 0-3 .9-3 2.2 0 3.1 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.1-1.6M12 5.5V7M12 17v1.5', file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5', inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z', check: 'M20 6L9 17l-5-5', alert: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z', plus: 'M12 5v14M5 12h14', x: 'M18 6L6 18M6 6l12 12', print: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z', send: 'M22 2L11 13M22 2l-7 20-4-9-9-4z', up: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12', gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z' };
+const ic = (n, cls) => { const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'); g.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('class', 'i ' + (cls || '')); const p = document.createElementNS(ns, 'path'); p.setAttribute('d', ICON[n]); g.append(p); return g; };
+const SYM = { GBP: '£', EUR: '€', USD: 'US$', AUD: 'A$', NZD: 'NZ$', CAD: 'C$', AED: 'AED ', SGD: 'S$', INR: '₹' };
+const amt = (v, c) => v == null || v === '' ? '' : (SYM[c] || (c ? c + ' ' : '')) + Number(v).toLocaleString(c === 'INR' ? 'en-IN' : 'en-GB', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const day = (d) => d ? Number(d.slice(8, 10)) + ' ' + MON[Number(d.slice(5, 7)) - 1] + ' ' + d.slice(0, 4) : '';
+const pill = (t, cls) => el('span', { class: 'pill ' + (cls || ''), text: t });
+const coName = (k) => ((S.B.cos || {})[k] || {}).short || k;
+let TT = null;
+function toast(msg, bad) { const t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast show' + (bad ? ' bad' : ''); clearTimeout(TT); TT = setTimeout(() => { t.className = 'toast'; }, bad ? 6000 : 2600); }
+const two = (v) => v == null || v === '' ? '' : Number(v).toFixed(2);
+const field = (label, input) => el('div', { class: 'fld' }, el('span', { class: 'fl', text: label }), input);
+const sel = (name, opts, v) => el('select', { name }, opts.map(([k, t]) => el('option', { value: k, selected: k === v ? 'selected' : null, text: t })));
+const curSel = (name, v) => sel(name, (S.B.curs || []).map((c) => [c, c]), v);
+const coSel = (name, v) => sel(name, Object.keys(S.B.cos).map((k) => [k, S.B.cos[k].short]), v);
+const form = (onsubmit, ...kids) => el('form', { class: 'frm', onsubmit: (e) => { e.preventDefault(); onsubmit(Object.fromEntries(new FormData(e.target).entries()), e.target); } }, kids);
+const supList = () => el('datalist', { id: 'sups' }, (S.B.suppliers || []).map((s) => el('option', { value: s })));
+
+/* ---------- commission status of one booking ---------- */
+function stage(r) {
+  if (r.fee) return r.fee.received ? ['Fee received', 'green'] : ['Fee due', 'amber'];
+  if (!r.sup) return ['Not recorded', 'red'];
+  if (r.sup.received) return ['Received', 'green'];
+  if (r.inv.length) return ['Billed ' + r.inv[0].no, 'blue'];
+  if (r.agreed) return ['To bill', 'amber'];
+  if (r.conf && r.conf.st === 'changed') return ['To confirm again', 'red'];
+  if (r.conf && r.conf.st === 'query') return ['Supplier query', 'red'];
+  if (r.conf && r.conf.st === 'sent') return ['Waiting for supplier', 'blue'];
+  return ['To confirm', 'amber'];
+}
+
+/* ---------- overview ---------- */
+function vOverview() {
+  const T = S.B.totals, rec = Object.entries(T.receivable), got = Object.entries(T.receivedThisMonth), R = S.B.recon;
+  const ask = S.B.payables.filter((x) => x.status === 'requested' && x.due), pay = S.B.payables.filter((x) => x.status === 'approved');
+  const kpi = (n, l, cls, go) => el('button', { class: 'kpi ' + (cls || ''), type: 'button', onclick: () => go && setView(go) }, el('span', { text: l }), el('b', { text: n }));
+  return [head('Accounts', 'Money we are owed, money we owe, and what does not add up. Nothing here sends an email or makes a payment: people mark things sent and paid.', S.B.me.super ? el('button', { class: 'btn', type: 'button', onclick: () => setView('settings') }, ic('gear'), 'Settings') : null),
+    el('div', { class: 'kpis' },
+      kpi(rec.length ? rec.map(([c, v]) => amt(v, c)).join(' · ') : '0', 'Commission to collect', 't-blue', 'comm'),
+      kpi(got.length ? got.map(([c, v]) => amt(v, c)).join(' · ') : '0', 'Received this month', 't-green', 'comm'),
+      kpi(String(T.payables.approve), 'Payments to approve', T.payables.approve ? 't-amber' : '', 'pay'),
+      kpi(amt(T.payables.inr, 'INR'), 'Approved, to pay (' + T.payables.toPay + ')', 't-teal', 'pay'),
+      kpi(String(R.length), 'Things to check', R.some((x) => x.sev === 1) ? 't-red red' : 't-amber', 'recon')),
+    el('div', { class: 'cols even' },
+      el('section', { class: 'card' }, el('h3', null, ic('alert'), 'Check first'), R.length ? R.slice(0, 7).map(reconRow) : el('p', { class: 'empty', text: 'Everything adds up.' }), R.length > 7 ? el('button', { class: 'linkbtn', type: 'button', onclick: () => setView('recon'), text: 'See all ' + R.length }) : null),
+      el('section', { class: 'card' }, el('h3', null, ic('check'), 'Payments waiting for you'), !ask.length && !pay.length ? el('p', { class: 'empty', text: 'Nothing to approve or pay.' }) : null,
+        ask.slice(0, 5).map((x) => payRow(x, true)), pay.slice(0, 5).map((x) => payRow(x, true))))];
+}
+function head(t, sub, ...right) { return el('div', { class: 'vh' }, el('div', null, el('h1', { text: t }), sub ? el('p', { class: 'muted', text: sub }) : null), el('div', { class: 'vr' }, right)); }
+
+/* ---------- commission per booking ---------- */
+function vComm() {
+  const f = S.f, q = f.q.toLowerCase();
+  const rows = S.B.rows.filter((r) => { const s = stage(r)[0]; if (f.comm === 'none' && s !== 'Not recorded') return false; if (f.comm === 'bill' && s !== 'To bill') return false; if (f.comm === 'conf' && !/^To confirm/.test(s)) return false; if (f.comm === 'wait' && !/^(Waiting|Supplier query)/.test(s)) return false; if (f.comm === 'billed' && !/^Billed/.test(s)) return false; if (f.comm === 'got' && !/received/i.test(s)) return false; if (f.comm === 'fee' && !r.fee) return false;
+    if (f.sup && (r.sup ? r.sup.supplier : r.operator) !== f.sup) return false; return !q || [r.student, r.ref, r.property, r.operator, r.partner, r.city].join(' ').toLowerCase().includes(q); });
+  const chosen = S.B.rows.filter((r) => S.sel.has(r.id)), cnt = (k) => S.B.rows.filter((r) => { const s = stage(r)[0]; return k === 'none' ? s === 'Not recorded' : k === 'bill' ? s === 'To bill' : k === 'conf' ? /^To confirm/.test(s) : k === 'wait' ? /^(Waiting|Supplier query)/.test(s) : k === 'billed' ? /^Billed/.test(s) : k === 'got' ? /received/i.test(s) : k === 'fee' ? !!r.fee : true; }).length;
+  const chip = (k, t) => el('button', { class: 'chip sm' + (f.comm === k ? ' on' : ''), type: 'button', onclick: () => { f.comm = k; render(); } }, t, el('span', { class: 'cnt', text: String(cnt(k)) }));
+  return [head('Commission', 'Every confirmed booking and what the supplier owes us on it. Tick bookings from one supplier to bill them on one invoice.', chosen.length ? el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'inv', leads: chosen.map((r) => r.id) }; render(); } }, ic('file'), 'Make invoice (' + chosen.length + ')') : null),
+    el('div', { class: 'filters' }, chip('all', 'All'), chip('none', 'Not recorded'), chip('conf', 'To confirm'), chip('wait', 'With supplier'), chip('bill', 'To bill'), chip('billed', 'Billed'), chip('got', 'Received'), chip('fee', 'Booking fee'),
+      el('select', { class: 'fsel', 'aria-label': 'Supplier', onchange: (e) => { f.sup = e.target.value; render(); } }, el('option', { value: '', text: 'All suppliers' }), (S.B.suppliers || []).map((s) => el('option', { value: s, selected: f.sup === s ? 'selected' : null, text: s }))),
+      el('input', { class: 'fsearch', type: 'search', placeholder: 'Student, property, partner…', value: f.q, oninput: (e) => { f.q = e.target.value; clearTimeout(S.qt); S.qt = setTimeout(() => { render(); const i = document.querySelector('.fsearch'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); } })),
+    el('div', { class: 'tablewrap card flat' }, el('table', { class: 'load acc' },
+      el('thead', null, el('tr', null, el('th', { 'aria-label': 'Select' }), ['Student', 'Booked', 'Move-in', 'Commission', 'Company', 'PO', 'Status', 'Consultancy gets'].map((h) => el('th', { text: h })))),
+      el('tbody', null, rows.length ? rows.map((r) => { const st = stage(r), canPick = r.sup && r.agreed && !r.sup.received && !r.inv.length && !r.fee;
+        return el('tr', { class: 'click', onclick: (e) => { if (e.target.closest('input')) return; S.drawer = { kind: 'row', id: r.id }; render(); } },
+          el('td', null, canPick ? el('input', { type: 'checkbox', 'aria-label': 'Pick ' + r.student, checked: S.sel.has(r.id), onchange: (e) => { if (e.target.checked) S.sel.add(r.id); else S.sel.delete(r.id); render(); } }) : null),
+          el('td', null, el('b', { text: r.student }), el('div', { class: 'muted small', text: r.ref + (r.partner ? ' · ' + r.partner : ' · Not assigned') })),
+          el('td', null, el('span', { text: r.property }), el('div', { class: 'muted small', text: [r.operator, r.city].filter(Boolean).join(' · ') })),
+          el('td', { text: day(r.moveIn) }),
+          el('td', { class: 'b' }, r.fee ? amt(r.fee.amount, 'INR') + ' fee' : r.sup ? amt(r.sup.expected, r.sup.currency) : '—', r.sup && r.sup.received && r.sup.receivedAmt != null && r.sup.receivedAmt !== r.sup.expected ? el('div', { class: 'small red', text: 'got ' + amt(r.sup.receivedAmt, r.sup.currency) }) : null),
+          el('td', { class: 'small', text: coName(r.co) }),
+          el('td', { class: 'small', text: r.po.map((p) => p.no).join(', ') || '—' }),
+          el('td', null, pill(st[0], st[1]), r.dispute ? el('div', { style: { marginTop: '4px' } }, pill('Disputed', 'red')) : null, r.missing.length ? el('div', { class: r.sup && r.sup.received && !r.partner ? 'small muted' : 'small red', text: 'Missing: ' + r.missing.join(', ') }) : null),
+          el('td', { class: 'small' }, r.partner && (!r.payout || r.payout.amount == null) ? [r.payout && r.payout.local ? r.payout.local + ' ' : '', pill(r.payout && (r.payout.low || r.payout.needFx) ? 'IBR needed' : 'Needs weeks and rent', 'amber')] : r.payout ? [amt(r.payout.amount, 'INR'), r.payout.gst ? ' + GST ' : ' ', r.payout.paid ? pill('Paid', 'green') : r.payout.due ? pill('Due', 'amber') : pill('Not yet', '')] : '—'));
+      }) : el('tr', null, el('td', { colspan: '9', class: 'empty', text: 'No bookings match.' }))))), supList()];
+}
+function rowDrawer(r) {
+  const s = r.sup || {}, b = r, work = (e) => { const f = e.target.form, x = Number(f.elements.rate.value), y = Number(f.elements.share.value) || 100; if (x > 0 && b.value) f.elements.expected.value = two(b.value * x * y / 1e4); }; /* a new rate always gives a new amount */
+  return drawer(r.student + ' · ' + r.ref, [
+    el('div', { class: 'pass' }, el('b', { text: b.property }), el('span', { class: 'muted small', text: [b.operator, b.city, b.room].filter(Boolean).join(' · ') }),
+      el('span', { class: 'small', text: [b.moveIn ? 'Move-in ' + day(b.moveIn) : '', b.moveOut ? 'move-out ' + day(b.moveOut) : '', b.weeks ? b.weeks + ' weeks' : '', b.rent ? amt(b.rent, b.currency) + '/week' : '', b.bookRef ? 'Ref ' + b.bookRef : ''].filter(Boolean).join(' · ') }),
+      el('span', { class: 'small', text: b.value ? 'Contract value ' + amt(b.value, b.currency) : '' }), el('span', { class: 'small', text: b.partner ? 'Referred by ' + b.partner : 'Not assigned to anyone' })),
+    b.dispute ? el('div', { class: 'note amber', text: 'Marked Disputed by ' + b.dispute.by + '. ' + (b.dispute.note || '') }) : null,
+    b.note ? el('div', { class: 'note', text: b.note }) : null,
+    b.missing.length ? el('div', { class: 'note amber', text: 'Still missing: ' + b.missing.join(', ') + '. Add them on the student\'s booking.' }) : null,
+    steps(r),
+    b.fee ? el('div', { class: 'note' + (b.fee.received ? '' : ' amber'), text: 'No supplier commission on this booking: the student pays a booking fee of ' + amt(b.fee.amount, 'INR') + (b.fee.received ? ', received ' + day(b.fee.on) + '.' : ', not received yet. The rep records it on the student.') }) : null,
+    !b.fee ? el('section', null, el('h3', { text: 'Commission from the supplier' }),
+      form((v) => act('comm', { id: r.id, supplier: v.supplier, expected: v.expected, rate: v.rate, share: v.share, currency: v.currency, co: v.co, note: v.note }, 'Saved'),
+        el('div', { class: 'grid2' }, field('Supplier', el('input', { name: 'supplier', list: 'sups', value: s.supplier || r.operator || '', required: true })), field('Company that bills', coSel('co', r.co)),
+          field('Commission shown by the supplier (%)', el('input', { name: 'rate', oninput: work, type: 'number', step: '0.01', min: '0', max: '100', value: s.rate ? String(s.rate) : '' })), field('Our share of it (%)', el('input', { name: 'share', oninput: work, type: 'number', step: '0.01', min: '0', max: '100', value: s.share ? String(s.share) : '' })),
+          field('Commission expected', el('input', { name: 'expected', type: 'number', step: '0.01', min: '0', value: two(s.expected) })), field('Currency', curSel('currency', s.currency || r.currency))),
+        field('Note (only Accounts sees it)', el('input', { name: 'note', value: s.note || '' })), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', text: r.sup ? 'Save changes' : 'Save commission' }), r.sup ? el('span', { class: 'muted small', text: 'Last changed by ' + s.by }) : null)), supList()) : null,
+    !b.fee && r.sup && !r.sup.received && !r.inv.length ? confBox(r) : null, fileBox(r.id, r.files, S.B.tags.booking, 'Files for this booking'),
+    r.sup && (r.sup.received || (r.agreed && !r.inv.length)) ? el('section', null, el('h3', { text: 'Money in' }), r.sup.received
+      ? el('div', { class: 'note' }, 'Received ' + amt(r.sup.receivedAmt, r.sup.currency) + ' on ' + day(r.sup.receivedOn) + (r.sup.bankRef ? ' · ref ' + r.sup.bankRef : ''), el('div', { class: 'btns' }, el('button', { class: 'btn sm', type: 'button', onclick: () => act('commRecv', { id: r.id, undo: true }, 'Marked not received'), text: 'Undo' })))
+      : form((v) => act('commRecv', { id: r.id, amount: v.amount, date: v.date, ref: v.ref, fx: v.fx }, 'Marked received'),
+        el('div', { class: 'grid2' }, field('Amount received', el('input', { name: 'amount', type: 'number', step: '0.01', min: '0', value: two(r.sup.expected) })), field('Date', el('input', { name: 'date', type: 'date', value: S.B.today })), field('Bank ref / FIRA no.', el('input', { name: 'ref' })), r.payout && (r.payout.low || r.payout.kind === 'share') ? field('IBR: ₹ for 1 ' + r.sup.currency, el('input', { name: 'fx', type: 'number', step: '0.0001', min: '0' })) : null),
+        el('div', { class: 'btns' }, el('button', { class: 'btn', type: 'submit', text: 'Mark received' }), el('span', { class: 'muted small', text: 'Billed on an invoice? Record it on the invoice instead: every booking on it is marked.' })))) : null,
+    el('section', null, el('h3', { text: 'Linked' }), el('p', { class: 'small' }, 'PO: ', r.po.length ? r.po.map((p) => p.no + ' (' + amt(p.amount, p.currency) + ')').join(', ') : 'none'), el('p', { class: 'small' }, 'Invoice: ', r.inv.length ? r.inv.map((v) => el('button', { class: 'linkbtn', type: 'button', onclick: () => { S.drawer = { kind: 'inv', id: v.id }; render(); }, text: v.no + ' (' + v.status + ')' })) : 'none'),
+      r.payout && r.payout.low ? el('p', { class: 'small' }, 'Low-commission rule: we receive under £' + r.payout.low.limit + ', so the consultancy gets 50% of it or ' + amt(r.payout.low.chart, 'INR') + ', whichever is lower.') : null,
+      r.payout && r.sup && r.sup.received && (r.payout.kind === 'share' || r.payout.low) && !r.payout.paid ? form((v) => act('fx', { id: r.id, fx: v.fx }, 'Saved'), el('p', { class: 'small' }, (r.payout.local ? 'Consultancy gets ' + r.payout.local + '. ' : '') + 'Paid in ₹ at the interbank rate (IBR), plus GST.'), el('div', { class: 'inline' }, field('IBR: ₹ for 1 ' + r.sup.currency, el('input', { name: 'fx', type: 'number', step: '0.0001', min: '0', required: true, value: r.sup.fx ? String(r.sup.fx) : '' })), el('button', { class: 'btn', type: 'submit', text: 'Save IBR' }))) : null,
+      r.payout && r.payout.amount != null ? el('p', { class: 'small' }, 'Consultancy payout: ' + (r.payout.local ? r.payout.local + ' = ' : '') + amt(r.payout.amount, 'INR') + (r.payout.gst ? ' + ' + amt(r.payout.gst, 'INR') + ' GST = ' + amt(r.payout.total, 'INR') : r.payout.noGst ? ' (no GSTIN on file, GST not added)' : '') + ' · ', r.payout.paid ? 'paid' + (r.payout.ref ? ' (ref ' + r.payout.ref + ')' : '') : r.payout.approved ? 'approved, to pay' : r.payout.due ? 'due, waiting for approval' : 'not due until we are paid') : null)]);
+}
+
+/* where the booking is, start to finish */
+function steps(r) {
+  const paidUs = r.fee ? r.fee.received : !!(r.sup && r.sup.received), all = r.fee
+    ? [['Booked', true], ['Fee received', paidUs]] : [['Booked', true], ['Sent to supplier', !!(r.conf && r.conf.st !== 'changed') || r.agreed], ['Supplier confirmed', r.agreed], ['Invoiced', r.inv.some((v) => v.status !== 'draft')], ['Paid to us', paidUs]];
+  if (r.partner) all.push(['Partner paid', !!(r.payout && r.payout.paid)]);
+  return el('ol', { class: 'steps', 'aria-label': 'Progress' }, all.map(([t, on], i) => el('li', { class: on ? 'on' : '' }, el('i', { text: on ? '✓' : String(i + 1) }), el('span', { text: t }))));
+}
+/* the supplier's confirmation: a drafted email a person sends, then what they said */
+function confBox(r) {
+  const c = r.conf, has = (t) => r.files.some((f) => f.tag === t), ready = !r.missing.length && has('contract') && has('recording');
+  if (r.agreed) return el('section', null, el('h3', { text: 'Supplier confirmation' }), el('div', { class: 'note', text: c && c.st === 'confirmed' ? 'Confirmed at ' + amt(c.amount, r.sup.currency) + '. Recorded by ' + c.by + '.' : 'Covered by the supplier\'s PO.' }));
+  const open = !c || c.st === 'query' || c.st === 'changed';
+  return el('section', null, el('h3', { text: 'Supplier confirmation' }), c && c.st === 'query' ? el('div', { class: 'note amber', text: 'Queried: ' + c.note }) : c && c.st === 'changed' ? el('div', { class: 'note amber', text: 'The booking or the amount changed after it went to the supplier. Send it to them again.' }) : null,
+    open ? el('div', null, el('div', { class: 'checks' }, [['Rent and dates', !r.missing.length], ['Signed contract uploaded', has('contract')], ['Commission recording uploaded', has('recording')]].map(([t, ok]) => el('span', { class: ok ? 'ok' : '' }, (ok ? '✓ ' : '○ ') + t))),
+      r.mail ? el('details', { class: 'more' }, el('summary', { text: 'Email to send to ' + r.sup.supplier }), el('p', { class: 'small b', text: r.mail.subject }), el('pre', { class: 'mail', text: r.mail.body }), el('button', { class: 'btn sm', type: 'button', onclick: () => { navigator.clipboard.writeText(r.mail.subject + '\n\n' + r.mail.body).then(() => toast('Copied'), () => toast('Select the text and copy it.', true)); }, text: 'Copy email' })) : null,
+      el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'button', disabled: ready ? null : 'disabled', onclick: () => act('conf', { id: r.id, st: 'sent' }, 'Marked as sent'), text: 'I\'ve sent it' }), ready ? null : el('span', { class: 'muted small', text: 'Finish the list above first.' })))
+      : form((v) => act('conf', { id: r.id, st: v.st, amount: v.amount, note: v.note }, 'Saved'), el('p', { class: 'small muted', text: 'Sent by ' + c.by + '. What did they say?' }), el('div', { class: 'grid2' }, field('Reply', sel('st', [['confirmed', 'Confirmed'], ['query', 'They have a query']], 'confirmed')), field('Amount agreed (' + r.sup.currency + ')', el('input', { name: 'amount', type: 'number', step: '0.01', min: '0', value: two(r.sup.expected) }))), field('Note', el('input', { name: 'note' })), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', text: 'Save reply' }))));
+}
+function fileBox(id, list, tags, title) {
+  const pick = sel('tag', tags.map((t) => [t, TAG[t]]), tags[0]);
+  return el('section', null, el('h3', { text: title }), list.length ? list.map((f) => el('p', { class: 'small' }, pill(TAG[f.tag] || 'File', f.tag === 'recording' ? 'blue' : f.tag === 'contract' ? 'green' : ''), ' ', el('button', { class: 'linkbtn', type: 'button', onclick: async () => { const r = await call('poFileOpen', { id, file: f.id }); if (r.ok) window.open(r.data.url, '_blank', 'noopener'); else toast(r.error, true); }, text: f.name }), ' · ' + f.by)) : el('p', { class: 'muted small', text: 'Nothing uploaded yet.' }),
+    el('div', { class: 'inline' }, pick, el('label', { class: 'btn sm' }, ic('up'), 'Upload', el('input', { type: 'file', accept: 'application/pdf,image/*,video/*', style: { display: 'none' }, onchange: (e) => upload({ id }, e.target.files[0], pick.value) }))));
+}
+
+/* ---------- consultancies: contract details, papers, and what each is owed ---------- */
+function vCons() {
+  const L = S.B.partners;
+  return [head('Consultancies', 'Contract details and papers for each consultancy, and what we owe them. Add the GST certificate, PAN and other documents when you close one.'),
+    el('div', { class: 'tablewrap card flat' }, el('table', { class: 'load acc' }, el('thead', null, el('tr', null, ['Consultancy', 'Terms', 'Bookings', 'Not due yet', 'Due now', 'Paid', 'Documents'].map((h) => el('th', { text: h })))),
+      el('tbody', null, L.map((p) => el('tr', { class: 'click', onclick: () => { S.drawer = { kind: 'cons', id: p.id }; render(); } }, el('td', null, el('b', { text: p.name }), el('div', { class: 'muted small', text: p.legal && p.legal !== p.name ? p.legal : '' })),
+        el('td', { class: 'small', text: p.revShare ? p.revShare + '% share' : 'Plan ' + p.plan + ' · ' + p.feeShare + '% of fees' }), el('td', null, String(p.bookings), p.waiting && !p.revShare ? el('div', { class: 'small red', text: p.waiting + ' need rent and weeks' }) : null),
+        el('td', { text: amt(p.notDue, 'INR') }), el('td', { class: 'b', text: amt(p.due, 'INR') }), el('td', { text: amt(p.paid, 'INR') }), el('td', null, pill(p.files.length ? p.files.length + (p.files.length === 1 ? ' file' : ' files') : 'None', p.files.length ? 'green' : 'amber')))))))];
+}
+function consDrawer(p) {
+  return drawer(p.name, [el('div', { class: 'pass' }, [['Legal name', p.legal], ['Address', p.addr], ['GSTIN', p.gst], ['PAN', p.pan], ['Agreement no.', p.contractNo], ['Signed on', day(p.signedOn)]].map(([k, v]) => el('span', { class: 'small' }, el('b', { text: k + ': ' }), v || 'not added'))),
+    el('div', { class: 'note', text: p.revShare ? 'Gets ' + p.revShare + '% of what we receive. Paid in ₹ at the interbank rate (IBR), plus GST.' : 'Paid in ₹ on Plan ' + p.plan + ', and ' + p.feeShare + '% of booking fees, plus GST.' + (p.lowRule ? ' Low-commission bookings: 50% of what we receive, or the plan rate, whichever is lower.' : '') }), fileBox(p.id, p.files, S.B.tags.partner, 'Documents')]);
+}
+
+/* ---------- invoices ---------- */
+const INV_ST = { draft: ['Draft', ''], sent: ['Sent', 'blue'], part: ['Part paid', 'amber'], paid: ['Paid', 'green'], void: ['Void', 'muted'] };
+function vInv() {
+  const f = S.f, list = S.B.invoices.filter((v) => f.inv === 'all' || (f.inv === 'open' ? ['draft', 'sent', 'part'].includes(v.status) : v.status === f.inv));
+  const paid = (v) => (v.paid || []).reduce((n, x) => n + x.amount, 0);
+  return [head('Invoices', 'Numbered per company and financial year (SML/2026-27/001). Print or save as PDF and send it yourself; then mark it sent.', el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'inv', leads: [] }; render(); } }, ic('plus'), 'New invoice')),
+    el('div', { class: 'filters' }, [['open', 'Open'], ['draft', 'Drafts'], ['sent', 'Sent'], ['paid', 'Paid'], ['void', 'Void'], ['all', 'All']].map(([k, t]) => el('button', { class: 'chip sm' + (f.inv === k ? ' on' : ''), type: 'button', onclick: () => { f.inv = k; render(); }, text: t }))),
+    el('div', { class: 'tablewrap card flat' }, el('table', { class: 'load acc' }, el('thead', null, el('tr', null, ['Invoice', 'To', 'Company', 'Date', 'Due', 'Total', 'Received', 'Status'].map((h) => el('th', { text: h })))),
+      el('tbody', null, list.length ? list.map((v) => el('tr', { class: 'click', onclick: () => { S.drawer = { kind: 'inv', id: v.id }; render(); } },
+        el('td', { class: 'b', text: v.no }), el('td', null, v.to, el('div', { class: 'muted small', text: v.lines.length + (v.lines.length === 1 ? ' line' : ' lines') + (v.poNo ? ' · PO ' + v.poNo : '') })), el('td', { class: 'small', text: coName(v.co) }),
+        el('td', { text: day(v.date) }), el('td', { class: v.status === 'sent' && v.due < S.B.today ? 'red b' : '', text: day(v.due) }), el('td', { class: 'b', text: amt(v.total, v.currency) }), el('td', { text: paid(v) ? amt(paid(v), v.currency) : '' }), el('td', null, pill(INV_ST[v.status][0], INV_ST[v.status][1]))))
+        : el('tr', null, el('td', { colspan: '8', class: 'empty', text: 'No invoices here yet. Tick bookings under Commission to bill them.' })))))];
+}
+function invDrawer(v) {
+  const paid = (v.paid || []).reduce((n, x) => n + x.amount, 0), left = Math.round((v.total - paid) * 100) / 100;
+  return drawer(v.no + ' · ' + v.to, [
+    el('div', { class: 'btns' }, pill(INV_ST[v.status][0], INV_ST[v.status][1]), el('button', { class: 'btn sm', type: 'button', onclick: () => printInv(v) }, ic('print'), 'Print or save as PDF')),
+    v.status === 'draft' ? form((vv, f) => act('invEdit', { id: v.id, to: vv.to, toAddr: vv.toAddr, poNo: vv.poNo, due: vv.due, note: vv.note, amounts: [...f.querySelectorAll('[name^=line]')].map((i) => i.value) }, 'Draft saved'),
+      el('div', { class: 'grid2' }, field('To', el('input', { name: 'to', value: v.to })), field('PO number', el('input', { name: 'poNo', value: v.poNo || '' }))), field('Their address', el('textarea', { name: 'toAddr', rows: '2', value: v.toAddr || '' })),
+      el('div', { class: 'lines' }, v.lines.map((x, i) => el('div', { class: 'lrow' }, el('span', { class: 'small', text: x.desc }), el('input', { name: 'line' + i, type: 'number', step: '0.01', min: '0', value: two(x.amount), 'aria-label': 'Amount for line ' + (i + 1) })))),
+      el('div', { class: 'grid2' }, field('Due', el('input', { name: 'due', type: 'date', value: v.due })), field('Note on the invoice', el('input', { name: 'note', value: v.note || '' }))),
+      el('div', { class: 'btns' }, el('button', { class: 'btn', type: 'submit', text: 'Save draft' }), el('button', { class: 'btn primary', type: 'button', onclick: () => { if (confirm('Mark ' + v.no + ' as sent? It can no longer be changed after this. Send it yourself from your email.')) act('invSent', { id: v.id }, 'Marked as sent'); } }, ic('send'), 'Mark as sent')))
+      : el('div', null, el('table', { class: 'load' }, el('tbody', null, v.lines.map((x) => el('tr', null, el('td', { class: 'small', text: x.desc }), el('td', { class: 'b', text: amt(x.amount, v.currency) }))), el('tr', null, el('td', { class: 'b', text: 'Total' }), el('td', { class: 'b', text: amt(v.total, v.currency) }))))),
+    (v.status === 'sent' || v.status === 'part') ? el('section', null, el('h3', { text: 'Money in' }), form((vv) => act('invPaid', { id: v.id, amount: vv.amount, date: vv.date, ref: vv.ref, final: vv.final === 'on' }, 'Recorded'),
+      el('div', { class: 'grid2' }, field('Amount received (' + v.currency + ')', el('input', { name: 'amount', type: 'number', step: '0.01', min: '0', value: two(left) })), field('Date', el('input', { name: 'date', type: 'date', value: S.B.today })), field('Bank ref / FIRA no.', el('input', { name: 'ref' }))),
+      el('label', { class: 'tog' }, el('input', { type: 'checkbox', name: 'final' }), el('span', { text: 'This is all they will pay (close the invoice even if short)' })),
+      el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', text: 'Record money in' })))) : null,
+    (v.paid || []).length ? el('section', null, el('h3', { text: 'Received' }), v.paid.map((x) => el('p', { class: 'small', text: day(x.on) + ': ' + amt(x.amount, v.currency) + (x.ref ? ' · ref ' + x.ref : '') + ' · ' + x.by }))) : null,
+    v.status !== 'void' && !(v.paid || []).length ? el('details', { class: 'more' }, el('summary', { text: 'Void this invoice' }), form((vv) => act('invVoid', { id: v.id, why: vv.why }, 'Voided'), field('Why', el('input', { name: 'why', required: true })), el('div', { class: 'btns' }, el('button', { class: 'btn danger sm', type: 'submit', text: 'Void ' + v.no })))) : null,
+    v.why ? el('p', { class: 'small muted', text: 'Void: ' + v.why }) : null,
+    el('details', { class: 'hist' }, el('summary', { text: 'History' }), (v.hist || []).map((h) => el('p', { class: 'small', text: new Date(h.t).toLocaleString('en-GB') + ' · ' + h.by + ': ' + h.text })))]);
+}
+function invModal(m) {
+  const rows = S.B.rows.filter((r) => m.leads.includes(r.id)), sup = rows[0] && rows[0].sup, cur = sup ? sup.currency : 'GBP', co = rows[0] ? rows[0].co : 'sml';
+  const last = sup && S.B.invoices.find((v) => v.lines.some((x) => { const q = S.B.rows.find((r) => r.id === x.lead); return q && q.sup && q.sup.supplier === sup.supplier; })); /* the name and address we used for this supplier last time */
+  const mixed = rows.some((r) => r.sup.supplier !== sup.supplier || r.sup.currency !== cur || r.co !== co);
+  return box('New invoice', [
+    mixed ? el('div', { class: 'note amber', text: 'These bookings are from more than one supplier, currency or company. An invoice goes to one supplier in one currency from one company: untick the others.' }) : null,
+    form((v, f) => {
+      const lines = rows.length ? rows.map((r) => ({ lead: r.id })) : [...f.querySelectorAll('.free')].map((x) => ({ desc: x.querySelector('[name=fd]').value, amount: x.querySelector('[name=fa]').value })).filter((x) => x.desc || x.amount);
+      act('invNew', { co: v.co, to: v.to, toAddr: v.toAddr, currency: v.currency, poNo: v.poNo, date: v.date, dueDays: v.dueDays, note: v.note, lines }, 'Draft made').then((d) => { if (d) { S.sel.clear(); S.modal = null; S.view = 'inv'; S.drawer = { kind: 'inv', id: d.id }; render(); } });
+    },
+      el('div', { class: 'grid2' }, field('Company that bills', coSel('co', co)), field('To', el('input', { name: 'to', list: 'sups', value: last ? last.to : sup ? sup.supplier : '', required: true })), field('Currency', curSel('currency', cur)), field('Their PO number', el('input', { name: 'poNo', value: (rows[0] && rows[0].po[0] && rows[0].po[0].no) || '' })),
+        field('Invoice date', el('input', { name: 'date', type: 'date', value: S.B.today })), field('Days to pay', el('input', { name: 'dueDays', type: 'number', min: '0', max: '120', value: String(S.B.settings.due) }))),
+      field('Their address (on the invoice)', el('textarea', { name: 'toAddr', rows: '2', value: last ? last.toAddr || '' : '' })),
+      rows.length ? el('div', { class: 'lines' }, rows.map((r) => el('div', { class: 'lrow' }, el('span', { class: 'small', text: r.student + ' · ' + r.property + (r.moveIn ? ' · ' + day(r.moveIn) : '') }), el('b', { text: amt(r.sup.expected, r.sup.currency) }))))
+        : el('div', { class: 'lines' }, [0, 1, 2].map(() => el('div', { class: 'lrow free' }, el('input', { name: 'fd', placeholder: 'What for' }), el('input', { name: 'fa', type: 'number', step: '0.01', min: '0', placeholder: 'Amount' })))),
+      field('Note on the invoice (optional)', el('input', { name: 'note' })),
+      el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', disabled: mixed ? 'disabled' : null, text: 'Make draft' }), el('button', { class: 'btn ghost', type: 'button', onclick: () => { S.modal = null; render(); }, text: 'Cancel' }), el('span', { class: 'muted small', text: 'The number is given now. Nothing is sent.' }))), supList()]);
+}
+/* the invoice as a page to print or save as PDF; company details from the Company Facts sheet, payment details from Settings */
+function printInv(v) {
+  const co = S.B.cos[v.co] || {}, pay = (S.B.settings.pay || {})[v.co] || '', w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to print the invoice.', true); return; }
+  const e = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + e(v.no) + '</title><style>body{font:14px/1.45 Lato,Arial,sans-serif;color:#1D2939;margin:40px auto;max-width:760px;padding:0 24px}h1{font:600 28px Poppins,Arial,sans-serif;margin:0 0 4px;letter-spacing:.04em}.top{display:flex;justify-content:space-between;gap:24px;border-bottom:3px solid #0066CC;padding-bottom:16px}.muted{color:#667085}.two{display:flex;justify-content:space-between;gap:24px;margin:22px 0}table{width:100%;border-collapse:collapse;margin-top:8px}th{text-align:left;font-size:12px;color:#667085;border-bottom:1px solid #D0D5DD;padding:8px}td{padding:10px 8px;border-bottom:1px solid #EAECF0;vertical-align:top}td.r,th.r{text-align:right}.tot td{font-weight:700;font-size:16px;border-bottom:0}.box{background:#F4F6F8;border-radius:8px;padding:12px 14px;margin-top:20px;white-space:pre-wrap}@media print{body{margin:0}}</style></head><body>' +
+    '<div class="top"><div><b style="font-size:17px">' + e(co.name) + '</b><div class="muted">' + e(co.addr) + '</div><div class="muted" style="font-size:12px">' + e(co.tax) + '</div></div><div style="text-align:right"><h1>INVOICE</h1><div><b>' + e(v.no) + '</b></div><div class="muted">Date ' + e(day(v.date)) + '</div><div class="muted">Due ' + e(day(v.due)) + '</div></div></div>' +
+    '<div class="two"><div><div class="muted" style="font-size:12px">BILL TO</div><b>' + e(v.to) + '</b><div style="white-space:pre-wrap">' + e(v.toAddr) + '</div></div><div style="text-align:right">' + (v.poNo ? '<div class="muted" style="font-size:12px">YOUR PO</div><b>' + e(v.poNo) + '</b>' : '') + '</div></div>' +
+    '<table><thead><tr><th>Description</th><th class="r">Amount (' + e(v.currency) + ')</th></tr></thead><tbody>' + v.lines.map((x) => '<tr><td>' + e(x.desc) + '</td><td class="r">' + e(amt(x.amount, v.currency)) + '</td></tr>').join('') + '<tr class="tot"><td class="r">Total</td><td class="r">' + e(amt(v.total, v.currency)) + '</td></tr></tbody></table>' +
+    (v.note ? '<p>' + e(v.note) + '</p>' : '') + (pay ? '<div class="box"><b>Payment details</b>\n' + e(pay) + '</div>' : '<div class="box muted">Payment details: add them for ' + e(co.short) + ' in Accounts › Settings.</div>') +
+    '<p class="muted" style="margin-top:28px;font-size:12px">' + e(co.name) + ' · ' + e(v.no) + '</p><script>setTimeout(function(){window.print()},300)<\/script></body></html>');
+  w.document.close();
+}
+
+/* ---------- POs ---------- */
+function vPo() {
+  return [head('Purchase orders', 'POs suppliers send before they pay. Link each to its bookings; the amount is checked against the commission recorded.', el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'po' }; render(); } }, ic('plus'), 'Add PO')),
+    el('div', { class: 'tablewrap card flat' }, el('table', { class: 'load acc' }, el('thead', null, el('tr', null, ['PO', 'Supplier', 'Date', 'Amount', 'Bookings', 'Files'].map((h) => el('th', { text: h })))),
+      el('tbody', null, S.B.pos.length ? S.B.pos.map((p) => el('tr', { class: 'click', onclick: () => { S.modal = { kind: 'po', id: p.id }; render(); } }, el('td', { class: 'b', text: p.no }), el('td', { text: p.supplier }), el('td', { text: day(p.date) }), el('td', { class: 'b', text: amt(p.amount, p.currency) }),
+        el('td', { class: 'small', text: (p.leads || []).map((id) => (S.B.rows.find((r) => r.id === id) || {}).student || id).join(', ') || '—' }), el('td', null, (p.files || []).length ? pill((p.files.length) + (p.files.length === 1 ? ' file' : ' files'), 'green') : pill('No file', 'amber'))))
+        : el('tr', null, el('td', { colspan: '6', class: 'empty', text: 'No POs saved yet.' })))))];
+}
+function poModal(m) {
+  const p = m.id ? S.B.pos.find((x) => x.id === m.id) : null, pick = new Set(p ? p.leads : []);
+  const cands = S.B.rows.filter((r) => !r.fee);
+  return box(p ? 'PO ' + p.no : 'Add a PO', [
+    form((v, f) => act('poSave', { id: p ? p.id : undefined, supplier: v.supplier, no: v.no, date: v.date, amount: v.amount, currency: v.currency, note: v.note, leads: [...f.querySelectorAll('[name=pl]:checked')].map((i) => i.value) }, 'PO saved').then((d) => { if (d) { S.modal = { kind: 'po', id: d.id }; render(); } }),
+      el('div', { class: 'grid2' }, field('Supplier', el('input', { name: 'supplier', list: 'sups', value: p ? p.supplier : '', required: true })), field('PO number', el('input', { name: 'no', value: p ? p.no : '', required: true })),
+        field('PO date', el('input', { name: 'date', type: 'date', value: p ? p.date : S.B.today })), field('Amount', el('div', { class: 'inline' }, el('input', { name: 'amount', type: 'number', step: '0.01', min: '0', value: p ? String(p.amount) : '', required: true }), curSel('currency', p ? p.currency : 'GBP')))),
+      el('span', { class: 'fl', text: 'Bookings this PO covers' }), el('div', { class: 'picklist' }, cands.length ? cands.map((r) => el('label', { class: 'tog' }, el('input', { type: 'checkbox', name: 'pl', value: r.id, checked: pick.has(r.id) }), el('span', null, el('b', { text: r.student }), ' · ' + r.property + (r.sup ? ' · ' + amt(r.sup.expected, r.sup.currency) + ' from ' + r.sup.supplier : ' · no commission recorded')))) : el('p', { class: 'empty', text: 'No confirmed bookings yet.' })),
+      field('Note', el('input', { name: 'note', value: p ? p.note || '' : '' })),
+      el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', text: p ? 'Save PO' : 'Add PO' }), el('button', { class: 'btn ghost', type: 'button', onclick: () => { S.modal = null; render(); }, text: 'Close' }),
+        p ? el('button', { class: 'btn danger sm', type: 'button', onclick: () => { if (confirm('Delete PO ' + p.no + '?')) act('poDel', { id: p.id }, 'PO deleted').then((d) => { if (d) { S.modal = null; render(); } }); }, text: 'Delete' }) : null)), supList(),
+    p ? el('section', null, el('h3', { text: 'PO files' }), (p.files || []).map((f) => el('p', { class: 'small' }, el('button', { class: 'linkbtn', type: 'button', onclick: async () => { const r = await call('poFileOpen', { id: p.id, file: f.id }); if (r.ok) window.open(r.data.url, '_blank', 'noopener'); else toast(r.error, true); }, text: f.name }), ' · ' + f.by)),
+      el('label', { class: 'btn sm' }, ic('up'), 'Upload the PO (PDF or photo)', el('input', { type: 'file', accept: 'application/pdf,image/*', style: { display: 'none' }, onchange: (e) => upload(p, e.target.files[0]) }))) : el('p', { class: 'muted small', text: 'Save the PO first, then upload its file.' })]);
+}
+async function upload(p, f, tag) {
+  if (!f) return; const st = await call('poFileStart', { id: p.id, tag, name: f.name, type: f.type, size: f.size }); if (!st.ok) { toast(st.error, true); return; }
+  let put = null; try { put = await fetch(st.data.url, { method: 'PUT', headers: { 'Content-Type': f.type, 'x-upsert': 'false', 'cache-control': 'max-age=3600' }, body: f, credentials: 'omit' }); } catch (e) { put = null; }
+  if (!put || !put.ok) { toast('The upload did not go through. Check your connection and try again.', true); return; }
+  const d = await call('poFileDone', { ticket: st.data.ticket }); if (!d.ok) { toast(d.error, true); return; } await load(); toast('Uploaded ' + f.name);
+}
+
+/* ---------- payments ---------- */
+const PAY_ST = { requested: ['To approve', 'amber'], approved: ['Approved, to pay', 'blue'], paid: ['Paid', 'green'], rejected: ['Not approved', ''] };
+function vPay() {
+  const f = S.f, all = S.B.payables, list = all.filter((x) => x.status === f.pay && (f.pay !== 'requested' || x.due)), later = all.filter((x) => x.status === 'requested' && !x.due);
+  return [head('Payments', 'Consultancy payouts appear here by themselves once we have been paid on the booking. Anything else to pay, someone asks for here. One person asks, another approves, then it is paid from the bank and marked paid.', el('button', { class: 'btn primary', type: 'button', onclick: () => { S.modal = { kind: 'pay' }; render(); } }, ic('plus'), 'Ask to pay')),
+    el('div', { class: 'filters' }, Object.keys(PAY_ST).map((k) => el('button', { class: 'chip sm' + (f.pay === k ? ' on' : ''), type: 'button', onclick: () => { f.pay = k; render(); } }, PAY_ST[k][0], el('span', { class: 'cnt', text: String(all.filter((x) => x.status === k && (k !== 'requested' || x.due)).length) })))),
+    el('div', { class: 'list' }, list.length ? list.map((x) => payRow(x)) : el('p', { class: 'empty', style: { padding: '14px' }, text: 'Nothing here.' })),
+    f.pay === 'requested' && later.length ? el('section', { class: 'sec', style: { marginTop: '20px' } }, el('h3', { text: 'Not due yet (we have not been paid on these bookings)' }), el('div', { class: 'list' }, later.map((x) => payRow(x)))) : null];
+}
+function payRow(x, compact) {
+  const me = S.B.me, btns = [];
+  if (x.needFx && x.due) btns.push(el('button', { class: 'btn sm primary', type: 'button', onclick: () => { S.view = 'comm'; S.drawer = { kind: 'row', id: x.lead }; render(); }, text: 'Add IBR' }));
+  const disp = x.lead && (S.B.rows.find((r) => r.id === x.lead) || {}).dispute; if (disp && x.status === 'requested') btns.push(pill('Disputed: on hold', 'red'));
+  if (x.status === 'requested' && !disp && !x.needFx && (x.due || me.super)) btns.push(el('button', { class: 'btn sm primary', type: 'button', onclick: () => act('payApprove', { id: x.id }, 'Approved'), text: x.due ? 'Approve' : 'Approve early' }), el('button', { class: 'btn sm', type: 'button', onclick: () => { const why = prompt('Why not approve?'); if (why != null) act('payReject', { id: x.id, why }, 'Not approved'); }, text: 'Don\'t approve' }));
+  if (x.status === 'approved') btns.push(el('button', { class: 'btn sm primary', type: 'button', onclick: () => { S.modal = { kind: 'paid', id: x.id }; render(); }, text: 'Mark paid' }));
+  if (x.status === 'paid' && me.super && !compact) btns.push(el('button', { class: 'btn sm ghost', type: 'button', onclick: () => { if (confirm('Mark this payment as not paid?')) act('payUndo', { id: x.id }, 'Undone'); }, text: 'Undo' }));
+  return el('div', { class: 'row' }, el('div', { class: 'body' }, el('span', { class: 'tt', text: x.to + ' · ' + (x.needFx ? x.local + ' (IBR needed)' : amt(x.amount, x.currency)) }), el('div', { class: 'meta' }, x.status === 'requested' && !x.due ? pill('Not due yet', '') : pill(PAY_ST[x.status][0], PAY_ST[x.status][1]), x.kind === 'payout' ? pill('Consultancy payout', 'blue') : null, el('span', { class: 'small muted', text: x.why }), x.gst ? el('span', { class: 'small muted', text: amt(x.net, 'INR') + ' + ' + amt(x.gst, 'INR') + ' GST' }) : x.noGst ? pill('No GSTIN on file, GST not added', 'amber') : null, x.fx && x.local ? el('span', { class: 'small muted', text: x.local + ' at IBR ' + x.fx }) : null,
+    x.due && x.due !== true ? el('span', { class: 'small muted', text: 'due ' + day(x.due) }) : null, x.apprBy ? el('span', { class: 'small muted', text: 'approved by ' + x.apprBy }) : null, x.paidOn ? el('span', { class: 'small muted', text: 'paid ' + day(x.paidOn) + (x.ref ? ' · ' + x.ref : '') }) : null, x.reqBy && x.kind !== 'payout' ? el('span', { class: 'small muted', text: 'asked by ' + x.reqBy }) : null)), el('div', { class: 'btns' }, btns));
+}
+function payModal() {
+  return box('Ask to pay', [form((v) => act('payNew', v, 'Sent for approval').then((d) => { if (d) { S.modal = null; S.f.pay = 'requested'; render(); } }),
+    el('div', { class: 'grid2' }, field('Pay who', el('input', { name: 'to', required: true })), field('Amount', el('div', { class: 'inline' }, el('input', { name: 'amount', type: 'number', step: '0.01', min: '0', required: true }), curSel('currency', 'INR')))),
+    field('What for', el('input', { name: 'why', required: true, placeholder: 'e.g. SP Jain referral fee, Dec intake' })), field('Pay by (optional)', el('input', { name: 'due', type: 'date' })),
+    el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', text: 'Send for approval' }), el('button', { class: 'btn ghost', type: 'button', onclick: () => { S.modal = null; render(); }, text: 'Cancel' }), el('span', { class: 'muted small', text: 'Someone other than you approves it.' })))]);
+}
+function paidModal(m) {
+  const x = S.B.payables.find((y) => y.id === m.id) || {};
+  return box('Mark paid', [el('p', { text: x.to + ' · ' + amt(x.amount, x.currency) }), el('p', { class: 'muted small', text: 'Pay it from the bank first. This only records that it was paid; nobody is emailed.' }),
+    form((v) => act('payPaid', { id: m.id, date: v.date, ref: v.ref }, 'Marked paid').then((d) => { if (d) { S.modal = null; render(); } }),
+      el('div', { class: 'grid2' }, field('Paid on', el('input', { name: 'date', type: 'date', value: S.B.today })), field('UTR / bank ref', el('input', { name: 'ref', required: true }))),
+      el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', text: 'Mark paid' }), el('button', { class: 'btn ghost', type: 'button', onclick: () => { S.modal = null; render(); }, text: 'Cancel' })))]);
+}
+
+/* ---------- reconcile ---------- */
+const SEV = { 1: ['Fix now', 'red'], 2: ['Check', 'amber'], 3: ['Note', ''] };
+function reconRow(x) {
+  const open = () => { if (x.ref.lead) { S.view = 'comm'; S.drawer = { kind: 'row', id: x.ref.lead }; } else if (x.ref.inv) { S.view = 'inv'; S.drawer = { kind: 'inv', id: x.ref.inv }; } else if (x.ref.po) { S.view = 'po'; S.modal = { kind: 'po', id: x.ref.po }; } else if (x.ref.pay) { S.view = 'pay'; S.f.pay = 'approved'; } render(); };
+  return el('div', { class: 'rrow' }, pill(SEV[x.sev][0], SEV[x.sev][1]), el('span', { class: 'small', text: x.text }), el('span', null, el('button', { class: 'linkbtn', type: 'button', onclick: open, text: 'Open' }), S.view === 'recon' ? el('button', { class: 'linkbtn', type: 'button', style: { marginLeft: '10px' }, onclick: () => { S.modal = { kind: 'close', x }; render(); }, text: 'Settle' }) : null));
+}
+function vRecon() {
+  const R = S.B.recon, V = S.B.vendors.filter((v) => !S.f.sup || v.supplier === S.f.sup), C = S.B.closed || [], gap = () => false;
+  const cell = (v, val, low) => el('td', { class: low ? 'red b' : 'b', text: amt(val, v.currency) });
+  const table = el('div', { class: 'tablewrap card flat', style: { marginBottom: '18px' } }, el('table', { class: 'load acc' }, el('thead', null, el('tr', null, ['Supplier', 'Bookings', 'Expected', 'Confirmed', 'Invoiced', 'Received', 'Still to come'].map((h) => el('th', { text: h })))), el('tbody', null, V.map((v) => el('tr', { class: 'click', onclick: () => { S.f.sup = v.supplier; S.f.comm = 'all'; setView('comm'); } }, el('td', null, el('b', { text: v.supplier }), el('div', { class: 'muted small', text: v.kind === 'fee' ? 'Platform fee paid by the student' : 'Commission in ' + v.currency })), el('td', null, String(v.bookings), v.unknown ? el('div', { class: 'small red', text: v.unknown + ' without an amount' }) : null), cell(v, v.expected), v.kind === 'fee' ? el('td', { class: 'muted', text: 'not needed' }) : cell(v, v.agreed, gap(v.expected, v.agreed)), v.kind === 'fee' ? el('td', { class: 'muted', text: 'not needed' }) : cell(v, v.invoiced, gap(v.agreed, v.invoiced)), cell(v, v.received), el('td', { class: 'b', text: amt(v.left, v.currency) }))))));
+  return [head('Reconcile', 'Bookings, commission, POs, invoices and payments checked against each other. Each line clears by itself once it is fixed, or settle it with a reason.', el('select', { class: 'fsel', 'aria-label': 'Supplier', onchange: (e) => { S.f.sup = e.target.value; render(); } }, el('option', { value: '', text: 'All suppliers' }), S.B.vendors.map((v) => v.supplier).filter((x, i, a) => a.indexOf(x) === i).map((x) => el('option', { value: x, selected: S.f.sup === x ? 'selected' : null, text: x })))), table, el('h3', { text: 'To check' }),
+    el('div', { class: 'card' }, R.length ? R.map(reconRow) : el('p', { class: 'empty', text: 'Everything adds up.' })),
+    C.length ? el('section', { class: 'sec', style: { marginTop: '18px' } }, el('h3', { text: 'Settled' }), el('div', { class: 'card' }, C.map((c) => el('div', { class: 'rrow' }, pill(c.how, ''), el('span', { class: 'small', text: c.text + ' ' + c.how + ' by ' + c.by + ': ' + c.why }), el('button', { class: 'linkbtn', type: 'button', onclick: () => act('flagOpen', { key: c.key }, 'Reopened'), text: 'Reopen' }))))) : null];
+}
+
+function closeModal(m) {
+  return box('Settle this line', [el('p', { class: 'small', text: m.x.text }), form((v) => act('flagClose', { key: m.x.key, how: v.how, why: v.why }, 'Settled').then((d) => { if (d) { S.modal = null; render(); } }), field('How', sel('how', [['Fixed', 'Fixed'], ['Disputed', 'Disputed'], ['Written off', 'Written off']], 'Fixed')), field('Reason', el('input', { name: 'why', required: true })), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', text: 'Settle' }), el('button', { class: 'btn ghost', type: 'button', onclick: () => { S.modal = null; render(); }, text: 'Cancel' })))]);
+}
+
+/* ---------- settings (super admin) ---------- */
+function vSettings() {
+  if (!S.B.me.super) return [head('Settings'), el('p', { class: 'muted', text: 'Only the super admin changes these.' })];
+  const st = S.B.settings;
+  return [head('Accounts settings', 'Payment details go on every invoice from that company. Bank details stay here and on the invoices only.'),
+    el('div', { class: 'cols even' },
+      el('section', { class: 'card' }, el('h3', { text: 'Invoices' }), form((v) => act('settings', { due: v.due, pay: Object.fromEntries(Object.keys(S.B.cos).map((k) => [k, v['pay_' + k] || ''])) }, 'Saved'),
+        field('Days to pay (default)', el('input', { name: 'due', type: 'number', min: '0', max: '120', value: String(st.due) })),
+        Object.keys(S.B.cos).map((k) => field('Payment details: ' + S.B.cos[k].short, el('textarea', { name: 'pay_' + k, rows: '3', value: (st.pay || {})[k] || '', placeholder: 'Bank name, account name, account no., IFSC / SWIFT' }))),
+        el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', text: 'Save' })))),
+      el('section', { class: 'card' }, el('h3', { text: 'Who has Accounts' }), el('p', { class: 'muted small', text: 'You always do. Give someone the Accountant role in Team, or tick them here to add Accounts to what they already do.' }),
+        S.B.people.map((p) => el('label', { class: 'tog' }, el('input', { type: 'checkbox', checked: p.accounts, disabled: p.role === 'accounts' ? 'disabled' : null, onchange: (e) => act('settings', { person: p.id, on: e.target.checked }, e.target.checked ? 'Accounts given to ' + p.name : 'Accounts removed from ' + p.name) }), el('span', { text: p.name + (p.role === 'accounts' ? ' (Accountant role)' : '') })))))];
+}
+
+/* ---------- frame ---------- */
+function drawer(title, kids) { return el('div', { class: 'scrim', onclick: (e) => { if (e.target.classList.contains('scrim')) { S.drawer = null; render(); } } }, el('aside', { class: 'drawer', role: 'dialog', 'aria-label': title }, el('div', { class: 'dh' }, el('h2', { text: title }), el('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: () => { S.drawer = null; render(); } }, ic('x'))), kids)); }
+function box(title, kids) { return el('div', { class: 'scrim top', onclick: (e) => { if (e.target.classList.contains('scrim')) { S.modal = null; render(); } } }, el('div', { class: 'box', role: 'dialog', 'aria-label': title }, el('div', { class: 'dh' }, el('h2', { text: title }), el('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: () => { S.modal = null; render(); } }, ic('x'))), kids)); }
+function setView(v) { S.view = v; S.drawer = null; S.modal = null; render(); window.scrollTo(0, 0); }
+function render() {
+  const app = document.getElementById('app'); app.replaceChildren();
+  if (S.gate === 'load') { app.append(el('div', { class: 'gate' }, el('p', { class: 'muted', text: 'Loading Accounts…' }))); return; }
+  if (S.gate) { app.append(el('div', { class: 'gate' }, el('h2', { text: S.gate === 'login' ? 'Sign in first' : S.gate === 'denied' ? 'Not for your role' : 'Something went wrong' }), el('p', { class: 'muted', text: S.gate === 'login' ? 'Accounts opens with your CRM sign-in. Go to the CRM and sign in, then come back.' : S.err || '' }))); return; }
+  const T = [['overview', 'Overview'], ['comm', 'Commission'], ['inv', 'Invoices'], ['po', 'POs'], ['pay', 'Payments', S.B.totals.payables.approve], ['recon', 'Reconcile', S.B.recon.length], ['cons', 'Consultancies']].concat(S.B.me.super ? [['settings', 'Settings']] : []);
+  if (!EMBED) app.append(el('nav', { class: 'tabs', 'aria-label': 'Accounts sections' }, el('span', { class: 'tbrand' }, 'Sort My Living ', el('b', { text: 'Accounts' })), T.map(([k, t, n]) => el('button', { class: S.view === k ? 'on' : '', type: 'button', 'aria-current': S.view === k ? 'page' : null, onclick: () => setView(k) }, t, n ? el('span', { class: 'cnt', text: String(n) }) : null))));
+  const V = { overview: vOverview, comm: vComm, inv: vInv, po: vPo, pay: vPay, recon: vRecon, cons: vCons, settings: vSettings }[S.view] || vOverview;
+  app.append(el('div', { class: 'wrap' }, V()));
+  if (S.drawer) { const d = S.drawer; if (d.kind === 'row') { const r = S.B.rows.find((x) => x.id === d.id); if (r) app.append(rowDrawer(r)); } else if (d.kind === 'cons') { const p = S.B.partners.find((x) => x.id === d.id); if (p) app.append(consDrawer(p)); } else if (d.kind === 'inv') { const v = S.B.invoices.find((x) => x.id === d.id); if (v) app.append(invDrawer(v)); } }
+  if (S.modal) { const m = S.modal; app.append(m.kind === 'inv' ? invModal(m) : m.kind === 'po' ? poModal(m) : m.kind === 'pay' ? payModal(m) : m.kind === 'close' ? closeModal(m) : paidModal(m)); }
+  if (EMBED) try { window.parent.postMessage({ sml: 1, desk: 'ac', at: S.view, counts: { approve: S.B.totals.payables.approve } }, location.origin); } catch (e) { /* ignore */ }
+}
+window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.sml === 1 && e.data.to === 'ac' && VIEWS.includes(e.data.view)) setView(e.data.view); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.modal || S.drawer)) { if (S.modal) S.modal = null; else S.drawer = null; render(); } });
+render(); load();
+
+</script>
+</body>
+</html>
