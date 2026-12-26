@@ -302,6 +302,10 @@ function menu() {
     { id: 'ac:pay', icon: 'check', label: 'Payments', tip: 'Consultancy payouts and other payments to approve and mark paid', n: (S.counts.ac || {}).approve },
     { id: 'ac:recon', icon: 'review', label: 'Reconcile', tip: 'Each supplier side by side, and what does not add up' },
     { id: 'ac:cons', icon: 'folder', label: 'Consultancy documents', tip: 'Contract details, GST, PAN and other papers for each consultancy' }] });
+  /* 27 Dec: the team adds commission, the super admin approves it */
+  if (b && !viewing()) { const ap = (S.counts.ac && S.counts.ac.ap) || b.ap || {};
+    if (b.accounts) { const g = groups.find((x) => x.label === 'Accounts'); g.items.splice(1, 0, b.role === 'super' ? { id: 'ac:approve', icon: 'check', label: 'Approvals', tip: 'Commission your team sent for you to approve', n: ap.queue || null } : null, { id: 'ac:add', icon: 'doc', label: 'Add commission', tip: 'Add the commission on each confirmed booking and send it for approval', n: ap.add || null }); }
+    else { const g = groups.find((x) => x.label === 'Students'); if (g) g.items.splice(-1, 0, { id: 'ac:add', icon: 'doc', label: 'Add commission', tip: 'Add the commission on your confirmed bookings and send it for approval', n: ap.add || null }); } }
   if ((b && b.role !== 'accounts') || p) groups.push({ label: 'Homes', sub: 'Search homes and share them on WhatsApp', items: [{ id: (b ? 'b2c' : 'pd') + ':inventory', icon: 'home', label: 'Find and share homes', tip: 'Search homes by university, budget and move-in month, and send them on WhatsApp' },
     b && b.role === 'super' && !viewing() ? { id: 'b2c:supply', icon: 'gear', label: 'Manage inventory', tip: 'Switch suppliers on or off by country and city, show or hide homes, dead listings, and who changed what' } : null] });
   groups.forEach((g) => { g.items = g.items.filter(Boolean); });

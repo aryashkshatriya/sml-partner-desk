@@ -163,6 +163,10 @@ button.kpi{font:inherit;text-align:left;cursor:pointer;color:inherit} button.kpi
 ol.steps{display:flex;gap:4px;list-style:none;margin:14px 0;padding:0} ol.steps li{flex:1;text-align:center;font-size:11.5px;color:var(--faint)} ol.steps i{display:grid;place-items:center;width:26px;height:26px;margin:0 auto 5px;border-radius:50%;border:1px solid var(--line);font-style:normal;font-weight:700;background:#fff} ol.steps li.on{color:var(--text);font-weight:600} ol.steps li.on i{background:#1C6B3E;border-color:#1C6B3E;color:#fff}
 .checks{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);margin:6px 0 10px} .checks .ok{color:#1C6B3E;font-weight:600} pre.mail{white-space:pre-wrap;font:13px/1.5 inherit;font-family:inherit;background:var(--sunk);border-radius:8px;padding:10px 12px}
 .drawer{width:min(620px,100%)} .drawer form>.fld,.box form>.fld{margin-top:10px} .drawer details.more{margin-bottom:10px} .inline{align-items:flex-end} .toast{left:24px;transform:translateY(20px)} .toast.show{transform:none}
+.apc{margin-bottom:14px} .apc.bad{border-left:4px solid var(--red)} .aph{display:flex;gap:12px;align-items:flex-start} .aph input{width:20px;height:20px;margin-top:3px} .apt{flex:1;min-width:0} .apt h3{margin:0} .apt p{margin:2px 0 0} .apb{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:18px;margin:12px 0} .apb p{margin:3px 0}
+.apnums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px} .apn{background:var(--sunk);border-radius:10px;padding:12px} .apn span,.apn small{display:block;font-size:12px;color:var(--muted)} .apn b{display:block;font-size:20px;margin:3px 0} .apn.neg b{color:var(--red)} .aplinks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+ul.apw{list-style:none;margin:0 0 12px;padding:0} ul.apw li{font-size:13.5px;padding:7px 12px;border-radius:8px;background:var(--amber-soft);color:var(--amber);margin-top:6px} ul.apw li.r{background:var(--red-soft);color:var(--red);font-weight:600} .apok{color:#1C6B3E;font-weight:600} .estfx{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap} .estfx input{width:84px;min-height:32px;padding:3px 8px;margin-left:3px}
+@media (max-width:760px){.apb{grid-template-columns:1fr} .apnums{grid-template-columns:1fr} .estfx{margin-left:0}}
 @media (max-width:640px){.fsearch{width:100%;margin-left:0} .lrow{grid-template-columns:1fr 110px}}
 /* New design (approved 11 Dec), applied to every page inside the CRM when a super admin has switched the new desk on. Scoped to :root.nd-theme so nobody else is affected. */
 :root.nd-theme{color-scheme:light;
@@ -207,16 +211,16 @@ ol.steps{display:flex;gap:4px;list-style:none;margin:14px 0;padding:0} ol.steps 
 const C = window.SML_ACC;
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } } };
 const EMBED = (() => { try { return window.parent !== window && /[?&]embed=1\b/.test(location.search); } catch (e) { return false; } })();
-const VIEWS = ['overview', 'comm', 'inv', 'po', 'pay', 'recon', 'cons', 'settings'];
+const VIEWS = ['overview', 'approve', 'add', 'comm', 'inv', 'po', 'pay', 'recon', 'cons', 'settings'];
 const TAG = { contract: 'Signed contract', recording: 'Commission recording', reply: 'Supplier\'s reply', gst: 'GST certificate', pan: 'PAN card', id: 'ID proof', bank: 'Bank details', other: 'Other document', po: 'PO' };
-const S = { B: null, view: 'overview', gate: 'load', busy: false, drawer: null, modal: null, f: { comm: 'all', sup: '', q: '', pay: 'requested', inv: 'open' }, sel: new Set() };
+const S = { B: null, view: 'overview', gate: 'load', busy: false, drawer: null, modal: null, ap: new Set(), f: { ap: 'wait', add: 'todo', comm: 'all', sup: '', q: '', pay: 'requested', inv: 'open' }, sel: new Set() };
 { const v0 = (location.search.match(/[?&]view=([a-z]+)/) || [])[1]; if (VIEWS.includes(v0)) S.view = v0; }
 
 async function call(name, args) {
   const r = await fetch(C.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'acApi', args: [LS.get('sml_b2c_token'), LS.get('sml_b2c_device'), name, args || {}] }) });
   const j = await r.json(); if (j.__error) throw new Error(j.__error); return j.result;
 }
-async function load() { try { const r = await call('boot'); if (!r.ok) { S.gate = r.gate || 'error'; S.err = r.error; if (EMBED && S.gate === 'login') try { window.parent.postMessage({ sml: 1, desk: 'ac', gate: 'login' }, location.origin); } catch (e) { /* ignore */ } render(); return; } S.B = r.data; S.gate = null; render(); } catch (e) { S.gate = 'error'; S.err = 'The server could not be reached.'; render(); } }
+async function load() { try { let r = await call('boot'); if (!r.ok && r.gate === 'denied') { const t = await call('apBoot'); if (t.ok) { r = t; S.view = 'add'; r.data.team = true; } } if (!r.ok) { S.gate = r.gate || 'error'; S.err = r.error; if (EMBED && S.gate === 'login') try { window.parent.postMessage({ sml: 1, desk: 'ac', gate: 'login' }, location.origin); } catch (e) { /* ignore */ } render(); return; } S.B = r.data; S.gate = null; render(); } catch (e) { S.gate = 'error'; S.err = 'The server could not be reached.'; render(); } }
 /* a change, then a fresh look at everything */
 async function act(name, args, okMsg) {
   if (S.busy) return null; S.busy = true;
@@ -251,7 +255,10 @@ const supList = () => el('datalist', { id: 'sups' }, (S.B.suppliers || []).map((
 
 /* ---------- commission status of one booking ---------- */
 function stage(r) {
+  if (r.fee && r.ap && r.ap !== 'approved') return [r.ap === 'sent' ? 'Waiting for approval' : r.ap === 'changed' ? 'Approve again' : r.ap === 'back' ? 'Sent back' : 'Not approved', r.ap === 'sent' ? 'amber' : 'red'];
   if (r.fee) return r.fee.received ? ['Fee received', 'green'] : ['Fee due', 'amber'];
+  if (r.ap === 'sent') return ['Waiting for approval', 'amber']; if (r.ap === 'changed' && !r.inv.length && !r.sup.received) return ['Approve again', 'red'];
+  if (r.ap === 'back') return ['Sent back', 'red']; if (r.ap === 'rejected') return ['Rejected', 'red'];
   if (!r.sup) return ['Not recorded', 'red'];
   if (r.sup.received) return ['Received', 'green'];
   if (r.inv.length) return ['Billed ' + r.inv[0].no, 'blue'];
@@ -294,7 +301,7 @@ function vComm() {
       el('input', { class: 'fsearch', type: 'search', placeholder: 'Student, property, partner…', value: f.q, oninput: (e) => { f.q = e.target.value; clearTimeout(S.qt); S.qt = setTimeout(() => { render(); const i = document.querySelector('.fsearch'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); } })),
     el('div', { class: 'tablewrap card flat' }, el('table', { class: 'load acc' },
       el('thead', null, el('tr', null, el('th', { 'aria-label': 'Select' }), ['Student', 'Booked', 'Move-in', 'Commission', 'Company', 'PO', 'Status', 'Consultancy gets'].map((h) => el('th', { text: h })))),
-      el('tbody', null, rows.length ? rows.map((r) => { const st = stage(r), canPick = r.sup && r.agreed && !r.sup.received && !r.inv.length && !r.fee;
+      el('tbody', null, rows.length ? rows.map((r) => { const st = stage(r), canPick = r.sup && r.ap === 'approved' && r.agreed && !r.sup.received && !r.inv.length && !r.fee;
         return el('tr', { class: 'click', onclick: (e) => { if (e.target.closest('input')) return; S.drawer = { kind: 'row', id: r.id }; render(); } },
           el('td', null, canPick ? el('input', { type: 'checkbox', 'aria-label': 'Pick ' + r.student, checked: S.sel.has(r.id), onchange: (e) => { if (e.target.checked) S.sel.add(r.id); else S.sel.delete(r.id); render(); } }) : null),
           el('td', null, el('b', { text: r.student }), el('div', { class: 'muted small', text: r.ref + (r.partner ? ' · ' + r.partner : ' · Not assigned') })),
@@ -316,10 +323,11 @@ function rowDrawer(r) {
     b.dispute ? el('div', { class: 'note amber', text: 'Marked Disputed by ' + b.dispute.by + '. ' + (b.dispute.note || '') }) : null,
     b.note ? el('div', { class: 'note', text: b.note }) : null,
     b.missing.length ? el('div', { class: 'note amber', text: 'Still missing: ' + b.missing.join(', ') + '. Add them on the student\'s booking.' }) : null,
-    steps(r),
+    steps(r), r.okBy ? el('p', { class: 'small muted', text: 'Approved by ' + r.okBy + ' on ' + dt(r.okAt) + (r.ap === 'changed' ? ', but the figures changed since.' : '.') }) : null,
+    r.payout && r.payout.fix ? el('div', { class: 'note amber', text: 'Consultancy amount set by hand to ' + amt(r.payout.fix.amount, 'INR') + ' by ' + r.payout.fix.by + '. Reason: ' + r.payout.fix.why }) : null,
     b.fee ? el('div', { class: 'note' + (b.fee.received ? '' : ' amber'), text: 'No supplier commission on this booking: the student pays a booking fee of ' + amt(b.fee.amount, 'INR') + (b.fee.received ? ', received ' + day(b.fee.on) + '.' : ', not received yet. The rep records it on the student.') }) : null,
     !b.fee ? el('section', null, el('h3', { text: 'Commission from the supplier' }),
-      form((v) => act('comm', { id: r.id, supplier: v.supplier, expected: v.expected, rate: v.rate, share: v.share, currency: v.currency, co: v.co, note: v.note }, 'Saved'),
+      form((v) => act('comm', { id: r.id, supplier: v.supplier, expected: v.expected, rate: v.rate, share: v.share, currency: v.currency, co: v.co, note: v.note }, S.B.ap.approver ? 'Saved and approved' : 'Sent for approval'),
         el('div', { class: 'grid2' }, field('Supplier', el('input', { name: 'supplier', list: 'sups', value: s.supplier || r.operator || '', required: true })), field('Company that bills', coSel('co', r.co)),
           field('Commission shown by the supplier (%)', el('input', { name: 'rate', oninput: work, type: 'number', step: '0.01', min: '0', max: '100', value: s.rate ? String(s.rate) : '' })), field('Our share of it (%)', el('input', { name: 'share', oninput: work, type: 'number', step: '0.01', min: '0', max: '100', value: s.share ? String(s.share) : '' })),
           field('Commission expected', el('input', { name: 'expected', type: 'number', step: '0.01', min: '0', value: two(s.expected) })), field('Currency', curSel('currency', s.currency || r.currency))),
@@ -339,13 +347,14 @@ function rowDrawer(r) {
 /* where the booking is, start to finish */
 function steps(r) {
   const paidUs = r.fee ? r.fee.received : !!(r.sup && r.sup.received), all = r.fee
-    ? [['Booked', true], ['Fee received', paidUs]] : [['Booked', true], ['Sent to supplier', !!(r.conf && r.conf.st !== 'changed') || r.agreed], ['Supplier confirmed', r.agreed], ['Invoiced', r.inv.some((v) => v.status !== 'draft')], ['Paid to us', paidUs]];
+    ? [['Booked', true], ['Approved', r.ap === 'approved'], ['Fee received', paidUs]] : [['Booked', true], ['Approved', r.ap === 'approved' || r.inv.length > 0 || paidUs], ['Sent to supplier', !!(r.conf && r.conf.st !== 'changed') || r.agreed], ['Supplier confirmed', r.agreed], ['Invoiced', r.inv.some((v) => v.status !== 'draft')], ['Paid to us', paidUs]];
   if (r.partner) all.push(['Partner paid', !!(r.payout && r.payout.paid)]);
   return el('ol', { class: 'steps', 'aria-label': 'Progress' }, all.map(([t, on], i) => el('li', { class: on ? 'on' : '' }, el('i', { text: on ? '✓' : String(i + 1) }), el('span', { text: t }))));
 }
 /* the supplier's confirmation: a drafted email a person sends, then what they said */
 function confBox(r) {
   const c = r.conf, has = (t) => r.files.some((f) => f.tag === t), ready = !r.missing.length && has('contract') && has('recording');
+  if (r.ap !== 'approved') return el('section', null, el('h3', { text: 'Supplier confirmation' }), el('p', { class: 'small muted', text: 'Opens once the commission is approved.' }));
   if (r.agreed) return el('section', null, el('h3', { text: 'Supplier confirmation' }), el('div', { class: 'note', text: c && c.st === 'confirmed' ? 'Confirmed at ' + amt(c.amount, r.sup.currency) + '. Recorded by ' + c.by + '.' : 'Covered by the supplier\'s PO.' }));
   const open = !c || c.st === 'query' || c.st === 'changed';
   return el('section', null, el('h3', { text: 'Supplier confirmation' }), c && c.st === 'query' ? el('div', { class: 'note amber', text: 'Queried: ' + c.note }) : c && c.st === 'changed' ? el('div', { class: 'note amber', text: 'The booking or the amount changed after it went to the supplier. Send it to them again.' }) : null,
@@ -358,6 +367,86 @@ function fileBox(id, list, tags, title) {
   const pick = sel('tag', tags.map((t) => [t, TAG[t]]), tags[0]);
   return el('section', null, el('h3', { text: title }), list.length ? list.map((f) => el('p', { class: 'small' }, pill(TAG[f.tag] || 'File', f.tag === 'recording' ? 'blue' : f.tag === 'contract' ? 'green' : ''), ' ', el('button', { class: 'linkbtn', type: 'button', onclick: async () => { const r = await call('poFileOpen', { id, file: f.id }); if (r.ok) window.open(r.data.url, '_blank', 'noopener'); else toast(r.error, true); }, text: f.name }), ' · ' + f.by)) : el('p', { class: 'muted small', text: 'Nothing uploaded yet.' }),
     el('div', { class: 'inline' }, pick, el('label', { class: 'btn sm' }, ic('up'), 'Upload', el('input', { type: 'file', accept: 'application/pdf,image/*,video/*', style: { display: 'none' }, onchange: (e) => upload({ id }, e.target.files[0], pick.value) }))));
+}
+
+/* ---------- approvals (27 Dec): the team adds commission, the super admin approves it ---------- */
+const dt = (t) => { if (!t) return ''; const d = new Date(t + 198e5); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ', ' + ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); };
+const AP = { todo: ['To add', 'red'], draft: ['Draft', ''], sent: ['Waiting for approval', 'amber'], back: ['Sent back', 'red'], rejected: ['Rejected', 'red'], approved: ['Approved', 'green'], changed: ['Changed, waiting again', 'amber'] };
+const rentText = (o) => o.rentIn ? amt(o.rentIn, o.currency) + (o.unit === 'month' ? ' a month' : ' a week') : 'no rent';
+const stay = (o) => [o.moveIn ? day(o.moveIn) + (o.moveOut ? ' to ' + day(o.moveOut) : '') : 'no dates', o.weeks ? o.weeks + ' weeks' : ''].filter(Boolean).join(' · ');
+const openFile = async (id, f) => { const r = await call('poFileOpen', { id, file: f.id }); if (r.ok) window.open(r.data.url, '_blank', 'noopener'); else toast(r.error, true); };
+const fileLinks = (o) => el('div', { class: 'aplinks' }, o.files.length ? o.files.map((f) => el('button', { class: 'btn sm', type: 'button', onclick: () => openFile(o.id, f) }, ic('file'), TAG[f.tag] || 'File')) : el('span', { class: 'muted small', text: 'No files' }));
+const histList = (o) => o.hist.length ? el('details', { class: 'more' }, el('summary', { text: 'History' }), o.hist.slice().reverse().map((h) => el('p', { class: 'small' }, el('b', { text: h.what }), ' by ' + h.by + ', ' + dt(h.t) + (h.why ? ': ' + h.why : '')))) : null;
+
+function vAdd() {
+  const all = S.B.ap.rows, f = S.f; if (!S.addSeen) { S.addSeen = true; if (!all.some((r) => ['todo', 'draft'].includes(r.st))) f.add = all.some((r) => r.st === 'back') ? 'back' : 'sent'; }
+  const G = { todo: ['todo', 'draft'], back: ['back'], sent: ['sent', 'changed'], approved: ['approved'], rejected: ['rejected'] }, cnt = (k) => all.filter((r) => G[k].includes(r.st)).length, list = all.filter((r) => G[f.add].includes(r.st));
+  return [head('Add commission', 'Every confirmed booking needs its commission. Fill it in from the supplier\'s page, attach the contract and the recording, and send it for approval.'),
+    el('div', { class: 'filters' }, [['todo', 'To add'], ['back', 'Sent back'], ['sent', 'Waiting for approval'], ['approved', 'Approved'], ['rejected', 'Rejected']].map(([k, t]) => el('button', { class: 'chip sm' + (f.add === k ? ' on' : ''), type: 'button', onclick: () => { f.add = k; render(); } }, t, el('span', { class: 'cnt', text: String(cnt(k)) })))),
+    el('div', { class: 'tablewrap card flat' }, el('table', { class: 'load acc' }, el('thead', null, el('tr', null, ['Student', 'Booked', 'Stay', 'Rent', 'Commission', 'Status'].map((h) => el('th', { text: h })))),
+      el('tbody', null, list.length ? list.map((r) => el('tr', { class: 'click', onclick: () => { S.drawer = { kind: 'add', id: r.id }; render(); } },
+        el('td', null, el('b', { text: r.student }), el('div', { class: 'muted small', text: r.ref + (r.partner ? ' · ' + r.partner : '') })), el('td', null, r.property || '—', el('div', { class: 'muted small', text: [r.operator, r.city].filter(Boolean).join(' · ') })), el('td', { class: 'small', text: stay(r) }), el('td', { class: 'small', text: rentText(r) }),
+        el('td', { class: 'b', text: r.fee ? amt(r.fee.amount, 'INR') + ' fee' : r.v.expected != null ? amt(r.v.expected, r.v.currency) : '—' }), el('td', null, pill(AP[r.st][0], AP[r.st][1]), r.st === 'back' || r.st === 'rejected' ? el('div', { class: 'small red', text: r.why }) : r.missing.length ? el('div', { class: 'small red', text: 'Missing: ' + r.missing.join(', ') }) : null)))
+        : el('tr', null, el('td', { colspan: '6', class: 'empty', text: 'Nothing here.' })))))];
+}
+function addDrawer(r) {
+  const v = r.v, lock = r.locked, work = (e) => { const F = e.target.form.elements, x = Number(F.rate.value), y = Number(F.share.value) || 100, c = Number(F.cval.value); if (x > 0 && c > 0) F.expected.value = two(c * x * y / 1e4); };
+  const has = (t) => r.files.some((f) => f.tag === t), need = [['Property, rent and dates', !r.missing.length], ['Signed contract', has('contract')]].concat(r.fee ? [] : [['Commission recording, with the date and time on it', has('recording')]]);
+  const F = () => { const f = document.getElementById('apform'); return Object.assign({ id: r.id }, Object.fromEntries(new FormData(f).entries())); };
+  const go = (n, msg) => act(n, F(), msg).then((d) => { if (d && n === 'apSend') { S.drawer = null; render(); } });
+  const num = (name, val, on) => el('input', { name, type: 'number', step: '0.01', min: '0', value: val == null ? '' : String(val), oninput: on || null, disabled: lock ? 'disabled' : null });
+  return drawer(r.student + ' · ' + r.ref, [el('div', { class: 'btns' }, pill(AP[r.st][0], AP[r.st][1]), r.partner ? pill('From ' + r.partner, 'blue') : null),
+    r.st === 'back' || r.st === 'rejected' ? el('div', { class: 'note amber', text: (r.st === 'back' ? 'Sent back: ' : 'Rejected: ') + r.why }) : null, lock ? el('div', { class: 'note', text: 'Already invoiced or paid, so these figures are locked.' }) : null, r.st === 'approved' && !lock ? el('div', { class: 'note', text: 'Approved by ' + r.okBy + '. If you change and send it, it has to be approved again.' }) : null,
+    el('div', { class: 'pass' }, el('b', { text: r.property || 'No property' }), el('span', { class: 'muted small', text: [r.operator, r.city].filter(Boolean).join(' · ') }), el('span', { class: 'small', text: stay(r) + ' · ' + rentText(r) }), el('span', { class: 'small', text: r.value ? 'Rent for the whole stay ' + amt(r.value, r.currency) : '' })),
+    r.missing.length ? el('div', { class: 'note amber', text: 'Missing: ' + r.missing.join(', ') + '. Add them on the student\'s booking first.' }) : null,
+    el('form', { id: 'apform', class: 'frm', onsubmit: (e) => { e.preventDefault(); go('apSend', 'Sent for approval'); } },
+      r.fee ? el('div', { class: 'note', text: 'The supplier pays no commission here. The student pays us a booking fee of ' + amt(r.fee.amount, 'INR') + (r.fee.received ? ', received.' : ', not received yet.') }) : el('div', { class: 'grid2' },
+        field('Supplier who pays us', el('input', { name: 'supplier', list: 'sups', value: v.supplier, required: true, disabled: lock ? 'disabled' : null })), field('Currency', curSel('currency', v.currency)),
+        field('Contract value (' + r.currency + ')', num('cval', two(v.cval), work)), field('Contract value the supplier shows', num('supVal', two(v.supVal))),
+        field('Commission % on the supplier\'s page', num('rate', v.rate, work)), field('Our share of it (%)', num('share', v.share == null ? (/amber/i.test(v.supplier) ? 80 : '') : v.share, work)),
+        field('Commission we receive', num('expected', two(v.expected))), field('Booking fee the student also paid us (₹)', num('alsoFee', v.alsoFee || ''))),
+      field('Note for the approver', el('input', { name: 'note', value: v.note, disabled: lock ? 'disabled' : null }))),
+    supList(), lock ? null : fileBox(r.id, r.files, ['contract', 'recording', 'other'], 'Files'),
+    lock ? null : el('section', null, el('div', { class: 'checks' }, need.map(([t, ok]) => el('span', { class: ok ? 'ok' : '' }, (ok ? '✓ ' : '○ ') + t))),
+      el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'button', disabled: need.every((x) => x[1]) ? null : 'disabled', onclick: () => go('apSend', 'Sent for approval') }, ic('send'), 'Send for approval'), el('button', { class: 'btn', type: 'button', onclick: () => go('apSave', 'Draft saved'), text: 'Save draft' }), need.every((x) => x[1]) ? null : el('span', { class: 'muted small', text: 'Finish the list above first.' }))),
+    histList(r)]);
+}
+
+const seenOf = (list) => Object.fromEntries(list.map((o) => [o.id, o.st === 'sent' ? o.at : o.okAt]));
+function vApprove() {
+  const A = S.B.ap; if (!A.cards) return [head('Approvals'), el('p', { class: 'muted', text: 'Only a super admin approves commission.' })];
+  const f = S.f, G = { wait: ['sent', 'changed'], approved: ['approved'], back: ['back'], rejected: ['rejected'] }, cnt = (k) => A.cards.filter((c) => G[k].includes(c.st)).length, list = A.cards.filter((c) => G[f.ap].includes(c.st)), clean = list.filter((c) => !c.warn.some((x) => x.sev === 1));
+  S.ap.forEach((id) => { if (!clean.some((c) => c.id === id)) S.ap.delete(id); }); const picked = clean.filter((c) => S.ap.has(c.id));
+  return [head('Approvals', 'Commission your team added. Nothing goes to Accounts, an invoice or a consultancy\'s portal until you approve it.', f.ap === 'wait' && A.approver && clean.length > 1 ? el('button', { class: 'btn', type: 'button', onclick: () => { if (picked.length === clean.length) S.ap.clear(); else clean.forEach((c) => S.ap.add(c.id)); render(); }, text: picked.length === clean.length ? 'Untick all' : 'Tick all without red flags (' + clean.length + ')' }) : null,
+      picked.length ? el('button', { class: 'btn primary', type: 'button', onclick: () => act('apOk', { ids: picked.map((c) => c.id), seen: seenOf(picked) }, picked.length + ' approved').then((d) => { if (d) { S.ap.clear(); render(); } }) }, ic('check'), 'Approve ' + picked.length) : null),
+    A.approver ? null : el('div', { class: 'note amber', text: 'You can look, but only the approvers chosen in Accounts settings can decide.' }),
+    el('div', { class: 'filters' }, [['wait', 'Waiting for you'], ['approved', 'Approved'], ['back', 'Sent back'], ['rejected', 'Rejected']].map(([k, t]) => el('button', { class: 'chip sm' + (f.ap === k ? ' on' : ''), type: 'button', onclick: () => { f.ap = k; render(); } }, t, el('span', { class: 'cnt', text: String(cnt(k)) }))),
+      A.approver ? el('span', { class: 'estfx' }, el('span', { class: 'small muted', text: 'Today\'s rate, only for the "we keep" estimate:' }), ['GBP', 'EUR'].map((c) => el('label', { class: 'small' }, SYM[c] + '1 = ₹', el('input', { type: 'number', step: '0.01', min: '0', value: A.est[c] ? String(A.est[c]) : '', 'aria-label': 'Rupees for 1 ' + c, onchange: (e) => act('apFx', { [c]: e.target.value || 0 }) })))) : null),
+    list.length ? list.map((c) => apCardView(c, A)) : el('div', { class: 'card' }, el('p', { class: 'empty', text: f.ap === 'wait' ? 'Nothing is waiting for you.' : 'Nothing here.' }))];
+}
+function apCardView(c, A) {
+  const p = c.pay, bad = c.warn.some((x) => x.sev === 1), wait = c.st === 'sent' || c.st === 'changed', fx = A.est[c.v.currency] || 0, get = c.fee ? c.fee.amount : null;
+  const theirs = !c.partner ? 0 : p && p.amount != null ? p.amount : p && p.low && fx ? Math.min(Math.round(c.v.expected * 0.5 * fx), p.low.chart) : null, ours = c.fee ? get : fx && c.v.expected != null ? Math.round(c.v.expected * fx) + (c.v.alsoFee || 0) : null, keep = ours != null && theirs != null ? ours - theirs : null;
+  const box3 = (l, big, sub, cls) => el('div', { class: 'apn ' + (cls || '') }, el('span', { text: l }), el('b', { text: big }), sub ? el('small', { text: sub }) : null);
+  return el('section', { class: 'card apc' + (bad && wait ? ' bad' : '') },
+    el('div', { class: 'aph' }, wait && A.approver ? el('input', { type: 'checkbox', 'aria-label': 'Tick ' + c.student, checked: S.ap.has(c.id), disabled: bad ? 'disabled' : null, title: bad ? 'Has a red flag: open and approve it on its own' : '', onchange: (e) => { if (e.target.checked) S.ap.add(c.id); else S.ap.delete(c.id); render(); } }) : null,
+      el('div', { class: 'apt' }, el('h3', { text: c.student }), el('p', { class: 'small muted', text: [c.ref, c.partner ? 'From ' + c.partner : 'Not assigned to a consultancy', c.by ? 'added by ' + c.by + ', ' + dt(c.at) : ''].filter(Boolean).join(' · ') })), pill(AP[c.st][0], AP[c.st][1])),
+    el('div', { class: 'apb' }, el('div', null, el('b', { text: c.property || 'No property' }), el('p', { class: 'small muted', text: [c.city, c.fee ? 'Student pays us a fee' : 'Paid by ' + c.v.supplier].filter(Boolean).join(' · ') }), el('p', { class: 'small', text: stay(c) }), el('p', { class: 'small', text: rentText(c) + (c.v.cval ? ' · contract value ' + amt(c.v.cval, c.currency) : '') }), fileLinks(c)),
+      el('div', { class: 'apnums' }, c.fee ? box3('We receive', amt(c.fee.amount, 'INR'), 'Booking fee') : box3('We receive', c.v.expected != null ? amt(c.v.expected, c.v.currency) : '—', (c.v.rate ? c.v.rate + '% × ' + (c.v.share || 100) + '%' : 'Amount only') + (c.v.alsoFee ? ' · plus ' + amt(c.v.alsoFee, 'INR') + ' fee' : '')),
+        box3('Consultancy gets', !c.partner ? '—' : p && p.amount != null ? amt(p.amount, 'INR') : p && p.local ? (p.low ? 'Half of ours' : p.local) : '—', !c.partner ? 'No consultancy' : p && p.amount != null ? (p.gst ? '+ ' + amt(p.gst, 'INR') + ' GST = ' + amt(p.total, 'INR') : 'no GST') + (p.fixed ? ' · set by hand' : '') : p && p.low ? amt(Math.round(c.v.expected * 50) / 100, c.v.currency) + ' + GST, in ₹ when we are paid' : ''),
+        box3('We keep, about', keep != null ? amt(keep, 'INR') : '—', keep != null ? 'Before GST, at today\'s rate' : 'Add today\'s rate above', keep != null && keep < 0 ? 'neg' : ''))),
+    c.warn.length ? el('ul', { class: 'apw' }, c.warn.map((x) => el('li', { class: x.sev === 1 ? 'r' : '' , text: x.text }))) : el('p', { class: 'small apok', text: c.fee ? '✓ Contract attached.' : '✓ Contract and recording attached, and the figures add up. Open the contract to check it.' }), c.v.note ? el('p', { class: 'small' }, el('b', { text: 'Note: ' }), c.v.note) : null, c.why && !wait && c.st !== 'approved' ? el('p', { class: 'small red', text: 'Reason: ' + c.why }) : null,
+    A.approver && (wait || c.st === 'approved') && !c.locked ? el('div', { class: 'btns' }, wait ? el('button', { class: 'btn primary', type: 'button', onclick: () => { if (bad) { S.modal = { kind: 'apok', c }; render(); } else act('apOk', { ids: [c.id], seen: seenOf([c]) }, 'Approved'); } }, ic('check'), 'Approve') : null, el('button', { class: 'btn', type: 'button', onclick: () => { S.modal = { kind: 'apno', c, back: true }; render(); }, text: 'Send back' }), wait ? el('button', { class: 'btn ghost', type: 'button', onclick: () => { S.modal = { kind: 'apno', c }; render(); }, text: 'Reject' }) : null, wait && c.partner && !(p && p.kind === 'share') ? el('button', { class: 'linkbtn', type: 'button', onclick: () => { S.modal = { kind: 'apok', c, pay: true }; render(); }, text: 'Change the consultancy\'s amount' }) : null) : c.locked ? el('p', { class: 'small muted', text: 'Invoiced or paid: locked.' }) : null, histList(c));
+}
+function apOkModal(m) {
+  const c = m.c, red = c.warn.filter((x) => x.sev === 1);
+  return box(m.pay ? 'Change the consultancy\'s amount' : 'Approve with red flags?', [el('p', null, el('b', { text: c.student }), ' · ' + (c.property || '')), red.length ? el('ul', { class: 'apw' }, red.map((x) => el('li', { class: 'r', text: x.text }))) : null,
+    form((v) => act('apOk', Object.assign({ ids: [c.id], seen: seenOf([c]) }, m.pay ? { pamt: v.pamt, pwhy: v.pwhy } : {}), 'Approved').then((d) => { if (d) { S.modal = null; render(); } }),
+      m.pay ? [el('p', { class: 'small muted', text: 'Their contract gives ' + (c.contractPay ? (c.contractPay.amount != null ? amt(c.contractPay.amount, 'INR') : '50% of what we receive') : c.pay && c.pay.amount != null ? amt(c.pay.amount, 'INR') : '50% of what we receive') + ', before GST. Use a different amount only if they agreed to it. They see this amount on their portal. Leave it empty to follow the contract.' }), el('div', { class: 'grid2' }, field('Amount before GST (₹)', el('input', { name: 'pamt', type: 'number', min: '0', step: '1', value: c.fix ? String(c.fix.amount) : '' })), field('Why it is different', el('input', { name: 'pwhy', value: c.fix ? c.fix.why : '', placeholder: 'e.g. agreed with Sunil on email, 27 Dec' })))] : null,
+      el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', text: m.pay ? 'Approve with this amount' : 'Approve anyway' }), el('button', { class: 'btn ghost', type: 'button', onclick: () => { S.modal = null; render(); }, text: 'Cancel' })))]);
+}
+function apNoModal(m) {
+  return box(m.back ? 'Send back' : 'Reject', [el('p', null, el('b', { text: m.c.student }), ' · ' + (m.c.property || '')), form((v) => act(m.back ? 'apBack' : 'apReject', { id: m.c.id, why: v.why }, m.back ? 'Sent back' : 'Rejected').then((d) => { if (d) { S.modal = null; render(); } }), field(m.back ? 'What should they fix?' : 'Why?', el('textarea', { name: 'why', rows: '3', required: true })), el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', text: m.back ? 'Send back' : 'Reject' }), el('button', { class: 'btn ghost', type: 'button', onclick: () => { S.modal = null; render(); }, text: 'Cancel' })))]);
 }
 
 /* ---------- consultancies: contract details, papers, and what each is owed ---------- */
@@ -529,7 +618,8 @@ function vSettings() {
         Object.keys(S.B.cos).map((k) => field('Payment details: ' + S.B.cos[k].short, el('textarea', { name: 'pay_' + k, rows: '3', value: (st.pay || {})[k] || '', placeholder: 'Bank name, account name, account no., IFSC / SWIFT' }))),
         el('div', { class: 'btns' }, el('button', { class: 'btn primary', type: 'submit', text: 'Save' })))),
       el('section', { class: 'card' }, el('h3', { text: 'Who has Accounts' }), el('p', { class: 'muted small', text: 'You always do. Give someone the Accountant role in Team, or tick them here to add Accounts to what they already do.' }),
-        S.B.people.map((p) => el('label', { class: 'tog' }, el('input', { type: 'checkbox', checked: p.accounts, disabled: p.role === 'accounts' ? 'disabled' : null, onchange: (e) => act('settings', { person: p.id, on: e.target.checked }, e.target.checked ? 'Accounts given to ' + p.name : 'Accounts removed from ' + p.name) }), el('span', { text: p.name + (p.role === 'accounts' ? ' (Accountant role)' : '') })))))];
+        S.B.people.map((p) => el('label', { class: 'tog' }, el('input', { type: 'checkbox', checked: p.accounts, disabled: p.role === 'accounts' ? 'disabled' : null, onchange: (e) => act('settings', { person: p.id, on: e.target.checked }, e.target.checked ? 'Accounts given to ' + p.name : 'Accounts removed from ' + p.name) }), el('span', { text: p.name + (p.role === 'accounts' ? ' (Accountant role)' : '') }))),
+        el('h3', { text: 'Who approves commission', style: { marginTop: '18px' } }), el('p', { class: 'muted small', text: 'Tick you and one backup. If nobody is ticked, every super admin can approve.' }), S.B.supers.map((p) => el('label', { class: 'tog' }, el('input', { type: 'checkbox', checked: (st.approvers || []).includes(p.id), onchange: (e) => act('settings', { approver: p.id, on: e.target.checked }, 'Saved') }), el('span', { text: p.name + ' (' + p.email + ')' })))))];
 }
 
 /* ---------- frame ---------- */
@@ -540,13 +630,14 @@ function render() {
   const app = document.getElementById('app'); app.replaceChildren();
   if (S.gate === 'load') { app.append(el('div', { class: 'gate' }, el('p', { class: 'muted', text: 'Loading Accounts…' }))); return; }
   if (S.gate) { app.append(el('div', { class: 'gate' }, el('h2', { text: S.gate === 'login' ? 'Sign in first' : S.gate === 'denied' ? 'Not for your role' : 'Something went wrong' }), el('p', { class: 'muted', text: S.gate === 'login' ? 'Accounts opens with your CRM sign-in. Go to the CRM and sign in, then come back.' : S.err || '' }))); return; }
-  const T = [['overview', 'Overview'], ['comm', 'Commission'], ['inv', 'Invoices'], ['po', 'POs'], ['pay', 'Payments', S.B.totals.payables.approve], ['recon', 'Reconcile', S.B.recon.length], ['cons', 'Consultancies']].concat(S.B.me.super ? [['settings', 'Settings']] : []);
+  const team = !!S.B.team, T = team ? [['add', 'Add commission']] : [['overview', 'Overview']].concat(S.B.me.super ? [['approve', 'Approvals', S.B.ap.cards.filter((c) => c.st === 'sent' || c.st === 'changed').length]] : [], [['add', 'Add commission']], [['comm', 'Commission'], ['inv', 'Invoices'], ['po', 'POs'], ['pay', 'Payments', S.B.totals.payables.approve], ['recon', 'Reconcile', S.B.recon.length], ['cons', 'Consultancies']], S.B.me.super ? [['settings', 'Settings']] : []);
   if (!EMBED) app.append(el('nav', { class: 'tabs', 'aria-label': 'Accounts sections' }, el('span', { class: 'tbrand' }, 'Sort My Living ', el('b', { text: 'Accounts' })), T.map(([k, t, n]) => el('button', { class: S.view === k ? 'on' : '', type: 'button', 'aria-current': S.view === k ? 'page' : null, onclick: () => setView(k) }, t, n ? el('span', { class: 'cnt', text: String(n) }) : null))));
-  const V = { overview: vOverview, comm: vComm, inv: vInv, po: vPo, pay: vPay, recon: vRecon, cons: vCons, settings: vSettings }[S.view] || vOverview;
+  if (team) S.view = 'add';
+  const V = { overview: vOverview, approve: vApprove, add: vAdd, comm: vComm, inv: vInv, po: vPo, pay: vPay, recon: vRecon, cons: vCons, settings: vSettings }[S.view] || vOverview;
   app.append(el('div', { class: 'wrap' }, V()));
-  if (S.drawer) { const d = S.drawer; if (d.kind === 'row') { const r = S.B.rows.find((x) => x.id === d.id); if (r) app.append(rowDrawer(r)); } else if (d.kind === 'cons') { const p = S.B.partners.find((x) => x.id === d.id); if (p) app.append(consDrawer(p)); } else if (d.kind === 'inv') { const v = S.B.invoices.find((x) => x.id === d.id); if (v) app.append(invDrawer(v)); } }
-  if (S.modal) { const m = S.modal; app.append(m.kind === 'inv' ? invModal(m) : m.kind === 'po' ? poModal(m) : m.kind === 'pay' ? payModal(m) : m.kind === 'close' ? closeModal(m) : paidModal(m)); }
-  if (EMBED) try { window.parent.postMessage({ sml: 1, desk: 'ac', at: S.view, counts: { approve: S.B.totals.payables.approve } }, location.origin); } catch (e) { /* ignore */ }
+  if (S.drawer) { const d = S.drawer; if (d.kind === 'add') { const r = S.B.ap.rows.find((x) => x.id === d.id); if (r) app.append(addDrawer(r)); } else if (d.kind === 'row') { const r = S.B.rows.find((x) => x.id === d.id); if (r) app.append(rowDrawer(r)); } else if (d.kind === 'cons') { const p = S.B.partners.find((x) => x.id === d.id); if (p) app.append(consDrawer(p)); } else if (d.kind === 'inv') { const v = S.B.invoices.find((x) => x.id === d.id); if (v) app.append(invDrawer(v)); } }
+  if (S.modal) { const m = S.modal; app.append(m.kind === 'apok' ? apOkModal(m) : m.kind === 'apno' ? apNoModal(m) : m.kind === 'inv' ? invModal(m) : m.kind === 'po' ? poModal(m) : m.kind === 'pay' ? payModal(m) : m.kind === 'close' ? closeModal(m) : paidModal(m)); }
+  if (EMBED) try { window.parent.postMessage({ sml: 1, desk: 'ac', at: S.view, counts: { approve: team ? null : S.B.totals.payables.approve, ap: { queue: (S.B.ap.cards || []).filter((c) => S.B.ap.approver && (c.st === 'sent' || c.st === 'changed')).length, add: S.B.ap.rows.filter((r) => ['todo', 'draft', 'back'].includes(r.st)).length } } }, location.origin); } catch (e) { /* ignore */ }
 }
 window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.sml === 1 && e.data.to === 'ac' && VIEWS.includes(e.data.view)) setView(e.data.view); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.modal || S.drawer)) { if (S.modal) S.modal = null; else S.drawer = null; render(); } });
