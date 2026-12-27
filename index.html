@@ -45,6 +45,11 @@
 .nd .out{background:transparent;border-color:#22395E;color:#C9D4E5}
 .nd .n{background:#E8930C;color:#FFFFFF}
 .nd.mini .item .ic{margin:0 auto}
+.sec{margin:1px 0} .grp{position:relative;z-index:1;display:flex;align-items:center;gap:11px;width:100%;min-height:38px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--ink);font:600 14px Lato,sans-serif;text-align:left;cursor:pointer;white-space:nowrap} .grp:hover{background:var(--sunk)} .grp .t{flex:1} .grp .ic:last-child{width:15px;height:15px;opacity:.65;transition:transform .18s;background:none!important;padding:0!important} .sec.open .grp .ic:last-child{transform:rotate(90deg)} .grp:focus-visible{outline:2px solid var(--brand);outline-offset:1px} .grp.here .ic:first-child{color:var(--brand)}
+.sub{display:none;margin:0 0 4px 18px;padding-left:12px;border-left:1px solid var(--line)} .sec.open .sub,.items.find .sub{display:block} .sub .item{min-height:30px;margin:0;padding:0 10px;font-size:13.5px} .sh{font:600 11.5px Lato,sans-serif;color:var(--faint);padding:5px 10px 1px} .items .glide{left:40px}
+.nd .grp{color:#E2EAF6;font-family:Inter,system-ui,sans-serif} .nd .grp:hover{background:rgba(255,255,255,.05)} .nd .grp .ic{color:#9FB4D3} .nd .grp.here .ic:first-child{color:#8CB8F5} .nd .sub{border-left-color:#22395E} .nd .sub .item{min-height:30px;font-size:13.5px;color:#B9C7DC} .nd .sub .item[aria-current=page]{color:#fff} .nd .sh{color:#7F93B3;font-family:Inter,system-ui,sans-serif}
+@media (max-width:860px){.sub .item,.nd .sub .item,.grp{min-height:44px;font-size:15px} .nd .rail.open .panel{background:#0D1F3A}}
+.mini .sub{display:none!important} .mini .grp{justify-content:center;padding:0} .mini .grp .t,.mini .grp .ic:last-child{display:none} .mini .grp .n{position:absolute;top:2px;right:4px;font-size:10px;padding:0 5px} .mini .grp.here{background:var(--brand-soft)} .nd.mini .grp.here{background:#1D3A66}
 .glide::before{content:"";position:absolute;left:-1px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--brand)}
 .item:focus-visible,.menu-btn:focus-visible,.out:focus-visible,.fold:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .item .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis} .ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--muted);transition:color .2s}
@@ -81,7 +86,7 @@ input:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--b
 }
 @media (prefers-reduced-motion:no-preference){
   .item{transition:background .12s}
-  .rail.first .label,.rail.first .item{animation:rin .38s ease both;animation-delay:calc(var(--i,0) * 28ms)}
+  .rail.first .grp,.rail.first .item{animation:rin .38s ease both;animation-delay:calc(var(--i,0) * 28ms)}
   @keyframes rin{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
   .n{animation:pop .5s ease} @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 }
@@ -206,7 +211,7 @@ const dev = (k) => { let d = LS.get(k); if (!/^[A-Za-z0-9_-]{16,64}$/.test(d || 
 const DEVB = dev(K.devB), DEVP = dev(K.devP);
 const S = { who: null, at: null, counts: { pd: {}, b2c: {}, tk: {}, ac: {} }, gate: 'load', email: '', msg: '', err: '', menu: false, frames: {}, mini: false, glide: null };
 S.mini = LS.get(K.mini) === '1';
-(function () { const g = new URLSearchParams(location.search).get('go'); if (g && /^(pd|b2c|tk|crm):[\w-]*$/.test(g)) { LS.set(K.last, g); try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } } })();
+(function () { const g = new URLSearchParams(location.search).get('go'); if (g && /^(pd|b2c|tk|ac|crm):[\w-]*$/.test(g)) { LS.set(K.last, g); try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } } })();
 
 async function call(fn, args) {
   const r = await fetch(C.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
@@ -238,6 +243,7 @@ const ICON = { /* simple line icons, 24x24 */
   check: 'M9 12l2 2 4-4M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20',
   clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2',
   gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  chev: 'M9 6l6 6-6 6',
   exit: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   home: 'M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
@@ -251,7 +257,7 @@ function menu() {
   const w = S.who || {}, b = w.b2c, p = w.pd, groups = [];
   if (b || p) {
     const admin = (b && b.role === 'super') || (p && p.role === 'admin'), tk = S.counts.tk || {};
-    groups.push({ label: 'Work', sub: 'Tasks, projects and ideas for the whole team', items: [
+    groups.push({ label: 'Work', icon: 'sun', sub: 'Tasks, projects and ideas for the whole team', items: [
       { id: 'tk:my', icon: 'sun', label: 'My Day', tip: 'Your tasks for today, requests to answer, and your top 3', n: (tk.my || 0) + (tk.req || 0) || null },
       { id: 'tk:all', icon: 'list', label: 'All tasks', tip: 'Every task you can see, with search and filters' },
       tk.mail ? { id: 'tk:mail', icon: 'mail', label: 'Emails', tip: 'Search your email, read whole trails, and have AI write a reply as a Zoho draft' } : null,
@@ -263,7 +269,7 @@ function menu() {
   }
   if (b && b.role !== 'accounts') {
     const mgr = b.role !== 'rep';
-    groups.push({ label: 'Students', sub: 'Students looking for a home abroad', items: [
+    groups.push({ label: 'Students', icon: 'people', sub: 'Students looking for a home abroad', items: [
       ndOn() ? { id: 'b2c:today', icon: 'sun', label: 'Today', tip: 'Your day in one list: who to call next' } : null,
       { id: 'b2c:leads', icon: 'people', label: mgr ? 'All students' : 'My students', tip: mgr ? 'Every student lead and the rep working on it' : 'The students you are working on' },
       { id: 'b2c:open', icon: 'inbox', label: mgr ? 'Waiting for a rep' : 'Students to claim', tip: mgr ? 'Students no rep has taken yet' : 'New students in your countries you can take', n: (S.counts.b2c || {}).open },
@@ -279,36 +285,47 @@ function menu() {
   }
   if (p) {
     const mgr = ['admin', 'lead'].includes(p.role), founder = p.role === 'founder';
-    groups.push({ label: 'Consultancies', sub: 'Finding and signing partner consultancies', items: [
+    groups.push({ label: 'Consultancies', icon: 'handshake', sub: 'Finding and signing partner consultancies', items: [
       { id: 'pd:today', icon: 'phone', label: "Today's calls", tip: 'Your calls and follow-ups due today', n: (S.counts.pd || {}).today },
       founder || mgr ? { id: 'pd:directory', icon: 'search', label: 'Find consultancies', tip: 'Browse consultancies by country and city, and add them to your list' } : { id: 'pd:pool', icon: 'search', label: 'Claim consultancies', tip: 'Take new consultancies to call from the shared pool' },
       { id: 'pd:leads', icon: 'list', label: 'My consultancies', tip: 'Consultancies you are working on, with notes and next steps', n: (S.counts.pd || {}).leads },
       { id: 'pd:calendar', icon: 'calendar', label: 'Follow-ups', tip: 'Your follow-up calendar' },
       { id: 'pd:contracts', icon: 'doc', label: 'Contracts', tip: 'Make, send and file partner contracts' },
       { id: 'pd:partners', icon: 'handshake', label: "Partners' students", tip: 'Signed partners and the students they have referred' }] });
-    if (mgr) groups.push({ label: 'Admin', sub: 'Team, approvals and settings', items: [
+    if (mgr) groups.push({ label: 'Admin', icon: 'gear', sub: 'Team, approvals and settings', items: [
       { id: 'pd:team', icon: 'team', label: 'Consultancy calls', tip: 'Calls, contracts and limits for each person working on consultancies' }, { id: 'pd:records', icon: 'folder', label: 'All consultancies', tip: 'Every consultancy record, whoever owns it' },
-      { id: 'pd:approvals', icon: 'check', label: 'Approvals', tip: 'Requests waiting for your decision', n: (S.counts.pd || {}).approvals }, { id: 'pd:activity', icon: 'clock', label: 'Activity log', tip: 'Who did what, and when' },
-      p.role === 'admin' ? { id: 'pd:setup', icon: 'gear', label: 'Settings', tip: 'Commission plans, limits, terms and backups' } : null] });
+      { id: 'pd:approvals', icon: 'check', label: 'Requests to approve', tip: 'Requests waiting for your decision', n: (S.counts.pd || {}).approvals }, { id: 'pd:activity', icon: 'clock', label: 'Activity log', tip: 'Who did what, and when' },
+      p.role === 'admin' ? { id: 'pd:setup', icon: 'gear', label: 'CRM settings', tip: 'Commission plans, limits, terms and backups' } : null] });
   }
-  if (teamAdmin()) { let g = groups.find((x) => x.label === 'Admin'); if (!g) { g = { label: 'Admin', sub: 'Team, approvals and settings', items: [] }; groups.push(g); }
+  if (teamAdmin()) { let g = groups.find((x) => x.label === 'Admin'); if (!g) { g = { label: 'Admin', icon: 'gear', sub: 'Team, approvals and settings', items: [] }; groups.push(g); }
     g.items.unshift({ id: 'crm:team', icon: 'people', label: 'Team', tip: 'Add a person once and choose what they work on: students, consultancies or both' }); }
   /* 18 Dec: Accounts, for the super admin, the Accountant role and people the super admin ticks */
-  if (b && b.accounts && !viewing()) groups.push({ label: 'Accounts', sub: 'Commission, invoices and payments', items: [
-    { id: 'ac:overview', icon: 'chart', label: 'Accounts overview', tip: 'Money owed to us, money we owe, and what to check' },
-    { id: 'ac:comm', icon: 'key', label: 'Commission', tip: 'What each supplier owes on every confirmed booking' },
-    { id: 'ac:vend', icon: 'folder', label: 'Vendors', tip: 'Who we bill: add a vendor, with its address and details for the invoice' },
-    { id: 'ac:inv', icon: 'doc', label: 'Invoices', tip: 'Invoices numbered per company: drafts, sent, paid' },
-    { id: 'ac:po', icon: 'folder', label: 'Purchase orders', tip: 'POs from suppliers, with their files' },
-    { id: 'ac:pay', icon: 'check', label: 'Payments', tip: 'Consultancy payouts and other payments to approve and mark paid', n: (S.counts.ac || {}).approve },
-    { id: 'ac:recon', icon: 'review', label: 'Reconcile', tip: 'Each supplier side by side, and what does not add up' },
-    { id: 'ac:cons', icon: 'folder', label: 'Consultancy documents', tip: 'Contract details, GST, PAN and other papers for each consultancy' }] });
+  /* 27 Dec (Dhruvi): in the order the money moves, under small headings */
+  if (b && b.accounts && !viewing()) { const ac = S.counts.ac || {}, ap0 = ac.ap || b.ap || {};
+    const g = { label: 'Accounts', icon: 'chart', sub: 'Commission, invoices and payments', items: [
+      { id: 'ac:overview', icon: 'chart', label: 'Overview', tip: 'What we are owed, what we owe, and what to do next' },
+      { head: 'Money in' },
+      { id: 'ac:add', icon: 'doc', label: 'Add commission', tip: 'Add the commission on each confirmed booking and send it for approval', n: ap0.add || null },
+      b.role === 'super' ? { id: 'ac:approve', icon: 'check', label: 'Approve commission', tip: 'Commission your team sent for you to approve', n: ap0.queue || null } : null,
+      { id: 'ac:comm', icon: 'key', label: 'Commission', tip: 'Every booking: what the vendor owes, its invoice, what came in and the next step. Request a PO, bill or mark received from here' },
+      { id: 'ac:po', icon: 'folder', label: 'Purchase orders', tip: 'POs from vendors, and what you sent them' },
+      { id: 'ac:inv', icon: 'doc', label: 'Invoices', tip: 'Invoices numbered per company: drafts, sent, paid' },
+      { id: 'ac:bank', icon: 'review', label: 'Bank matching', tip: 'Upload a bank statement and match each payment to its invoice', n: ac.bank || null },
+      { head: 'Money out' },
+      { id: 'ac:pay', icon: 'check', label: 'Payments', tip: 'Consultancy payouts and other payments to approve and mark paid', n: ac.approve },
+      { head: 'Records' },
+      { id: 'ac:month', icon: 'calendar', label: 'Monthly summary', tip: 'Billed, received, overdue, paid out and what is left' },
+      { id: 'ac:recon', icon: 'review', label: 'Checks', tip: 'What does not add up between bookings, POs, invoices and payments' },
+      { id: 'ac:vend', icon: 'folder', label: 'Vendors', tip: 'Who we bill: add a vendor, with its address and details for the invoice' },
+      { id: 'ac:cons', icon: 'folder', label: 'Consultancy documents', tip: 'Contract details, GST, PAN and other papers for each consultancy' },
+      b.role === 'super' ? { id: 'ac:settings', icon: 'gear', label: 'Accounts settings', tip: 'Bank details on invoices, LUT, signature, and who has Accounts' } : null] };
+    const at = groups.findIndex((x) => x.label === 'Admin'); if (at >= 0) groups.splice(at, 0, g); else groups.push(g); }
   /* 27 Dec: the team adds commission, the super admin approves it */
   if (b && !viewing()) { const ap = (S.counts.ac && S.counts.ac.ap) || b.ap || {};
-    if (b.accounts) { const g = groups.find((x) => x.label === 'Accounts'); g.items.splice(1, 0, b.role === 'super' ? { id: 'ac:approve', icon: 'check', label: 'Approvals', tip: 'Commission your team sent for you to approve', n: ap.queue || null } : null, { id: 'ac:add', icon: 'doc', label: 'Add commission', tip: 'Add the commission on each confirmed booking and send it for approval', n: ap.add || null }); }
-    else { const g = groups.find((x) => x.label === 'Students'); if (g) g.items.splice(-1, 0, { id: 'ac:add', icon: 'doc', label: 'Add commission', tip: 'Add the commission on your confirmed bookings and send it for approval', n: ap.add || null }); } }
-  if ((b && b.role !== 'accounts') || p) groups.push({ label: 'Homes', sub: 'Search homes and share them on WhatsApp', items: [{ id: (b ? 'b2c' : 'pd') + ':inventory', icon: 'home', label: 'Find and share homes', tip: 'Search homes by university, budget and move-in month, and send them on WhatsApp' },
-    b && b.role === 'super' && !viewing() ? { id: 'b2c:supply', icon: 'gear', label: 'Manage inventory', tip: 'Switch suppliers on or off by country and city, show or hide homes, dead listings, and who changed what' } : null] });
+    if (!b.accounts) { const g = groups.find((x) => x.label === 'Students'); if (g) g.items.splice(-1, 0, { id: 'ac:add', icon: 'doc', label: 'Add commission', tip: 'Add the commission on your confirmed bookings and send it for approval', n: ap.add || null }); } }
+  /* homes sat in the menu twice; now once, with the students (or the consultancies, for people without students) */
+  if (b && b.role === 'super' && !viewing()) { const g = groups.find((x) => x.label === 'Students'); if (g) g.items.push({ id: 'b2c:supply', icon: 'gear', label: 'Manage inventory', tip: 'Switch suppliers on or off by country and city, show or hide homes, dead listings, and who changed what' }); }
+  if (p && !(b && b.role !== 'accounts')) { const g = groups.find((x) => x.label === 'Consultancies'); if (g) g.items.push({ id: 'pd:inventory', icon: 'home', label: 'Find and share homes', tip: 'Search homes by university, budget and move-in month, and send them on WhatsApp' }); }
   groups.forEach((g) => { g.items = g.items.filter(Boolean); });
   if (b && b.role === 'accounts') { const i = groups.findIndex((g) => g.label === 'Accounts'); if (i > 0) groups.unshift(groups.splice(i, 1)[0]); } /* the accountant lands on Accounts */
   return groups;
@@ -320,7 +337,8 @@ function ndOn() { const w = S.who || {}; return !!(w.b2c && w.b2c.role === 'supe
 /* tell every open page (Consultancies, Tasks, Students) to switch the new look on or off */
 function ndBroadcast(on) { Object.values(S.frames).forEach((f) => { try { if (f.contentWindow) f.contentWindow.postMessage({ sml: 1, ndTheme: on ? 1 : 0 }, location.origin); } catch (e) { /* ignore */ } }); }
 function teamAdmin() { const w = S.who || {}; return !viewing() && ((w.b2c && w.b2c.role === 'super') || (w.pd && w.pd.role === 'admin')); }
-const allIds = () => menu().flatMap((g) => g.items.map((i) => i.id));
+const allIds = () => menu().flatMap((g) => g.items.map((i) => i.id).filter(Boolean));
+const groupOf = (id) => (menu().find((g) => g.items.some((i) => i.id === id)) || {}).label || '';
 
 /* ---------- the desks, each in its own frame, created on first use and then kept ---------- */
 function frameFor(desk) {
@@ -333,7 +351,7 @@ function frameFor(desk) {
 }
 function openView(id, keepMenu) {
   if (!allIds().includes(id)) id = allIds()[0];
-  S.at = id; LS.set(K.last, id); if (!keepMenu) S.menu = false;
+  S.at = id; S.openG = groupOf(id); LS.set(K.last, id); if (!keepMenu) S.menu = false;
   const [desk, view] = id.split(':'), had = !!S.frames[desk], f = frameFor(desk);
   if (had && desk !== 'crm') try { f.contentWindow.postMessage({ sml: 1, to: desk, view }, location.origin); } catch (e) { /* ignore */ }
   render(); if (desk === 'crm') teamLoad();
@@ -348,7 +366,7 @@ window.addEventListener('message', (e) => {
   if (desk === 'b2c' && m.newDesk != null) { if (m.newDesk && S.at === 'b2c:leads') S.at = 'b2c:today'; if (!m.newDesk && S.at === 'b2c:today') S.at = 'b2c:leads'; ndBroadcast(!!m.newDesk); render(); return; }
   if (m.who) { check(); return; } /* the admin switched whose view this is */
   if (m.gate === 'login') { check(true); return; } /* a desk lost its sign-in: re-check them all */
-  if (m.at && S.at && S.at.split(':')[0] === desk) { const id = desk + ':' + m.at; if (allIds().includes(id)) S.at = id; }
+  if (m.at && S.at && S.at.split(':')[0] === desk) { const id = desk + ':' + m.at; if (allIds().includes(id) && S.at !== id) { S.at = id; S.openG = groupOf(id); LS.set(K.last, id); } }
   paintMenu();
 });
 
@@ -487,13 +505,14 @@ function render() {
   const root = document.getElementById('app');
   if (S.gate) { STAGE = null; root.textContent = ''; root.className = 'solo'; root.append(gate()); return; }
   if (!STAGE || !root.contains(STAGE)) { root.textContent = ''; STAGE = el('div', { class: 'stage' }); root.append(el('nav', { id: 'rail' }), STAGE); }
-  root.className = (S.mini ? 'mini' : '') + (ndOn() ? ' nd' : '');
+  const mini = S.mini && innerWidth > 860; /* folded to icons only makes sense beside the page, never on a phone */
+  root.className = (mini ? 'mini' : '') + (ndOn() ? ' nd' : '');
   Object.entries(S.frames).forEach(([desk, f]) => { if (f.parentNode !== STAGE) STAGE.append(f); f.style.display = S.at && S.at.split(':')[0] === desk ? 'block' : 'none'; });
   Array.from(STAGE.children).forEach((f) => { if (!Object.values(S.frames).includes(f)) f.remove(); });
   root.querySelector('#rail').replaceWith(rail());
 }
 function rail() {
-  const w = S.who, name = (w.b2c || w.pd || {}).name || '', mini = S.mini, first = !S.railShown; S.railShown = true;
+  const w = S.who, name = (w.b2c || w.pd || {}).name || '', mini = S.mini && innerWidth > 860, first = !S.railShown; S.railShown = true;
   const ini = name.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('') || 'S';
   const ns = 'http://www.w3.org/2000/svg', chev = document.createElementNS(ns, 'svg'), cp = document.createElementNS(ns, 'path'); chev.setAttribute('viewBox', '0 0 24 24'); chev.setAttribute('aria-hidden', 'true'); cp.setAttribute('d', 'M15 18l-6-6 6-6M20 4v16'); chev.append(cp);
   const exit = svg('exit'); exit.setAttribute('class', 'ix');
@@ -513,21 +532,17 @@ function rail() {
   setTimeout(() => { menuFilter(); if (S.mqFocus) { S.mqFocus = false; const q = document.getElementById('mq'); if (q) q.focus(); } }, 0);
   return nav;
 }
-/* menu search: hides the items that don't match (name, description or section) and the section titles left empty */
+/* menu search: opens every section while you type and hides what does not match (name, description or section) */
 function menuFilter() {
   const box = document.getElementById('items'); if (!box) return;
-  const q = String(S.mq || '').trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean); let label = null, shown = 0, any = 0;
-  const flush = () => { if (label) label.hidden = !!q && !shown; };
-  [...box.children].forEach((n) => {
-    if (n.classList.contains('label')) { flush(); label = n; shown = 0; return; }
-    if (!n.classList.contains('item')) return;
-    const hay = ((n.textContent || '') + ' ' + (n.getAttribute('title') || '') + ' ' + (label ? label.textContent : '')).toLowerCase();
-    const ok = !words.length || words.every((w) => hay.includes(w)); n.hidden = !ok; if (ok) { shown++; any++; }
-  });
-  flush();
+  const q = String(S.mq || '').trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean); let any = 0; box.classList.toggle('find', !!q);
+  box.querySelectorAll('.sec').forEach((sec) => { let shown = 0; const name = (sec.querySelector('.grp .t') || {}).textContent || '';
+    sec.querySelectorAll('.item').forEach((n) => { const hay = ((n.textContent || '') + ' ' + (n.getAttribute('title') || '') + ' ' + name).toLowerCase(), ok = !words.length || words.every((w) => hay.includes(w)); n.hidden = !ok; if (ok) { shown++; any++; } });
+    sec.querySelectorAll('.sh').forEach((h) => { h.hidden = !!q; }); sec.hidden = !!q && !shown; });
   let none = box.querySelector('.mnone'); if (q && !any) { if (!none) { none = el('p', { class: 'mnone', text: 'Nothing in the menu matches.' }); box.append(none); } } else if (none) none.remove();
   const g = box.querySelector('.glide'); if (g) g.style.visibility = q ? 'hidden' : '';
 }
+{ let wide = innerWidth > 860; window.addEventListener('resize', () => { const w = innerWidth > 860; if (w !== wide) { wide = w; if (S.who && !S.gate) render(); } }); }
 document.addEventListener('keydown', (e) => {
   const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
   if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) {
@@ -536,15 +551,18 @@ document.addEventListener('keydown', (e) => {
   }
 });
 function items() {
-  let i = 0;
-  const out = menu().map((g) => [el('div', { class: 'label', style: { '--i': i++ } }, el('span', { text: g.label }), el('small', { text: g.sub })), g.items.map((it) => el('button', { type: 'button', class: 'item', title: S.mini ? it.label + ': ' + it.tip : it.tip, 'data-id': it.id, style: { '--i': i++ }, 'aria-current': S.at === it.id ? 'page' : null, onclick: () => openView(it.id) }, svg(it.icon), el('span', { class: 't', text: it.label }), it.n ? el('span', { class: 'n', text: String(it.n), 'aria-label': it.n + ' waiting' }) : null))]);
+  /* 27 Dec (Dhruvi): one section open at a time, so the whole menu fits without scrolling. A folded section shows how much is waiting in it. */
+  let i = 0; const cur = S.openG == null ? groupOf(S.at) : S.openG;
+  const out = menu().map((g) => { const open = g.label === cur, n = g.items.reduce((a, x) => a + (Number(x.n) || 0), 0), here = g.items.some((x) => x.id === S.at);
+    return el('div', { class: 'sec' + (open ? ' open' : '') }, el('button', { type: 'button', class: 'grp' + (here ? ' here' : ''), title: S.mini && innerWidth > 860 ? g.label : g.sub, 'aria-expanded': open ? 'true' : 'false', style: { '--i': i++ }, onclick: () => { S.openG = open ? '' : g.label; if (S.mini && innerWidth > 860) { S.mini = false; LS.set(K.mini, null); S.openG = g.label; render(); } else { paintMenu(); const b = [...document.querySelectorAll('#items .grp')].find((x) => x.querySelector('.t').textContent === g.label); if (b) b.focus(); } } }, svg(g.icon || 'list'), el('span', { class: 't', text: g.label }), n && !open ? el('span', { class: 'n', text: String(n), 'aria-label': n + ' waiting' }) : null, svg('chev')),
+      el('div', { class: 'sub' }, g.items.map((it) => it.head ? el('div', { class: 'sh', text: it.head }) : el('button', { type: 'button', class: 'item', title: it.tip, 'data-id': it.id, style: { '--i': i++ }, 'aria-current': S.at === it.id ? 'page' : null, onclick: () => openView(it.id) }, el('span', { class: 't', text: it.label }), it.n ? el('span', { class: 'n', text: String(it.n), 'aria-label': it.n + ' waiting' }) : null)))); });
   const glide = el('div', { class: 'glide', 'aria-hidden': 'true', style: S.glide ? { top: S.glide[0] + 'px', height: S.glide[1] + 'px' } : { display: 'none' } });
   requestAnimationFrame(() => requestAnimationFrame(() => { /* slide the highlight to the current item */
-    const box = glide.parentNode, cur = box && box.querySelector('.item[aria-current=page]'); if (!cur) { glide.style.display = 'none'; return; }
+    const box = glide.parentNode, cur = box && box.querySelector('.item[aria-current=page]'); if (!cur || !cur.offsetHeight) { glide.style.display = 'none'; return; }
     S.glide = [cur.offsetTop, cur.offsetHeight]; glide.style.display = ''; if (box.scrollTop > cur.offsetTop || cur.offsetTop + cur.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, cur.offsetTop - box.clientHeight / 3); glide.style.top = S.glide[0] + 'px'; glide.style.height = S.glide[1] + 'px'; }));
   return [glide].concat(out);
 }
-function paintMenu() { const box = document.getElementById('items'); if (box) { box.textContent = ''; box.append(...items().flat(9)); } }
+function paintMenu() { const box = document.getElementById('items'); if (box) { const y = box.scrollTop; box.textContent = ''; box.append(...items().flat(9)); box.scrollTop = y; menuFilter(); } }
 function roles() {
   const w = S.who, out = [];
   if (viewing()) return 'Viewing as them';
