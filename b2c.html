@@ -1357,7 +1357,8 @@ async function server(fn, args) { const r = await fetch(API, { method: 'POST', h
 /* sign-in buttons: show a spinner and lock the button while the server works, so nobody presses it twice */
 function holdBtn(ev, text) { if (ev && !ev.target && ev.id) ev = { currentTarget: ev }; const f = ev && ev.target && ev.target.closest ? ev.target.closest('form') : null; const b = (ev && ev.submitter) || (f && f.querySelector('[type=submit]')) || (ev && ev.currentTarget && ev.currentTarget.tagName === 'BUTTON' ? ev.currentTarget : null); if (!b) return () => {}; const old = b.textContent; b.disabled = true; b.setAttribute('aria-busy', 'true'); b.classList.add('is-loading'); b.textContent = ''; const s = document.createElement('span'); s.className = 'btn-spin'; s.setAttribute('aria-hidden', 'true'); b.append(s, document.createTextNode(text)); return () => { if (!b.isConnected) return; b.disabled = false; b.removeAttribute('aria-busy'); b.classList.remove('is-loading'); b.textContent = old; }; }
 function busy(n) { BUSY += n; document.body.classList.toggle('busy', BUSY > 0); }
-function signedOut(msg) { S.hatPD = undefined; TOKEN = ''; LS.del('sml_b2c_token'); B = null; S.as = ''; S.gate = 'email'; S.msg = msg || ''; render(); }
+function signedOut(msg) { const now = LS.get('sml_b2c_token') || ''; if (msg && now && TOKEN && now !== TOKEN) { TOKEN = now; S.as = ''; api('boot'); return; } /* an old tab: another tab has signed in since, so take that sign-in instead of deleting it */
+  S.hatPD = undefined; TOKEN = ''; LS.del('sml_b2c_token'); B = null; S.as = ''; S.gate = 'email'; S.msg = msg || ''; render(); }
 /* one round trip per action: the answer carries the fresh screen data */
 async function api(name, args, okMsg) {
   if (BUSY && name !== 'event') return null;

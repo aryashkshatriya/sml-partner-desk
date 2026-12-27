@@ -77,6 +77,7 @@
 label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
 input{width:100%;min-height:44px;border:1px solid #CBD3DD;border-radius:9px;padding:0 12px;font:16px Lato,sans-serif}
 input:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--brand)}
+#halfbar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9998;display:flex;align-items:center;gap:16px;width:min(620px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;background:#fff;border:1px solid #CBD3DD;border-left:4px solid var(--brand);border-radius:10px;box-shadow:0 8px 24px rgba(16,24,40,.16)} #halfbar p{margin:0;flex:1;line-height:1.45} #halfbar button.primary{margin:0;flex:none} @media(max-width:560px){#halfbar{flex-direction:column;align-items:stretch;gap:10px}}
 .row{display:flex;gap:8px;flex-wrap:wrap} button.primary{margin-top:14px;min-height:44px;padding:0 18px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:600 15px Lato,sans-serif;cursor:pointer}
 .row button:not(.primary){margin-top:14px;min-height:44px;padding:0 14px;border:1px solid #CBD3DD;border-radius:9px;background:#fff;cursor:pointer;font:15px Lato,sans-serif}
 @media (max-width:860px){
@@ -390,6 +391,7 @@ const presetOf = (b, p) => (PRESETS.find((x) => x.b === (b || null) && x.p === (
 function roleText(x) {
   const b = x.b2c && x.b2c.active ? x.b2c.role : null, p = x.pd && x.pd.active ? pRole(x.pd) : null, id = presetOf(b, p), pr = PRESETS.find((y) => y.id === id);
   const cs = b === 'rep' ? ' · ' + ((x.b2c.countries || []).join(', ') || 'no countries') : '';
+  if (x.owner) return 'Owner';
   if (pr) return pr.label + cs;
   return [b ? 'Students: ' + (B_ROLE[b] || b) + cs : null, p ? 'Consultancies: ' + (P_ROLE[p] || p) : null].filter(Boolean).join(' + ') || 'No access';
 }
@@ -490,7 +492,7 @@ function teamPage() {
     TM.form ? teamForm() : null,
     el('div', { class: 'tm-table' }, el('table', null, el('thead', null, el('tr', null, ['Person', 'Role', 'Terms', 'Devices', 'Last sign-in', ''].filter((h) => h !== null).map((h) => el('th', { text: h })))),
       el('tbody', null, D.people.map((x) => el('tr', null, el('td', null, el('b', { text: x.name }), el('small', { text: x.email })), el('td', { class: 'role-cell', text: roleText(x) + (x.pd && x.pd.active && x.pd.paused ? ' · paused' : '') }),
-        el('td', { class: terms(x) === 'Not yet' ? 'warn' : '', text: terms(x) }), el('td', { text: devs(x) + ' of 2' }), el('td', null, el('span', { text: ago(seen(x)) }), placeOf(x) ? el('small', { class: placeOf(x).lat == null ? 'warn' : '', title: placeOf(x).ip ? 'IP ' + placeOf(x).ip : null }, placeOf(x).lat == null ? placeOf(x).place : el('a', { href: 'https://maps.google.com/?q=' + placeOf(x).lat + ',' + placeOf(x).lon, target: '_blank', rel: 'noopener', text: placeOf(x).place })) : null),
+        el('td', { class: terms(x) === 'Not yet' ? 'warn' : '', text: terms(x) }), el('td', { text: x.owner ? devs(x) + ', no limit' : devs(x) + ' of 2' }), el('td', null, el('span', { text: ago(seen(x)) }), placeOf(x) ? el('small', { class: placeOf(x).lat == null ? 'warn' : '', title: placeOf(x).ip ? 'IP ' + placeOf(x).ip : null }, placeOf(x).lat == null ? placeOf(x).place : el('a', { href: 'https://maps.google.com/?q=' + placeOf(x).lat + ',' + placeOf(x).lon, target: '_blank', rel: 'noopener', text: placeOf(x).place })) : null),
         el('td', { class: 'acts' }, el('button', { type: 'button', class: 'sm', text: 'Change', onclick: () => { teamEdit(x); const b = S.frames.crm; if (b) b.scrollTop = 0; } }), x.email !== D.me ? [el('button', { type: 'button', class: 'sm', text: 'View as', title: 'See the CRM exactly as ' + x.name + ' does', onclick: (e) => teamViewAs(e, x) }), el('button', { type: 'button', class: 'sm', text: 'Reset devices', onclick: (e) => teamReset(e, x) })] : null)))))),
     D.partners && D.partners.length ? [el('h2', { class: 'tm-h2', text: 'Partner consultancies' }), el('p', { class: 'muted small', text: 'Open any partner\'s own portal to see exactly what they see. It opens in a new tab and is recorded.' }),
       el('div', { class: 'tm-table' }, el('table', null, el('thead', null, el('tr', null, ['Partner', 'City', 'Last seen', ''].map((h) => el('th', { text: h })))),
@@ -566,6 +568,7 @@ function paintMenu() { const box = document.getElementById('items'); if (box) { 
 function roles() {
   const w = S.who, out = [];
   if (viewing()) return 'Viewing as them';
+  if (w.owner) return 'Owner';
   const B = { super: 'Super admin', manager: 'Manager', cofounder: 'Co-founder', rep: 'B2C rep', accounts: 'Accountant' }, P = { admin: 'Admin', lead: 'Team lead', founder: 'Co-founder', rep: 'B2B rep' };
   if (w.b2c) out.push(B[w.b2c.role] || w.b2c.role);
   if (w.pd && !(w.b2c && P[w.pd.role] === B[w.b2c.role])) out.push(P[w.pd.role] || w.pd.role);
@@ -588,7 +591,7 @@ function signCard() {
   return card([S.msg ? el('p', { class: 'note', text: S.msg }) : null, el('p', { class: 'muted', text: 'We email you a code. No password needed.' }), err,
     el('form', { onsubmit: start }, el('label', { for: 'e', text: 'Work email' }), el('input', { id: 'e', type: 'email', autocomplete: 'email', required: true, value: S.email }),
       el('button', { class: 'primary wide', type: 'submit', text: 'Email me a code' })),
-    LS.get('sml_pd_trust') ? el('button', { type: 'button', class: 'trusted', text: 'Continue as admin on this trusted device', onclick: async (ev) => { const done = holdBtn(ev, 'Signing you in…'); try { const r = await call('trustIn', [LS.get('sml_pd_trust'), DEVP, null]); if (r && r.ok && r.token) { LS.set(K.pd, r.token); await askPlace(); await check(); return; } S.err = (r && r.error) || 'This device is no longer trusted. Sign in with an emailed code.'; render(); } catch (x) { S.err = 'The server could not be reached. Try again.'; render(); } finally { done(); } } }) : null,
+    LS.get('sml_pd_trust') ? el('button', { type: 'button', class: 'trusted', text: 'Continue on this trusted device', onclick: async (ev) => { const done = holdBtn(ev, 'Signing you in…'); try { const r = await call('trustIn', [LS.get('sml_pd_trust'), DEVP, null]); if (r && r.ok && r.token) { LS.set(K.pd, r.token); await askPlace(); await check(); return; } S.err = (r && r.error) || 'This device is no longer trusted. Sign in with an emailed code.'; render(); } catch (x) { S.err = 'The server could not be reached. Try again.'; render(); } finally { done(); } } }) : null,
     el('p', { class: 'muted small' }, 'Are you a partner? ', el('a', { href: 'partners.html', text: 'Go to the partner portal' }))]);
 }
 function heroWindow() { /* a sample CRM: calls get logged and students move along by themselves */
@@ -710,17 +713,28 @@ async function verify(ev) {
   finally { S.sending = false; done(); }
 }
 const viewing2 = (w) => !!((w.pd && w.pd.as) || (w.b2c && w.b2c.as));
-async function check(again) {
+async function check(again, joined) {
   let r; try { r = await call('crmWho', [LS.get(K.b2c), DEVB, LS.get(K.pd), DEVP, LS.get(K.pp), (asInfo() || {}).b2c || null]); } catch (e) { if (!S.who) { S.gate = 'email'; S.err = 'The server could not be reached. Check your connection and reload.'; render(); } return; }
-  const w = (r && r.data) || {};
+  if (!r || !r.ok) { if (!S.who) { S.gate = 'email'; S.err = 'The server could not be reached. Reload the page in a minute.'; render(); } return; } /* a server hiccup never signs anyone out */
+  let w = r.data || {};
+  if (w.half && !w.terms && !joined) { let j = null; try { j = await call('crmJoin', [LS.get(K.b2c), DEVB, LS.get(K.pd), DEVP]); } catch (e) { /* the message below shows */ }
+    if (j && j.ok && j.data.token) { LS.set(j.data.side === 'pd' ? K.pd : K.b2c, j.data.token); return check(again, true); } }
   if (!w.b2c && !viewing2(w)) LS.set(K.b2c, null); if (!w.pd && !asInfo()) LS.set(K.pd, null); if (!w.partner) LS.set(K.pp, null);
   if (!w.b2c && !w.pd && w.partner) { location.replace(C.portal); return; } /* partners: their portal only */
   if (!w.b2c && !w.pd) { S.who = null; S.frames = {}; S.gate = 'email'; if (again) S.msg = 'Your sign-in has ended. Sign in again.'; render(); return; }
   if (w.terms) { S.who = w; S.frames = {}; STAGE = null; S.gate = 'terms'; render(); return; }
   const before = JSON.stringify(S.who); S.who = w; S.gate = null;
   if (before !== JSON.stringify(w)) { S.frames = {}; if (STAGE) STAGE.textContent = ''; } /* roles or desks changed: start the frames afresh */
-  openView(LS.get(K.last) || S.at || allIds()[0]);
+  openView(LS.get(K.last) || S.at || allIds()[0]); halfBar(w.half);
 }
+/* one side has ended for real: say so, with one button that sends the code */
+function halfBar(h) {
+  const old = document.getElementById('halfbar'); if (old) old.remove(); if (!h) return;
+  const what = h.side === 'pd' ? 'Consultancies' : 'Students and Accounts';
+  document.body.append(el('div', { id: 'halfbar', role: 'alert' }, el('p', null, el('b', { text: what + (h.side === 'pd' ? ' needs' : ' need') + ' a fresh sign-in.' }), ' It takes one emailed code.'),
+    el('button', { type: 'button', class: 'primary', text: 'Email me a code', onclick: async (ev) => { const done = holdBtn(ev, 'Sending your code…'); try { const r = await call('crmStart', [h.email]); if (!r.ok) throw new Error(r.error); document.getElementById('halfbar').remove(); S.email = h.email; S.err = ''; S.gate = 'code'; render(); const c = document.getElementById('c'); if (c) c.focus(); } catch (x) { done(); toastBar(x.message); } } })));
+}
+function toastBar(m) { const p = document.querySelector('#halfbar p'); if (p) p.textContent = m || 'The server could not be reached. Try again.'; }
 /* an admin viewing as someone (opened from the consultancies desk on a trusted device): back to their own sign-in */
 async function backToMe() {
   const a = asInfo(); if (a) { LS.set(K.pd, a.ownPd || null); LS.set('sml_crm_as', null); S.frames = {}; if (STAGE) STAGE.textContent = ''; S.who = null; LS.set(K.last, 'crm:team'); await check(); return; }
@@ -731,7 +745,7 @@ async function signOut() {
   const b = LS.get(K.b2c), p = LS.get(K.pd), pp = LS.get(K.pp);
   await Promise.all([b && call('bSignOut', [b, DEVB]), p && call('signOut', [p, DEVP]), pp && call('pApi', [pp, 'signOut', {}])].filter(Boolean).map((x) => x.catch(() => {})));
   [K.b2c, K.pd, K.pp, K.last].forEach((k) => LS.set(k, null)); try { sessionStorage.clear(); } catch (e) { /* ignore */ }
-  S.who = null; S.frames = {}; S.at = null; S.gate = 'email'; S.msg = 'Signed out.'; render();
+  halfBar(null); S.who = null; S.frames = {}; S.at = null; S.gate = 'email'; S.msg = 'Signed out.'; render();
 }
 render(); check();
 </script>
