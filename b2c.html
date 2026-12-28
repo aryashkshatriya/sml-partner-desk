@@ -2065,11 +2065,12 @@ function bfState(l) {
   return { key: 'sent', label: 'Sent ' + fmtDT(sent), tone: 'blue' };
 }
 function bfMsgs(l) {
-  const r0 = l.bookReq || {}, first = String(l.student || '').split(/\s+/)[0], link = BF_SITE + l.bookForm.t, no = l.bookRef ? ' (booking no. ' + l.bookRef + ')' : '';
+  /* 29 Dec (Dhruvi): same wording as the automatic messages; the booking number is never shared with the student */
+  const r0 = l.bookReq || {}, first = String(l.student || '').split(/\s+/)[0], link = BF_SITE + l.bookForm.t, p = r0.property || 'your room';
   return {
     link,
-    first: 'Hi ' + first + ', ' + (r0.by ? 'here is the booking form for your room' + (r0.property ? ' at ' + r0.property : '') : 'thank you for your booking request' + (r0.property ? ' for ' + r0.property : '')) + no + '.\n\nTo complete your booking, please fill in your details and upload your passport and university offer letter here:\n' + link + '\n\nIt takes about 5 minutes. - Team SortMyLiving',
-    remind: 'Hi ' + first + ', just a gentle reminder to complete your booking form' + (r0.property ? ' for ' + r0.property : '') + no + ', so we can process your booking:\n' + link + '\n\nIt takes about 5 minutes. Any questions, just reply here. - Team SortMyLiving',
+    first: 'Hi ' + first + ',\n\nThank you for choosing ' + p + ' with SortMyLiving. We have received your booking request.\n\nTo raise the confirmation with the property, we just need a few more details from you. It takes about 5 minutes:\n👉 ' + link + '\n\nPlease keep your passport and university offer letter handy, as you will be asked to upload them.\n\nAny questions? Just reply here and we will help.\nTeam SortMyLiving',
+    remind: 'Hi ' + first + ', just a quick reminder to complete your booking form for ' + p + ' so we can raise the confirmation:\n👉 ' + link + '\nIt only takes a few minutes. Reply here if you need any help.',
   };
 }
 /* same rule as the server's (share-core): a bare Indian mobile gets 91, a local number starting with 0 cannot be used */
@@ -2116,7 +2117,7 @@ function bookFormBox(l, can) {
       sec('Emergency contact', d.em, [['firstName', 'First name'], ['lastName', 'Last name'], ['relation', 'Relation'], ['email', 'Email'], ['phone', 'Phone'], ['dob', 'Date of birth'], ['address', 'Home address'], ['pincode', 'Pincode/Postcode']]),
       d.gu && d.gu.firstName ? sec('Guarantor', d.gu, [['firstName', 'First name'], ['lastName', 'Last name'], ['gender', 'Gender'], ['email', 'Email'], ['phone', 'Contact'], ['dob', 'Date of birth'], ['nationality', 'Nationality']]) : el('div', { class: 'small muted', style: { marginTop: '8px' }, text: 'Guarantor: not added' }),
       files.length ? el('div', { class: 'row', style: { marginTop: '8px', gap: '6px', flexWrap: 'wrap' } }, files.map((f) => btn('Open ' + (f.form === 'passport' ? 'passport' : 'offer letter'), () => open(f), 'sm'))) : null,
-      el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Copy summary for the property', async () => copy(bfSummary(l, await api('bfLinks', { id: l.id })), 'Summary copied. Paste it into your email to the property and attach the passport and offer letter.')), btn('Download form for Amber (PDF)', () => bfExport(l), 'sm primary'), (l.files || []).some((f) => f.form) ? btn('Copy documents link', () => bfShareCopy(l), 'sm') : null)] : null);
+      el('div', { class: 'row', style: { marginTop: '10px' } }, btn('Copy summary for the property', async () => copy(bfSummary(l, await api('bfLinks', { id: l.id })), 'Summary copied. Paste it into your email to the property and attach the passport and offer letter.')), btn('Download form for Amber (PDF)', () => bfExport(l), 'sm primary'), l.bookDetails ? (l.bookForm && l.bookForm.sharedMsg ? pill('Student told it is shared · ' + fmtD(new Date(l.bookForm.sharedMsg).toISOString().slice(0, 10)), 'good') : btn("Tell student it's shared", async () => { if (!window.confirm('Send the student the message that their booking has been shared with ' + ((l.bookReq || {}).property || 'the property') + '? (WhatsApp and email)')) return; const r = await api('bfShared', { id: l.id }, 'Sent. The student knows their booking was shared with the property.'); if (r) render(); }, 'sm')) : null, (l.files || []).some((f) => f.form) ? btn('Copy documents link', () => bfShareCopy(l), 'sm') : null)] : null);
 }
 
 function filesBox(l) {
